@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, afterNextRender, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from './core/services/auth.service';
 import { Announcement } from './shared/components/announcement/announcement';
 import { ThemeService } from './core/services/theme.service';
+import { rememberFirstVisit } from './core/services/first-visit';
 
 // Pages a lawyer may still open: their Workspace, signing in and out, and the legal pages
 const STAFF_PAGES =
@@ -22,6 +23,9 @@ export class App {
   private readonly router = inject(Router);
 
   constructor() {
+    // Where this visitor first came from, for Analytics (core/services/first-visit.ts)
+    afterNextRender(() => rememberFirstVisit());
+
     // A lawyer login works only in the Workspace: any other page sends them back there
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))

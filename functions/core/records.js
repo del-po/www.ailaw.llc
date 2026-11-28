@@ -101,6 +101,18 @@ export async function serviceBySlug(slug) {
   return (await services()).find((s) => s.serviceId === slug) || null;
 }
 
+// Every price a service has had (Services/{slug}/PriceHistory), for the
+// price trend in Analytics: written when a service is made and whenever its
+// price changes
+export async function recordPrice(serviceId, price, currency, caller) {
+  await db.collection(`Services/${serviceId}/PriceHistory`).add({
+    price: Number(price) || 0,
+    currency: currency || 'GEL',
+    at: new Date(),
+    by: caller?.email || '',
+  });
+}
+
 // Price today: the discount applies between discountStart and discountEnd (inclusive)
 export function priceOf(service) {
   const price = Number(service.price) || 0;

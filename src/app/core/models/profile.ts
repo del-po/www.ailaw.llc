@@ -20,6 +20,9 @@ export interface Profile {
   Providers: string; // comma-separated, e.g. "password,google.com"
   EmailVerified: boolean;
   PhotoURL: string;
+  Gender?: string;
+  Country?: string;
+  EntityType?: string;
   CreatedAt: string; // ISO date
   UpdatedAt: string;
   LastLoginAt: string;
@@ -31,4 +34,8 @@ export interface ProfileUpdate {
   lastName?: string;
   displayName?: string;
   phone?: string;
+  // Optional, for Analytics
+  country?: string;
+  entityType?: '' | 'individual' | 'company';
+  gender?: '' | 'female' | 'male' | 'other';
 }

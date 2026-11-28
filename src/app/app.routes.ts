@@ -4,6 +4,7 @@ import { adminGuard } from './core/guards/admin-guard';
 import { guestGuard } from './core/guards/guest-guard';
 import { authActionGuard } from './core/guards/auth-action-guard';
 import { staffGuard } from './core/guards/staff-guard';
+import { RecordKind } from './core/models/records';
 
 export const routes: Routes = [
   // Main
@@ -207,34 +208,48 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/admin-page/admin-layout/admin-layout').then((m) => m.AdminLayout),
     children: [
+      // ---------- The panel: Admin Profile, Analytics, five sections ----------
+      { path: '', pathMatch: 'full', redirectTo: 'analytics' },
       {
-        path: '',
+        path: 'profile',
         loadComponent: () =>
-          import('./pages/admin-page/admin-dashboard-page/admin-dashboard-page').then(
-            (m) => m.AdminDashboardPage,
-          ),
-      },
-      // The old address of the dashboard
-      { path: 'overview', redirectTo: '' },
-      {
-        path: 'clients',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-clients-page/admin-clients-page').then(
-            (m) => m.AdminClientsPage,
+          import('./pages/admin-page/admin-profile-page/admin-profile-page').then(
+            (m) => m.AdminProfilePage,
           ),
       },
       {
-        path: 'orders',
+        path: 'analytics',
         loadComponent: () =>
-          import('./pages/admin-page/admin-orders-page/admin-orders-page').then(
-            (m) => m.AdminOrdersPage,
+          import('./pages/admin-page/admin-analytics-page/admin-analytics-page').then(
+            (m) => m.AdminAnalyticsPage,
           ),
       },
+      ...recordRoutes('services'),
+      ...recordRoutes('clients'),
+      // An order's workspace (steps, lawyers, prices) before the record page
       {
-        path: 'orders/:orderNumber',
+        path: 'orders/:orderNumber/workspace',
         loadComponent: () =>
           import('./pages/admin-page/admin-order-page/admin-order-page').then(
             (m) => m.AdminOrderPage,
+          ),
+      },
+      ...recordRoutes('orders'),
+      ...recordRoutes('lawyers'),
+      // The blog's writing editor (list + Markdown editor)
+      {
+        path: 'blog/write',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-blog-page/admin-blog-page').then((m) => m.AdminBlogPage),
+      },
+      ...recordRoutes('blog'),
+
+      // ---------- Older pages, not in the sidebar ----------
+      {
+        path: 'overview',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-dashboard-page/admin-dashboard-page').then(
+            (m) => m.AdminDashboardPage,
           ),
       },
       {
@@ -252,29 +267,11 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'services',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-services-page/admin-services-page').then(
-            (m) => m.AdminServicesPage,
-          ),
-      },
-      {
-        path: 'lawyers',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-lawyers-page/admin-lawyers-page').then(
-            (m) => m.AdminLawyersPage,
-          ),
-      },
-      {
-        path: 'blog',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-blog-page/admin-blog-page').then((m) => m.AdminBlogPage),
-      },
-      {
         path: 'logs',
         loadComponent: () =>
           import('./pages/admin-page/admin-logs-page/admin-logs-page').then((m) => m.AdminLogsPage),
       },
+      // 1% Declarations now opens inside Services → 1% Declarations
       {
         path: 'declarations',
         loadComponent: () =>
@@ -314,3 +311,25 @@ export const routes: Routes = [
   // Unknown URLs
   { path: '**', redirectTo: '' },
 ];
+
+// A section run by the editing engine: its list, and one record (or "new")
+function recordRoutes(kind: RecordKind): Routes {
+  return [
+    {
+      path: kind,
+      data: { kind },
+      loadComponent: () =>
+        import('./pages/admin-page/admin-records-page/admin-records-page').then(
+          (m) => m.AdminRecordsPage,
+        ),
+    },
+    {
+      path: kind + '/:id',
+      data: { kind },
+      loadComponent: () =>
+        import('./pages/admin-page/admin-record-page/admin-record-page').then(
+          (m) => m.AdminRecordPage,
+        ),
+    },
+  ];
+}

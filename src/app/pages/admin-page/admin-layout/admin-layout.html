@@ -1,65 +1,51 @@
-<div class="workspace">
+<div class="panel">
   <aside class="side" aria-label="Admin">
-    <a class="brand" routerLink="/admin">
-      <span class="brand-tag">AI Law</span>
-      <span class="brand-name">Admin</span>
+    <!-- ---------- Brand ---------- -->
+    <a class="brand" routerLink="/admin/analytics" aria-label="AI Law Admin">
+      <span class="brand-ai">AI</span>
+      <span class="brand-law">Law</span>
+      <span class="brand-slash" aria-hidden="true"></span>
     </a>
 
-    <!-- ---------- Admin Assistant (the /chat page) ---------- -->
-    <a class="assistant" routerLink="/chat">
-      <span class="assistant-tag">Admin Assistant</span>
-      <span class="assistant-text">Tell it what to do</span>
+    <!-- ---------- The signed-in admin ---------- -->
+    <a class="me" routerLink="/admin/profile">
+      <span class="me-photo">
+        @if (photo()) {
+          <img [src]="photo()" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          <span aria-hidden="true">{{ name().charAt(0) }}</span>
+        }
+      </span>
+      <span class="me-text">
+        <span class="me-name">{{ name() }}</span>
+        <span class="me-level">{{ level() }} <span class="me-dot" aria-hidden="true"></span></span>
+      </span>
     </a>
 
     <!-- ---------- Sections ---------- -->
-    <nav class="block" aria-label="Sections">
-      @for (section of sections; track section.label) {
-        @if (section.link) {
-          <a
-            class="item"
-            [routerLink]="section.link"
-            routerLinkActive="is-active"
-            [routerLinkActiveOptions]="{ exact: section.link === '/admin' }"
-          >
-            <span>{{ section.label }}</span>
-            @if (!section.ready) {
-              <span class="soon">Soon</span>
-            } @else if (count(section)) {
-              <span class="badge" [attr.aria-label]="count(section) + ' waiting'">{{
-                count(section)
-              }}</span>
-            }
-          </a>
-        } @else {
-          <p class="item item--head">{{ section.label }}</p>
-        }
-        @for (child of section.children ?? []; track child.link) {
-          <a class="item item--child" [routerLink]="child.link" routerLinkActive="is-active">
-            <span>{{ child.label }}</span>
-            @if (count(child)) {
-              <span class="badge" [attr.aria-label]="count(child) + ' waiting'">{{
-                count(child)
-              }}</span>
-            }
-          </a>
-        }
+    <nav class="nav" aria-label="Sections">
+      @for (item of nav; track item.link) {
+        <a class="item" [routerLink]="item.link" routerLinkActive="is-active">
+          <app-icon class="item-icon" [name]="item.icon" />
+          <span class="item-label">{{ item.label }}</span>
+          @if (count(item)) {
+            <span class="badge" [attr.aria-label]="count(item) + ' waiting'">{{ count(item) }}</span>
+          }
+        </a>
       }
     </nav>
 
-    <!-- ---------- Administrator ---------- -->
-    <div class="me">
-      <div class="me-who">
-        <span class="avatar" aria-hidden="true">{{ name().charAt(0) }}</span>
-        <span class="me-text">
-          <span class="me-name">{{ name() }}</span>
-          <span class="me-code">{{ auth.profile()?.ClientID }} · Administrator</span>
-        </span>
+    <!-- ---------- Bottom ---------- -->
+    <div class="foot">
+      <div class="foot-links">
+        <a routerLink="/chat">Assistant</a>
+        <a routerLink="/">Website</a>
       </div>
-      <div class="me-links">
-        <a class="me-link" routerLink="/profile/settings">Settings</a>
-        <a class="me-link" routerLink="/">Website</a>
-        <button type="button" class="me-link me-link--out" (click)="signOut()">Log out</button>
-      </div>
+      <button type="button" class="item item--out" (click)="signOut()">
+        <app-icon class="item-icon" name="logout" />
+        <span class="item-label">Log Out</span>
+      </button>
+      <span class="foot-code" aria-hidden="true"></span>
     </div>
   </aside>
 

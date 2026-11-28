@@ -16,3 +16,38 @@
   flex-direction: column;
   gap: 32px;
 }
+
+// ---------- Rating ----------
+
+.rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.stars {
+  display: flex;
+  gap: 2px;
+}
+
+.star {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--line);
+  cursor: pointer;
+  transition: color var(--ease);
+
+  &.is-on,
+  &:hover:not(:disabled) {
+    color: rgb(var(--yellow));
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}

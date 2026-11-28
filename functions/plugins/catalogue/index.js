@@ -18,7 +18,7 @@ import { publicUrl, savePicture } from '../../core/files.js';
 import { CHECKOUT_FIELDS, FIELD_RULES } from '../../core/orders.js';
 import { pluginRecords } from '../../core/loader.js';
 import { CAPABILITIES, cleanWorkflow } from '../../core/workflow.js';
-import { clientByUid, forget, priceOf, serviceBySlug, services, setting } from '../../core/records.js';
+import { clientByUid, forget, priceOf, recordPrice, serviceBySlug, services, setting } from '../../core/records.js';
 
 const STATUSES = { active: 'Active', inactive: 'Inactive', draft: 'Draft' };
 
@@ -179,6 +179,7 @@ async function createService(input) {
   }, list);
   await db.doc('Services/' + s.serviceId).set(s);
   forget('services');
+  await recordPrice(s.serviceId, s.price, s.currency);
   return toAdmin(s);
 }
 
@@ -192,6 +193,7 @@ async function updateService(id, input) {
   if (s.serviceId !== oldSlug) await db.doc('Services/' + oldSlug).delete();
   await db.doc('Services/' + s.serviceId).set(s);
   forget('services');
+  if (Number(s.price) !== Number(old.price)) await recordPrice(s.serviceId, s.price, s.currency);
   return toAdmin(s);
 }
 

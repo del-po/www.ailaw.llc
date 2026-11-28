@@ -163,6 +163,25 @@ export const ICONS = {
     viewBox: GRID,
     paths: ['M480 160h80v40h-80zM440 200h80v40h-80zM400 240h80v40h-80zM80 280h80v40h-80zM360 280h80v40h-80zM120 320h80v40h-80zM320 320h80v40h-80zM160 360h80v40h-80zM280 360h80v40h-80zM200 400h120v40h-120zM240 440h40v40h-40z'],
   },
+  chart: {
+    viewBox: GRID,
+    paths: ['M96 520h448v40H96zM136 360h72v160h-72zM264 240h72v280h-72zM392 120h72v400h-72z'],
+  },
+  box: {
+    viewBox: GRID,
+    paths: ['M120 160h400v40H120zM120 200h40v320h-40zM480 200h40v320h-40zM160 480h320v40H160zM160 280h320v40H160zM280 320h80v64h-80z'],
+  },
+  users: {
+    viewBox: GRID,
+    paths: [
+      'M184 112h112v112H184zM136 272h208v40H136zM136 312h40v192h-40zM304 312h40v192h-40z',
+      'M392 160h88v88h-88zM392 296h136v40H392zM488 336h40v168h-40z',
+    ],
+  },
+  logout: {
+    viewBox: GRID,
+    paths: ['M120 96h240v40H120zM120 136h40v368h-40zM120 504h240v40H120zM320 136h40v96h-40zM320 408h40v96h-40zM280 300h200v40H280zM440 240h40v40h-40zM480 280h40v80h-40zM440 360h40v40h-40z'],
+  },
 } satisfies Record<string, IconData>;
 
 export type IconName = keyof typeof ICONS;

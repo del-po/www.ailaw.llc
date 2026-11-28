@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ProfileUpdate } from '../../../core/models/profile';
 import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Shape } from '../../../shared/kit/shapes/shape';
@@ -40,7 +41,7 @@ export class ProfileSettingsPage {
   protected saveDetails(event: Event, form: HTMLFormElement): void {
     event.preventDefault();
     const value = (name: string) =>
-      (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+      (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value.trim();
 
     this.run(this.details, 'Your details are saved.', () =>
       this.auth.updateProfile({
@@ -48,6 +49,9 @@ export class ProfileSettingsPage {
         lastName: value('lastName'),
         displayName: value('displayName'),
         phone: value('phone'),
+        country: value('country'),
+        entityType: value('entityType') as ProfileUpdate['entityType'],
+        gender: value('gender') as ProfileUpdate['gender'],
       }),
     );
   }

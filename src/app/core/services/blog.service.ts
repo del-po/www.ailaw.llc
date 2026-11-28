@@ -14,6 +14,20 @@ export class BlogService {
       .pipe(map((result) => unwrap(result)));
   }
 
+  // One view of an article, for Analytics; counted once per visit (session)
+  countView(slug: string): void {
+    const key = 'ailaw.viewed.' + slug;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      return;
+    }
+    this.http
+      .post(DOORS.client, { action: 'blog:view', data: { slug } })
+      .subscribe({ error: () => undefined });
+  }
+
   getPost(slug: string): Observable<BlogPost> {
     return this.http
       .get<DoorResult<BlogPost>>(DOORS.client, { params: { action: 'getPost', slug } })

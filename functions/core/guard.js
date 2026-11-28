@@ -5,6 +5,10 @@
 //   - the daily question limit
 // Lawyers carry { staff: true, lawyerId } on their Firebase login, set when
 // their application is approved.
+// Admins are clients with role 'admin'. adminLevel says how far they reach:
+//   superadmin  everything, including who is an admin and what they may do
+//   admin       the panel, within their permissions (Clients/{id}.permissions)
+// Only a superadmin changes role, adminLevel or permissions (plugins/admins).
 // ==========================================================
 
 import { getAuth } from 'firebase-admin/auth';
@@ -22,6 +26,7 @@ export async function identify(idToken, guestId) {
     const client = await clientByUid(account.uid);
     const status = String(client?.status || 'active').toLowerCase();
     if (status === 'suspended') throw new ApiError('ACCOUNT_SUSPENDED');
+    const isAdmin = !!client && client.role === 'admin' && status === 'active';
 
     return {
       ownerId: account.uid,
@@ -30,7 +35,10 @@ export async function identify(idToken, guestId) {
       emailVerified: account.email_verified === true,
       name: client?.displayName || account.name || '',
       client,
-      isAdmin: !!client && client.role === 'admin' && status === 'active',
+      isAdmin,
+      adminLevel: isAdmin ? (client.adminLevel === 'superadmin' ? 'superadmin' : 'admin') : '',
+      isSuperadmin: isAdmin && client.adminLevel === 'superadmin',
+      permissions: isAdmin ? permissionsOf(client) : {},
       isStaff: account.staff === true,
       lawyerId: account.lawyerId || '',
       signedIn: true,
@@ -43,6 +51,32 @@ export async function identify(idToken, guestId) {
   }
 
   throw new ApiError('AUTH_REQUIRED');
+}
+
+// ---------- Admin permissions ----------
+
+// What an admin may do, each true or false; a superadmin may do all of it.
+// A permission missing from the record takes its default here.
+export const PERMISSIONS = Object.freeze({
+  analytics: { label: 'See Analytics', default: true },
+});
+
+export function permissionsOf(client) {
+  const saved = client?.permissions && typeof client.permissions === 'object' ? client.permissions : {};
+  const all = client?.adminLevel === 'superadmin';
+  return Object.fromEntries(
+    Object.entries(PERMISSIONS).map(([key, p]) => [key, all || (typeof saved[key] === 'boolean' ? saved[key] : p.default)]),
+  );
+}
+
+export function requireSuperadmin(caller) {
+  if (!caller?.isSuperadmin) throw new ApiError('SUPERADMIN_ONLY');
+  return caller;
+}
+
+export function requirePermission(caller, key) {
+  if (!caller?.isSuperadmin && !caller?.permissions?.[key]) throw new ApiError('NOT_PERMITTED');
+  return caller;
 }
 
 // The side a caller may use: an admin and a lawyer can also use the client side

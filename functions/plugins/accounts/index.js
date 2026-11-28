@@ -28,6 +28,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ApiError, cleanKey, cleanText, db, iso, newCode, now, titleCase } from '../../core/app.js';
 import { makeFolder, moveFolder } from '../../core/files.js';
+import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { clientById, clientByUid, docs } from '../../core/records.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -56,6 +57,9 @@ function toProfile(c) {
     Providers: (Array.isArray(c.providers) ? c.providers : []).join(','),
     EmailVerified: c.emailVerified === true,
     PhotoURL: c.photoUrl || '',
+    Gender: c.gender || '',
+    Country: c.country || '',
+    EntityType: c.entityType || '',
     CreatedAt: iso(c.createdAt),
     UpdatedAt: iso(c.updatedAt),
     LastLoginAt: iso(c.lastLoginAt),
@@ -143,6 +147,8 @@ async function syncProfile(caller, input) {
         notes: '',
         role: 'client',
         status: 'active',
+        // Where the visitor first came from (website's first visit), for Analytics
+        source: cleanReferral(input.source),
         createdAt: new Date(account.metadata.creationTime || Date.now()),
       };
   if (!record.displayName) record.displayName = [record.firstName, record.lastName].join(' ').trim();
@@ -176,14 +182,26 @@ async function ownClient(caller) {
   return client;
 }
 
+export const PROFILE_CHOICES = Object.freeze({
+  gender: ['female', 'male', 'other'],
+  entityType: ['individual', 'company'],
+});
+
 async function updateProfile(caller, input) {
   const client = await ownClient(caller);
   const changes = { updatedAt: now() };
-  const fields = { firstName: 100, lastName: 100, displayName: 100, phone: 30 };
+  const fields = { firstName: 100, lastName: 100, displayName: 100, phone: 30, country: 60 };
   for (const [key, max] of Object.entries(fields)) {
     if (Object.prototype.hasOwnProperty.call(input, key)) {
       if (typeof input[key] !== 'string') throw new ApiError('INVALID_PROFILE_DATA');
       changes[key] = cleanText(input[key], max, 'INVALID_PROFILE_DATA');
+    }
+  }
+  // Optional choices, for Analytics
+  for (const [key, allowed] of Object.entries(PROFILE_CHOICES)) {
+    if (Object.prototype.hasOwnProperty.call(input, key)) {
+      if (input[key] !== '' && !allowed.includes(input[key])) throw new ApiError('INVALID_PROFILE_DATA');
+      changes[key] = input[key];
     }
   }
   await db.doc('Clients/' + client.id).update(changes);

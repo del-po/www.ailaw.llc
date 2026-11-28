@@ -1,6 +1,7 @@
 // ==========================================================
 // Plugin: blog (client + admin)
-// Client (public):  getPosts, getPost — published posts only
+// Client (public):  getPosts, getPost — published posts only; blog:view
+//                   counts a view of an article (for Analytics)
 // Admin:            blog:list, blog:get, blog:save, blog:cover, blog:delete —
 //                   the admin blog editor (posts are written in Markdown);
 //                   blog:preview shows the body as the site will
@@ -10,7 +11,7 @@
 // the public reads count it as published from then on.
 // ==========================================================
 
-import { ApiError, cleanText, db, formatDate, iso, now, slugify, toDate } from '../../core/app.js';
+import { ApiError, FieldValue, cleanText, db, formatDate, iso, now, slugify, toDate, today } from '../../core/app.js';
 import { publicUrl, savePicture } from '../../core/files.js';
 import { toHtml } from '../../core/markdown.js';
 import { docs } from '../../core/records.js';
@@ -138,6 +139,24 @@ async function saveCover(data) {
   return adminGet(slug);
 }
 
+// ---------- Views ----------
+
+// One view of a live article: its running total (Blog/{slug}.views) and the
+// day's count (Blog/{slug}/Views/{yyyy-MM-dd}) for the trend in Analytics.
+// The website counts an article once per visit.
+async function countView(data) {
+  const slug = String(data.slug || '');
+  if (!/^[\p{L}\p{N}-]{1,120}$/u.test(slug)) throw new ApiError('Invalid article slug.');
+  const ref = db.doc('Blog/' + slug);
+  const snap = await ref.get();
+  if (!snap.exists || !isLive(snap.data())) throw new ApiError('Article not found.');
+  const batch = db.batch();
+  batch.update(ref, { views: FieldValue.increment(1) });
+  batch.set(ref.collection('Views').doc(today()), { count: FieldValue.increment(1) }, { merge: true });
+  await batch.commit();
+  return { counted: true };
+}
+
 export default {
   id: 'blog',
   sides: ['client', 'admin'],
@@ -145,6 +164,7 @@ export default {
     client: {
       getPosts: { public: true, run: () => posts() },
       getPost: { public: true, run: (_, data) => post(data.slug) },
+      'blog:view': { public: true, run: (_, data) => countView(data) },
     },
     admin: {
       'blog:list': () => adminList(),

@@ -57,6 +57,26 @@
               @if (full.customerNotes) {
                 <p class="cell-sub">Your note: {{ full.customerNotes }}</p>
               }
+              <!-- A completed order can be rated (1–5 stars) -->
+              @if (full.orderStatus === 'completed') {
+                <div class="rate">
+                  <span class="cell-sub">{{ full.rating ? 'Your rating' : 'How did we do?' }}</span>
+                  <span class="stars" role="group" aria-label="Rate this order">
+                    @for (n of [1, 2, 3, 4, 5]; track n) {
+                      <button
+                        type="button"
+                        class="star"
+                        [class.is-on]="n <= (full.rating || 0)"
+                        [attr.aria-label]="n + ' of 5'"
+                        [disabled]="rating()"
+                        (click)="rate(full, n)"
+                      >
+                        ★
+                      </button>
+                    }
+                  </span>
+                </div>
+              }
               @if (full.paymentStatus === 'unpaid' && full.orderStatus !== 'cancelled') {
                 <app-bank-transfer
                   [amount]="full.total"

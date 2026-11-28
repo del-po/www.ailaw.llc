@@ -23,7 +23,7 @@ const audit = () => db.collection('AuditLog');
 
 // Reads by name: "…:list", "…:get", "adminListOrders" and the like
 const READ =
-  /(^|:)(list|get|search|versions|preview|drafts|test|usage|mistakes|counts|tasks|clients|lawyers|my|dashboard|audit|logs|status)$|^adminList|^adminGet|^listUsers$/i;
+  /(^|:)(list|get|search|versions|preview|drafts|test|usage|mistakes|counts|tasks|clients|lawyers|my|me|fields|dashboard|audit|logs|status)$|^adminList|^adminGet|^listUsers$/i;
 
 function isRead(action, data) {
   // The admin's own conversations (renaming, deleting) aren't platform changes
@@ -42,6 +42,14 @@ const NOISE = new Set(['updatedAt', 'lastLoginAt']);
 // → { kind, id, ref } or null; ref is read before and after the action
 async function targetOf(action, data = {}) {
   try {
+    // The Admin Panel's editing engine (plugins/records): { kind, id }
+    if (action.startsWith('records:') && data.kind && data.id) {
+      const map = { services: ['service', 'Services'], clients: ['client', 'Clients'], orders: ['order', 'Orders'], lawyers: ['lawyer', 'Staff'], blog: ['article', 'Blog'] };
+      const [kind, collection] = map[data.kind] || [];
+      if (kind && /^[A-Za-z0-9_-]{1,120}$/.test(String(data.id))) {
+        return { kind, id: String(data.id), ref: db.doc(collection + '/' + data.id) };
+      }
+    }
     if (data.clientId) return { kind: 'client', id: data.clientId, ref: db.doc('Clients/' + data.clientId) };
     if (data.userId) {
       const client = await clientByUid(String(data.userId));

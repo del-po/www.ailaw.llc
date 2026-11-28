@@ -2,17 +2,28 @@
 @use 'page' as *;
 
 // ==========================================================
-// Admin Control Panel: sidebar (Admin Assistant, sections, the
-// administrator with Log out) and the main area
+// Admin Control Panel: the dark sidebar (brand, the admin, sections,
+// Log Out) and the light main area. The panel keeps its own colours
+// whatever the site's theme: black and yellow on the side, white cards on
+// light grey in the main area.
 // ==========================================================
 
 @include page-theme;
 
-.workspace {
+:host {
+  display: block;
+}
+
+.panel {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
+  background: #111;
+
+  @include below(tablet-wide) {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
 
   @include below(tablet) {
     grid-template-columns: minmax(0, 1fr);
@@ -22,216 +33,306 @@
 // ---------- Sidebar ----------
 
 .side {
+  --side-text: rgb(var(--white));
+  --side-muted: rgb(var(--white) / 0.55);
+
   position: sticky;
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 28px;
   height: 100vh;
   height: 100dvh;
-  padding: 20px 16px;
+  padding: 24px 0 20px 16px;
   overflow-y: auto;
-  border-right: 1px solid var(--line);
-  background: var(--card-bg);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 30%),
+    #121212;
+  color: var(--side-text);
+
+  // Thin yellow frame lines in the corners, as on the home page
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    width: 56px;
+    height: 56px;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: 8px;
+    border-top: 3px solid rgb(var(--yellow));
+    border-left: 3px solid rgb(var(--yellow));
+  }
+
+  &::after {
+    bottom: 8px;
+    border-bottom: 3px solid rgb(var(--yellow));
+    border-left: 3px solid rgb(var(--yellow));
+  }
 
   @include below(tablet) {
     position: static;
     height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
+    padding: 16px;
+    gap: 16px;
+
+    &::before,
+    &::after {
+      display: none;
+    }
   }
 }
 
 .brand {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-decoration: none;
-  color: inherit;
-}
-
-.brand-tag {
-  @include tag;
-  align-self: flex-start;
-}
-
-.brand-name {
-  @include page-title;
-  font-size: 28px;
-}
-
-.assistant {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid rgb(var(--yellow));
-  text-decoration: none;
-  color: var(--text);
-  transition: background-color var(--ease);
-
-  &:hover {
-    background: rgb(var(--yellow));
-    color: rgb(var(--black));
-  }
-}
-
-.assistant-tag {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-
-.assistant-text {
-  font-size: 13px;
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-// A section: its name, with what is waiting on the right
-.item {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
+  padding-left: 12px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 900;
   letter-spacing: 1px;
   text-transform: uppercase;
   text-decoration: none;
-  color: var(--text);
-
-  &:hover {
-    background: var(--line);
-  }
-
-  &.is-active {
-    background: var(--ink-bg);
-    color: var(--ink-text);
-  }
+  color: var(--side-text);
 }
 
-.item--head {
-  margin-top: 10px;
-  color: var(--text-muted);
-  font-size: 10px;
-  letter-spacing: 2px;
-
-  &:hover {
-    background: none;
-  }
+.brand-ai {
+  color: rgb(var(--yellow));
 }
 
-.item--child {
-  margin-left: 12px;
-  padding-left: 12px;
-  border-left: 1px solid var(--line);
-  font-size: 11px;
+.brand-slash {
+  width: 34px;
+  height: 16px;
+  background: repeating-linear-gradient(115deg, var(--side-muted) 0 3px, transparent 3px 9px);
 }
 
-// A section still being built
-.soon {
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: var(--text-muted);
-}
-
-.badge {
-  min-width: 20px;
-  padding: 0 6px;
-  background: rgb(var(--yellow));
-  color: rgb(var(--black));
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-}
-
-// ---------- Administrator ----------
-
+// The signed-in admin: photo with a yellow ring, name, level, online dot
 .me {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.me-who {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  margin-right: 16px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--ease);
+  @include shape-slant(10px);
+
+  &:hover {
+    border-color: rgb(var(--yellow));
+  }
 }
 
-.avatar {
+.me-photo {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  background: rgb(var(--yellow));
-  color: rgb(var(--black));
-  font-family: var(--font-mono);
-  font-weight: 700;
-  text-transform: uppercase;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 3px solid rgb(var(--yellow));
+  border-radius: 50%;
+  background: #222;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: rgb(var(--yellow));
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .me-text {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
 .me-name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
   overflow: hidden;
-  font-weight: 700;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.me-code {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.me-links {
+.me-level {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.me-link {
-  padding: 6px 10px;
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  color: var(--side-muted);
+}
+
+.me-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ddc84;
+}
+
+// ---------- Items ----------
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  @include below(tablet) {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 0 20px 0 14px;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-align: left;
   text-decoration: none;
-  color: var(--text);
+  color: var(--side-text);
+  cursor: pointer;
+  transition:
+    background-color var(--ease),
+    color var(--ease);
 
   &:hover {
-    border-color: var(--text);
+    background: rgb(255 255 255 / 0.06);
   }
 
-  &--out {
-    margin-left: auto;
+  // The open section: a yellow bar with a notch pointing into the main area
+  &.is-active {
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%);
+
+    .badge {
+      background: rgb(var(--black));
+      color: rgb(var(--yellow));
+    }
+  }
+
+  @include below(tablet) {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 14px;
+
+    &.is-active {
+      clip-path: none;
+    }
+  }
+}
+
+.item-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.item-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.badge {
+  min-width: 22px;
+  padding: 0 6px;
+  background: rgb(var(--yellow));
+  color: rgb(var(--black));
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+// ---------- Bottom ----------
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+
+  @include below(tablet) {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 0;
+  }
+}
+
+.foot-links {
+  display: flex;
+  gap: 16px;
+  padding-left: 14px;
+
+  a {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--side-muted);
+
+    &:hover {
+      color: rgb(var(--yellow));
+    }
+  }
+}
+
+.item--out {
+  width: calc(100% - 16px);
+}
+
+.foot-code {
+  height: 10px;
+  margin: 8px 16px 0 14px;
+  background: repeating-linear-gradient(115deg, var(--side-muted) 0 3px, transparent 3px 9px);
+  opacity: 0.6;
+
+  @include below(tablet) {
+    display: none;
   }
 }
 
 // ---------- Main area ----------
 
 .main {
+  // The panel's own light palette, for every page inside it
+  --text: rgb(var(--black));
+  --text-muted: rgb(var(--black) / 0.62);
+  --line: rgb(var(--black) / 0.14);
+  --card-bg: #fff;
+  --card-hover: #fafafa;
+  --card-border: rgb(var(--black) / 0.12);
+  --panel-bg: #ececea;
+
   min-width: 0;
-  padding: clamp(24px, 4vw, 48px);
+  padding: clamp(16px, 3vw, 40px);
+  background:
+    repeating-linear-gradient(120deg, rgb(0 0 0 / 0.018) 0 2px, transparent 2px 14px),
+    var(--panel-bg);
+  color: var(--text);
 }

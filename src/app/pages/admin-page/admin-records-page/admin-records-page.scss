@@ -1,0 +1,60 @@
+@use '../admin-panel' as *;
+
+@include panel-page;
+
+.list-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.search {
+  flex: 1;
+  max-width: 420px;
+}
+
+.title-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+// The fields table is for editing, not opening rows
+.table--fields tbody tr {
+  cursor: default;
+
+  &:hover {
+    background: none;
+  }
+}
+
+.table--fields td {
+  vertical-align: middle;
+}
+
+.input--short {
+  width: 80px;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+
+  > div {
+    flex: 1;
+    min-width: 160px;
+  }
+}

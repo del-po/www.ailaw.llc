@@ -3,6 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import type { User } from 'firebase/auth';
 import { Profile, ProfileUpdate } from '../models/profile';
+import { firstVisit } from './first-visit';
 import { ProfileApiError, ProfileService } from './profile.service';
 
 type FirebaseSdk = typeof import('./firebase-sdk');
@@ -250,7 +251,10 @@ export class AuthService {
   private async syncProfile(data = {}): Promise<void> {
     if (this.isStaff()) return;
     try {
-      const profile = await firstValueFrom(this.profiles.sync(await this.idToken(), data));
+      // The first visit's source goes along; only a new client record keeps it
+      const profile = await firstValueFrom(
+        this.profiles.sync(await this.idToken(), { ...data, source: firstVisit() }),
+      );
       this.profile.set(profile);
     } catch (error) {
       if (error instanceof ProfileApiError && error.message === 'ACCOUNT_SUSPENDED') {

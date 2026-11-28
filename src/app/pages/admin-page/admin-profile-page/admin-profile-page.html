@@ -1,0 +1,138 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Admin Panel</p>
+    <h1 class="p-title">Admin Profile</h1>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+@if (me(); as m) {
+  <div class="top">
+    <!-- ---------- Photo and level ---------- -->
+    <section class="card who">
+      <span class="photo">
+        @if (m.photoUrl) {
+          <img [src]="m.photoUrl" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          <span aria-hidden="true">{{ (m.displayName || m.email).charAt(0) }}</span>
+        }
+      </span>
+      <div class="who-text">
+        <strong class="who-name">{{ m.displayName }}</strong>
+        <span class="pill pill--yellow">{{ m.adminLevel === 'superadmin' ? 'Superadmin' : 'Administrator' }}</span>
+        <span class="card-note">{{ m.clientId }} · last login {{ m.lastLoginAt | date: 'dd MMM yyyy, HH:mm' }}</span>
+      </div>
+      <div class="p-actions">
+        <label class="btn btn--ghost" [class.is-busy]="busy()">
+          Change photo
+          <input type="file" accept="image/*" hidden (change)="photo($any($event.target))" />
+        </label>
+        @if (m.photoUrl) {
+          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="removePhoto()">Remove photo</button>
+        }
+      </div>
+    </section>
+
+    <!-- ---------- Permissions ---------- -->
+    <section class="card">
+      <h2 class="card-title">Permissions</h2>
+      <ul class="perms">
+        @for (p of m.permissionList; track p.key) {
+          <li>
+            <span class="pill" [class.pill--yellow]="m.permissions[p.key]">{{ m.permissions[p.key] ? 'Yes' : 'No' }}</span>
+            {{ p.label }}
+          </li>
+        }
+      </ul>
+      @if (m.adminLevel === 'superadmin') {
+        <p class="hint">As superadmin you can do everything.</p>
+      }
+    </section>
+  </div>
+
+  <!-- ---------- Personal information ---------- -->
+  <form class="card form" (submit)="$event.preventDefault(); saveMe(pf)" #pf>
+    <h2 class="card-title">Personal information</h2>
+    <div class="row-fields">
+      <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
+      <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
+      <div><label class="label" for="p-display">Full name</label><input class="input" id="p-display" name="displayName" [value]="m.displayName" /></div>
+      <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
+      <div>
+        <label class="label" for="p-email">Email</label>
+        <input class="input" id="p-email" [value]="m.email" readonly />
+        <p class="hint">The login's email: changed in Profile → Settings</p>
+      </div>
+    </div>
+    <div class="p-actions">
+      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
+    </div>
+  </form>
+
+  <!-- ---------- Admins (superadmin only) ---------- -->
+  @if (isSuper()) {
+    <section class="card">
+      <h2 class="card-title">Admins</h2>
+      <div class="table-wrap">
+        <table class="table table--plain">
+          <thead>
+            <tr>
+              <th>Admin</th>
+              <th>Level</th>
+              @for (p of permissions(); track p.key) {
+                <th>{{ p.label }}</th>
+              }
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of admins(); track a.clientId) {
+              <tr>
+                <td>
+                  <strong>{{ a.displayName || a.email }}</strong>
+                  <span class="card-note"> {{ a.clientId }} · {{ a.email }}</span>
+                </td>
+                <td>
+                  <select class="select" [disabled]="busy() || a.clientId === m.clientId" (change)="setLevel(a, $any($event.target).value)">
+                    <option value="admin" [selected]="a.adminLevel === 'admin'">Administrator</option>
+                    <option value="superadmin" [selected]="a.adminLevel === 'superadmin'">Superadmin</option>
+                  </select>
+                </td>
+                @for (p of permissions(); track p.key) {
+                  <td>
+                    <input
+                      type="checkbox"
+                      [checked]="a.permissions[p.key]"
+                      [disabled]="busy() || a.adminLevel === 'superadmin'"
+                      (change)="setPermission(a, p.key, $any($event.target).checked)"
+                    />
+                  </td>
+                }
+                <td>
+                  @if (a.clientId !== m.clientId) {
+                    <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="removeAdmin(a)">Remove</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <form class="add" (submit)="$event.preventDefault(); addAdmin(newId.value); newId.value = ''">
+        <div>
+          <label class="label" for="new-admin">Make a client an admin (client code)</label>
+          <input class="input" id="new-admin" #newId placeholder="ID-XXXXXX" />
+        </div>
+        <button type="submit" class="btn" [disabled]="busy()">Add admin</button>
+      </form>
+    </section>
+  }
+} @else if (!error()) {
+  <p class="empty">Loading…</p>
+}

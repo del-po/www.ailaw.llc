@@ -73,6 +73,10 @@ export interface Order {
   completedAt: string;
   items?: OrderItem[]; // only when a single order is opened
   assignments?: OrderAssignment[]; // only when the admin opens an order
+  // Deadline, and the client's rating once completed (0 = not rated)
+  dueAt?: string;
+  rating?: number;
+  ratingComment?: string;
 }
 
 // A lawyer working on an order

@@ -214,6 +214,7 @@ async function placeOrder(caller, data, env) {
     billingAddress: data.billingAddress,
     customerNotes: data.customerNotes,
     paymentMethod,
+    referral: data.referral,
   });
   await setupSafely(order.orderNumber, env);
   await startWorkflow(order.orderNumber, env);

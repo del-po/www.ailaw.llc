@@ -1,5 +1,5 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -22,6 +22,7 @@ export class BlogPostPage {
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly slug = toSignal(this.route.paramMap.pipe(map((p) => p.get('slug') ?? '')), {
     initialValue: this.route.snapshot.paramMap.get('slug') ?? '',
@@ -76,6 +77,8 @@ export class BlogPostPage {
     effect(() => {
       const post = this.post.value();
       if (!post) return;
+      // Counted for Analytics, in the browser only
+      if (this.isBrowser) this.blog.countView(this.slug());
       this.title.setTitle(`${post.title} | AI Law`);
       this.meta.updateTag({
         name: 'description',

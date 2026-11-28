@@ -5,7 +5,8 @@
 //   lawyer   joining as a lawyer, the Workspace: assignments, case chat,
 //            documents, delivery, profile
 //   admin    the Admin Panel and the admin chat; every change is recorded
-//            in AuditLog (core/audit.js)
+//            in AuditLog (core/audit.js). The panel's sections run on the
+//            editing engine (plugins/records) and Analytics (plugins/analytics)
 //   onOrderPaid  an order marked paid: receipt + its next steps
 //   daily        retries what failed (folders, agreements, emails) and
 //                moves paid orders on
@@ -26,6 +27,8 @@ import { docs, refreshCompany } from '../core/records.js';
 import { advance, resumePaid } from '../core/steps.js';
 import accounts from '../plugins/accounts/index.js';
 import adminAssistant from '../plugins/admin-assistant/index.js';
+import admins from '../plugins/admins/index.js';
+import analytics from '../plugins/analytics/index.js';
 import adminInsights from '../plugins/admin-insights/index.js';
 import aiDesk from '../plugins/ai-desk/index.js';
 import commsDesk from '../plugins/comms-desk/index.js';
@@ -40,6 +43,7 @@ import documents from '../plugins/documents/index.js';
 import lawyerProfile from '../plugins/lawyer-profile/index.js';
 import lawyerVerification from '../plugins/lawyer-verification/index.js';
 import myOrders from '../plugins/my-orders/index.js';
+import records from '../plugins/records/index.js';
 import ordering, { sendReceipt, setupOrder } from '../plugins/ordering/index.js';
 import declarations, { handleUpdate } from '../plugins/small-business-declarations/index.js';
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
@@ -63,6 +67,9 @@ const ADMIN = [
   aiDesk,
   commsDesk,
   systemDesk,
+  admins,
+  records,
+  analytics,
 ];
 
 export const client = door('client', CLIENT);

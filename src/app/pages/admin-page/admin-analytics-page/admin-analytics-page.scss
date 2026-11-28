@@ -1,0 +1,14 @@
+@use '../admin-panel' as *;
+
+@include panel-page;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: opacity var(--ease);
+
+  &.is-loading {
+    opacity: 0.5;
+  }
+}

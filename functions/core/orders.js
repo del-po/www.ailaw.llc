@@ -69,6 +69,21 @@ export function onOrderPlaced(pluginId, run) {
 // items: [{ slug, quantity }]; extra: { source, conversationId, details, customerNotes, … }
 // An admin ordering for someone passes extra.client (the client record):
 // then the caller's own login, email check and verification level don't apply
+// "blog:my-article", "google", "utm:spring-offer": short, plain text only
+export function cleanReferral(value) {
+  const text = String(value ?? '').trim().slice(0, 120);
+  return /^[\w.:\/-]+$/.test(text) ? text : '';
+}
+
+// Services can set deliveryDays: the order is due that many days after it
+// is placed, at the end of that Tbilisi day
+function dueFrom(serviceList) {
+  const days = Math.max(0, ...serviceList.map((s) => Number(s.deliveryDays) || 0));
+  if (!days) return null;
+  const day = formatDate(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+  return new Date(day + 'T23:59:59+04:00');
+}
+
 export async function createOrder(caller, items, extra = {}) {
   const byAdmin = !!extra.client;
   if (!byAdmin && !caller.signedIn) throw new ApiError('AUTH_REQUIRED');
@@ -187,6 +202,11 @@ export async function createOrder(caller, items, extra = {}) {
     paymentReference: orderNumber,
     customerNotes: cleanText(extra.customerNotes || '', 1000),
     source: extra.source || 'website',
+    // Where the visitor first came from (an article "blog:<slug>", a search
+    // engine, a campaign), for Analytics; the client's own when not sent
+    referral: cleanReferral(extra.referral) || client.source || '',
+    // Deadline: the longest delivery time of the services ordered, if set
+    dueAt: dueFrom(serviceList),
     conversationId: extra.conversationId || '',
     details,
     folder: '',
@@ -295,6 +315,9 @@ export function toOrder(o, items) {
     source: o.source || '',
     conversationId: o.conversationId || '',
     details: o.details || {},
+    dueAt: iso(o.dueAt),
+    rating: Number(o.rating) || 0,
+    ratingComment: o.ratingComment || '',
   };
   if (items) {
     order.items = items.map((i) => ({

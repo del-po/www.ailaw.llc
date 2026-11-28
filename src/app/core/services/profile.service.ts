@@ -20,7 +20,7 @@ export class ProfileService {
   // Creates or refreshes the client record after every sign-in
   sync(
     idToken: string,
-    data: { firstName?: string; lastName?: string; displayName?: string } = {},
+    data: { firstName?: string; lastName?: string; displayName?: string; source?: string } = {},
   ): Observable<Profile> {
     return this.post<Profile>({ action: 'syncProfile', idToken, data });
   }

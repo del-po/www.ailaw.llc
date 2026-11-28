@@ -24,6 +24,7 @@ export class ProfileOrdersPage {
   // The order opened below its row, with its lines
   protected readonly openId = signal<string | null>(null);
   protected readonly detail = signal<Order | null>(null);
+  protected readonly rating = signal(false);
 
   constructor() {
     afterNextRender(() => this.load());
@@ -35,6 +36,19 @@ export class ProfileOrdersPage {
       this.list.set(await this.orders.list());
     } catch (error) {
       this.error.set(authErrorMessage(error));
+    }
+  }
+
+  // Stars for a completed order; the lawyer who led it gets the rating too
+  protected async rate(order: Order, stars: number): Promise<void> {
+    this.rating.set(true);
+    try {
+      await this.orders.rate(order.orderId, stars);
+      this.detail.set({ ...order, rating: stars });
+    } catch (error) {
+      this.error.set(authErrorMessage(error));
+    } finally {
+      this.rating.set(false);
     }
   }
 

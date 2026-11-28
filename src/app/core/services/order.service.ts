@@ -5,6 +5,7 @@ import { Order, OrderPlaced, OrderRequest, OrderStatus, PaymentStatus } from '..
 import { DocumentDownload, FolderView } from '../models/document';
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
+import { firstVisit } from './first-visit';
 
 @Service()
 export class OrderService {
@@ -13,8 +14,9 @@ export class OrderService {
 
   // ---------- Client ----------
 
+  // With where the visitor first came from, for Analytics
   place(order: OrderRequest): Promise<OrderPlaced> {
-    return this.call('placeOrder', order);
+    return this.call('placeOrder', { ...order, referral: firstVisit() });
   }
 
   // The signed-in client's orders, newest first (without their lines)
@@ -24,6 +26,11 @@ export class OrderService {
 
   get(orderId: string): Promise<Order> {
     return this.call('getOrder', { orderId });
+  }
+
+  // 1–5 stars for a completed order
+  rate(orderId: string, rating: number, comment = ''): Promise<{ rating: number; comment: string }> {
+    return this.call('orders:rate', { orderId, rating, comment });
   }
 
   // A folder inside the signed-in client's documents ('' = their top folder)
