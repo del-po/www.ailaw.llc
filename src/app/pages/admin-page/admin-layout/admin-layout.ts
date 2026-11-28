@@ -6,17 +6,19 @@ import { AdminRecordsService } from '../../../core/services/admin-records.servic
 import { AdminService } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { OrderService } from '../../../core/services/order.service';
+import { Footer } from '../../../shared/components/footer/footer';
+import { Header } from '../../../shared/components/header/header';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { ADMIN_NAV, NavCount, NavItem } from '../admin-links';
 
-// The Admin Control Panel: a dark sidebar (the brand, the signed-in admin,
+// The Admin Control Panel, between the site's own header and footer: a dark sidebar (the brand, the signed-in admin,
 // the sections with what is waiting in each, Log Out at the bottom) and the
 // main area, where the selected section opens. The admin guard has already
 // checked the role before this loads; the admin door checks it again on
 // every request.
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer, Icon],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })

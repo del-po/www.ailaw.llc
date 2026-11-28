@@ -30,6 +30,19 @@
   }
 }
 
+// ---------- The site's header and footer ----------
+// The same components as every site page, with the site's own spacing
+
+.site-bar {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 64px);
+}
+
+.site-bar--foot {
+  padding-top: clamp(40px, 6vw, 72px);
+}
+
 // ---------- Sidebar ----------
 
 .side {
