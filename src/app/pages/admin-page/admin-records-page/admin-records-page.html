@@ -112,19 +112,19 @@
       (input)="query.set($any($event.target).value)"
     />
     <span class="card-note">{{ shown().length }} {{ archived() ? 'archived' : '' }}</span>
-    @if (kind === 'clients' || kind === 'orders' || kind === 'lawyers') {
+    @if (kind === 'clients' || kind === 'orders' || kind === 'lawyers' || kind === 'services') {
       <button type="button" class="tab" [class.is-on]="archived()" (click)="toggleArchived()">Archive</button>
     }
   </div>
 
-  <!-- ---------- What to do with the picked orders ---------- -->
+  <!-- ---------- What to do with the picked orders / services ---------- -->
   @if (selectable && pickedShown().length) {
     <div class="bulk">
       <span class="bulk-count">{{ pickedShown().length }} selected</span>
       <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="archivePicked()">
         {{ archived() ? 'Restore' : 'Archive' }}
       </button>
-      @if (isSuperadmin()) {
+      @if (kind === 'services' || isSuperadmin()) {
         <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purgePicked()">Delete for good</button>
       }
       <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="pickAll(false)">Clear</button>

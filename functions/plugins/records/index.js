@@ -21,6 +21,8 @@
 //   records:purge      an order gone for good (superadmin only): its record
 //                      with everything under it, its Storage folder, its
 //                      audit entries, and the link from a declarations client
+//   records:archive    a service into the archive: off the site (inactive),
+//                      its old status kept for when it is restored
 //   records:restore    back from the archive
 //   records:setField   how a field looks (label, type, group, order …)
 //   records:addField   a new field for the section
@@ -101,7 +103,7 @@ const KINDS = {
 };
 
 // Never shown or written here: the archive flag has its own buttons
-const HIDDEN_ALWAYS = ['archived', 'archivedAt', 'archivedBy'];
+const HIDDEN_ALWAYS = ['archived', 'archivedAt', 'archivedBy', 'statusBeforeArchive'];
 
 // ---------- Field types ----------
 //   text, longtext, email, number, money, boolean, choice, date, datetime,
@@ -581,15 +583,38 @@ async function purgeOrder(caller, data) {
   return { deleted: true };
 }
 
+async function archiveService(caller, data) {
+  if (data.kind !== 'services') throw new ApiError('INVALID_REQUEST');
+  const r = await requireRecord('services', data.id);
+  if (r.archived === true) return { archived: true };
+  await db.doc('Services/' + r.id).update({
+    archived: true,
+    archivedAt: now(),
+    archivedBy: caller.email || '',
+    statusBeforeArchive: r.status || 'draft',
+    status: 'inactive',
+    updatedAt: now(),
+  });
+  forget('services');
+  return { archived: true };
+}
+
 async function restore(data) {
   const kind = data.kind;
   const r = await requireRecord(kind, data.id);
-  await db.doc(`${kindOf(kind).collection}/${r.id}`).update({
+  const changes = {
     archived: FieldValue.delete(),
     archivedAt: FieldValue.delete(),
     archivedBy: FieldValue.delete(),
     updatedAt: now(),
-  });
+  };
+  // A service goes back to the status it had before
+  if (kind === 'services') {
+    changes.status = r.statusBeforeArchive || r.status || 'draft';
+    changes.statusBeforeArchive = FieldValue.delete();
+  }
+  await db.doc(`${kindOf(kind).collection}/${r.id}`).update(changes);
+  if (kind === 'services') forget('services');
   return get({ kind, id: r.id });
 }
 
@@ -668,6 +693,7 @@ export default {
       'records:create': (caller, data) => create(caller, data),
       'records:update': (caller, data) => update(caller, data),
       'records:delete': (caller, data) => remove(caller, data),
+      'records:archive': (caller, data) => archiveService(caller, data),
       'records:restore': (caller, data) => restore(data),
       'records:purge': (caller, data) => purgeOrder(caller, data),
       'records:setField': (caller, data) => setField(data),

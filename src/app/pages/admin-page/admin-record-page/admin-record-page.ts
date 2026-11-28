@@ -162,6 +162,14 @@ export class AdminRecordPage {
     });
   }
 
+  protected archiveService(): void {
+    if (!confirm(`Move the service "${this.record()?.title}" to the archive? It goes off the site and can be restored.`)) return;
+    this.run(async () => {
+      await this.records.archive('services', this.id());
+      await this.router.navigate(['/admin', 'services']);
+    });
+  }
+
   protected purge(): void {
     const number = this.record()?.title ?? this.id();
     const typed = prompt(

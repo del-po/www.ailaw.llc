@@ -45,6 +45,9 @@
           {{ kind === 'services' || kind === 'blog' ? 'Delete' : 'Archive' }}
         </button>
       }
+      @if (kind === 'services' && !r.archived) {
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="archiveService()">Archive</button>
+      }
       @if (kind === 'orders' && isSuperadmin()) {
         <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purge()">Delete for good</button>
       }

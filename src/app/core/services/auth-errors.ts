@@ -116,6 +116,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_SETTING: 'Check the values: one is missing or out of range.',
   INVALID_INSTRUCTIONS: 'Every instruction needs a title and its text.',
   INVALID_KNOWLEDGE: 'Every know-how item needs a title and its text.',
+  SERVICE_HAS_ORDERS: 'This service has orders, so it can’t be deleted. Archive it instead.',
   SUPERADMIN_ONLY: 'Only the superadmin can do this.',
   PLUGIN_NOT_FOUND: 'This plugin has no record in Firestore yet.',
   VERSION_NOT_FOUND: 'This version could not be found.',

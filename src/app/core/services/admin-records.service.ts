@@ -46,6 +46,11 @@ export class AdminRecordsService {
     return this.call('records:delete', { kind, id });
   }
 
+  // A service into the archive (off the site); restore brings it back
+  archive(kind: 'services', id: string): Promise<{ archived: boolean }> {
+    return this.call('records:archive', { kind, id });
+  }
+
   // An order erased for good: record, files, audit entries (superadmin only)
   purge(kind: 'orders', id: string): Promise<{ deleted: boolean }> {
     return this.call('records:purge', { kind, id });

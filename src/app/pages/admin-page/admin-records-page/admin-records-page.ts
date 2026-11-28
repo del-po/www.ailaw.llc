@@ -37,8 +37,9 @@ export class AdminRecordsPage {
   protected readonly busy = signal(false);
   protected readonly notice = signal<string | null>(null);
 
-  // Orders: several picked at once to archive, restore or delete together
-  protected readonly selectable = this.kind === 'orders';
+  // Orders and services: several picked at once to archive, restore or delete
+  protected readonly selectable = this.kind === 'orders' || this.kind === 'services';
+  private readonly word = this.kind === 'services' ? 'service' : 'order';
   protected readonly selected = signal<Set<string>>(new Set());
   protected readonly isSuperadmin = signal(false);
 
@@ -62,7 +63,7 @@ export class AdminRecordsPage {
   constructor() {
     if (this.isBrowser) {
       this.load();
-      if (this.selectable) {
+      if (this.kind === 'orders') {
         this.records
           .me()
           .then((me) => this.isSuperadmin.set(me.adminLevel === 'superadmin'))
@@ -117,25 +118,34 @@ export class AdminRecordsPage {
     if (!ids.length) return;
     const restoring = this.archived();
     const question = restoring
-      ? `Restore ${ids.length} order(s) from the archive?`
-      : `Move ${ids.length} order(s) to the archive? They can be restored from there.`;
+      ? `Restore ${ids.length} ${this.word}(s) from the archive?`
+      : `Move ${ids.length} ${this.word}(s) to the archive? They can be restored from there.`;
     if (!confirm(question)) return;
-    await this.bulk(ids, (id) => (restoring ? this.records.restore(this.kind, id) : this.records.remove(this.kind, id)), restoring ? 'restored' : 'archived');
+    const archive = (id: string) =>
+      this.kind === 'services' ? this.records.archive('services', id) : this.records.remove(this.kind, id);
+    await this.bulk(ids, (id) => (restoring ? this.records.restore(this.kind, id) : archive(id)), restoring ? 'restored' : 'archived');
   }
 
-  // Erase every picked order for good (superadmin only)
+  // Erase every picked one for good: orders by the superadmin only; a
+  // service only while no order uses it
   protected async purgePicked(): Promise<void> {
     const ids = this.pickedShown().map((r) => r.id);
     if (!ids.length) return;
     const typed = prompt(
-      `Delete ${ids.length} order(s) for good?\n\nTheir records, files and history are erased and can't be restored.\nType DELETE to confirm:`,
+      this.kind === 'services'
+        ? `Delete ${ids.length} service(s) for good?\n\nThey can't be restored. Services that have orders are skipped (archive those).\nType DELETE to confirm:`
+        : `Delete ${ids.length} order(s) for good?\n\nTheir records, files and history are erased and can't be restored.\nType DELETE to confirm:`,
     );
     if (typed === null) return;
     if (typed.trim() !== 'DELETE') {
       this.error.set('You didn’t type DELETE, so nothing was deleted.');
       return;
     }
-    await this.bulk(ids, (id) => this.records.purge('orders', id), 'deleted');
+    await this.bulk(
+      ids,
+      (id) => (this.kind === 'services' ? this.records.remove('services', id) : this.records.purge('orders', id)),
+      'deleted',
+    );
   }
 
   // One order at a time, so each is logged on its own and one failure
@@ -157,7 +167,7 @@ export class AdminRecordsPage {
     this.busy.set(false);
     await this.load();
     const ok = ids.length - failed.length;
-    if (ok) this.notice.set(`${ok} order(s) ${done}.`);
+    if (ok) this.notice.set(`${ok} ${this.word}(s) ${done}.`);
     if (failed.length) this.error.set(`Not ${done}: ${failed.join(', ')} — ${firstError}`);
   }
 
