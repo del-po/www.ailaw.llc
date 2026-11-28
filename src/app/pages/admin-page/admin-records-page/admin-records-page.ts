@@ -35,6 +35,12 @@ export class AdminRecordsPage {
   protected readonly loading = signal(true);
   protected readonly showFields = signal(false);
   protected readonly busy = signal(false);
+  protected readonly notice = signal<string | null>(null);
+
+  // Orders: several picked at once to archive, restore or delete together
+  protected readonly selectable = this.kind === 'orders';
+  protected readonly selected = signal<Set<string>>(new Set());
+  protected readonly isSuperadmin = signal(false);
 
   protected readonly columns = computed(() => this.fields().filter((f) => f.column && !f.hidden));
 
@@ -47,8 +53,22 @@ export class AdminRecordsPage {
     });
   });
 
+  // How many of the rows on screen are picked
+  protected readonly pickedShown = computed(() => this.shown().filter((r) => this.selected().has(r.id)));
+  protected readonly allPicked = computed(
+    () => this.shown().length > 0 && this.pickedShown().length === this.shown().length,
+  );
+
   constructor() {
-    if (this.isBrowser) this.load();
+    if (this.isBrowser) {
+      this.load();
+      if (this.selectable) {
+        this.records
+          .me()
+          .then((me) => this.isSuperadmin.set(me.adminLevel === 'superadmin'))
+          .catch(() => this.isSuperadmin.set(false));
+      }
+    }
   }
 
   protected async load(): Promise<void> {
@@ -58,6 +78,7 @@ export class AdminRecordsPage {
       const list = await this.records.list(this.kind, this.archived());
       this.fields.set(list.fields);
       this.rows.set(list.records.sort((a, b) => sortKey(b).localeCompare(sortKey(a))));
+      this.selected.set(new Set());
     } catch (error) {
       this.error.set(adminErrorMessage(error));
     } finally {
@@ -67,7 +88,77 @@ export class AdminRecordsPage {
 
   protected toggleArchived(): void {
     this.archived.update((a) => !a);
+    this.notice.set(null);
     this.load();
+  }
+
+  // ---------- Picking several orders ----------
+
+  protected isPicked(row: RecordRow): boolean {
+    return this.selected().has(row.id);
+  }
+
+  protected pick(row: RecordRow, on: boolean): void {
+    this.selected.update((set) => {
+      const next = new Set(set);
+      if (on) next.add(row.id);
+      else next.delete(row.id);
+      return next;
+    });
+  }
+
+  protected pickAll(on: boolean): void {
+    this.selected.set(on ? new Set(this.shown().map((r) => r.id)) : new Set());
+  }
+
+  // Archive (or restore, in the archive) every picked order
+  protected async archivePicked(): Promise<void> {
+    const ids = this.pickedShown().map((r) => r.id);
+    if (!ids.length) return;
+    const restoring = this.archived();
+    const question = restoring
+      ? `Restore ${ids.length} order(s) from the archive?`
+      : `Move ${ids.length} order(s) to the archive? They can be restored from there.`;
+    if (!confirm(question)) return;
+    await this.bulk(ids, (id) => (restoring ? this.records.restore(this.kind, id) : this.records.remove(this.kind, id)), restoring ? 'restored' : 'archived');
+  }
+
+  // Erase every picked order for good (superadmin only)
+  protected async purgePicked(): Promise<void> {
+    const ids = this.pickedShown().map((r) => r.id);
+    if (!ids.length) return;
+    const typed = prompt(
+      `Delete ${ids.length} order(s) for good?\n\nTheir records, files and history are erased and can't be restored.\nType DELETE to confirm:`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== 'DELETE') {
+      this.error.set('You didn’t type DELETE, so nothing was deleted.');
+      return;
+    }
+    await this.bulk(ids, (id) => this.records.purge('orders', id), 'deleted');
+  }
+
+  // One order at a time, so each is logged on its own and one failure
+  // doesn't stop the rest
+  private async bulk(ids: string[], job: (id: string) => Promise<unknown>, done: string): Promise<void> {
+    this.error.set(null);
+    this.notice.set(null);
+    this.busy.set(true);
+    const failed: string[] = [];
+    let firstError = '';
+    for (const id of ids) {
+      try {
+        await job(id);
+      } catch (error) {
+        failed.push(id);
+        firstError ||= adminErrorMessage(error);
+      }
+    }
+    this.busy.set(false);
+    await this.load();
+    const ok = ids.length - failed.length;
+    if (ok) this.notice.set(`${ok} order(s) ${done}.`);
+    if (failed.length) this.error.set(`Not ${done}: ${failed.join(', ')} — ${firstError}`);
   }
 
   protected open(row: RecordRow): void {

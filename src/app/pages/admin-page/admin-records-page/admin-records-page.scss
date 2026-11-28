@@ -58,3 +58,35 @@
     min-width: 160px;
   }
 }
+
+// ---------- Picking several orders ----------
+.pick-cell {
+  width: 36px;
+  cursor: default;
+
+  input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+}
+
+tr.is-picked {
+  background: rgba(254, 221, 0, 0.08);
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+}
+
+.bulk-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin-right: 6px;
+}
