@@ -46,6 +46,8 @@ export class AdminRecordPage {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly verifying = signal(false);
+  // Only the superadmin sees Delete for good on an order
+  protected readonly isSuperadmin = signal(false);
 
   // For a new order: the clients and services to pick from
   protected readonly clientOptions = signal<RecordRow[]>([]);
@@ -78,6 +80,12 @@ export class AdminRecordPage {
       this.id.set(params.get('id') ?? 'new');
       if (this.isBrowser) this.load();
     });
+    if (this.isBrowser) {
+      this.records
+        .me()
+        .then((me) => this.isSuperadmin.set(me.adminLevel === 'superadmin'))
+        .catch(() => this.isSuperadmin.set(false));
+    }
   }
 
   private async load(): Promise<void> {
@@ -151,6 +159,22 @@ export class AdminRecordPage {
     this.run(async () => {
       await this.records.remove(this.kind, this.id());
       await this.router.navigate(['/admin', this.kind]);
+    });
+  }
+
+  protected purge(): void {
+    const number = this.record()?.title ?? this.id();
+    const typed = prompt(
+      `Delete order ${number} for good?\n\nIts record, files and history are erased and can't be restored.\nType the order number to confirm:`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== number) {
+      this.error.set('The order number didn’t match, so nothing was deleted.');
+      return;
+    }
+    this.run(async () => {
+      await this.records.purge('orders', this.id());
+      await this.router.navigate(['/admin', 'orders']);
     });
   }
 

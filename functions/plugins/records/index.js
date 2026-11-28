@@ -18,6 +18,9 @@
 //   records:update     changes to any editable fields
 //   records:delete     services and blog: gone for good (a service only while
 //                      no order uses it); clients, orders, lawyers: archived
+//   records:purge      an order gone for good (superadmin only): its record
+//                      with everything under it, its Storage folder, its
+//                      audit entries, and the link from a declarations client
 //   records:restore    back from the archive
 //   records:setField   how a field looks (label, type, group, order …)
 //   records:addField   a new field for the section
@@ -30,7 +33,8 @@
 // ==========================================================
 
 import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugify, toDate, validEmail } from '../../core/app.js';
-import { makeFolder } from '../../core/files.js';
+import { makeFolder, removeFolder } from '../../core/files.js';
+import { requireSuperadmin } from '../../core/guard.js';
 import { docs, forget, recordPrice, setting } from '../../core/records.js';
 import { clientFolder } from '../accounts/index.js';
 
@@ -544,6 +548,39 @@ async function remove(caller, data) {
   return { archived: true };
 }
 
+// An order erased from the system: nothing of it is kept
+async function purgeOrder(caller, data) {
+  requireSuperadmin(caller);
+  if (data.kind !== 'orders') throw new ApiError('INVALID_REQUEST');
+  const r = await requireRecord('orders', data.id);
+  const usable = (path) => path && !String(path).startsWith('drive:');
+
+  // Files: the order's folder holds its agreement, invoice and Internal/
+  if (usable(r.folder)) await removeFolder(r.folder);
+  if (usable(r.internalFolder) && !String(r.internalFolder).startsWith(r.folder + '/')) {
+    await removeFolder(r.internalFolder);
+  }
+
+  // A declarations client enrolled by this order keeps its months, not the link
+  const enrolled = await db
+    .collection('ServiceTools/SmallBusinessDeclarations/Clients')
+    .where('orderNumber', '==', r.id)
+    .get();
+  for (const d of enrolled.docs) await d.ref.update({ orderNumber: '', updatedAt: now() });
+
+  // Earlier audit entries about the order (this deletion is still recorded)
+  const audits = await db.collection('AuditLog').where('target.id', '==', r.id).get();
+  for (let i = 0; i < audits.docs.length; i += 400) {
+    const batch = db.batch();
+    audits.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  // The record with Items, Steps, Assignments and anything else under it
+  await db.recursiveDelete(db.doc('Orders/' + r.id));
+  return { deleted: true };
+}
+
 async function restore(data) {
   const kind = data.kind;
   const r = await requireRecord(kind, data.id);
@@ -632,6 +669,7 @@ export default {
       'records:update': (caller, data) => update(caller, data),
       'records:delete': (caller, data) => remove(caller, data),
       'records:restore': (caller, data) => restore(data),
+      'records:purge': (caller, data) => purgeOrder(caller, data),
       'records:setField': (caller, data) => setField(data),
       'records:addField': (caller, data) => addField(data),
       'records:removeField': (caller, data) => removeField(data),

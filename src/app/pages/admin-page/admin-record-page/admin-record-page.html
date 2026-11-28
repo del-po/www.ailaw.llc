@@ -45,6 +45,9 @@
           {{ kind === 'services' || kind === 'blog' ? 'Delete' : 'Archive' }}
         </button>
       }
+      @if (kind === 'orders' && isSuperadmin()) {
+        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purge()">Delete for good</button>
+      }
     </div>
   }
 </header>
