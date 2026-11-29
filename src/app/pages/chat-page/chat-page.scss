@@ -5,10 +5,10 @@
 // ==========================================================
 
 :host {
-  --page-bg: radial-gradient(circle at 50% 35%, #f6f6f4 0%, #e4e4e1 70%, #dcdcd8 100%);
+  --page-bg: var(--bg);
   --page-line: rgb(var(--black) / 0.55);
   --panel-bg: rgb(250 250 248 / 0.92);
-  --drawer-bg: rgb(244 244 241);
+  --drawer-bg: #fff;
   --panel-border: rgb(var(--black) / 0.22);
   --hover-bg: rgb(var(--black) / 0.06);
   --active-bg: rgb(var(--black) / 0.09);
@@ -38,7 +38,7 @@
 }
 
 :host-context(body.dark) {
-  --page-bg: radial-gradient(circle at 50% 35%, #34312d 0%, #22201e 70%, #1b1a18 100%);
+  --page-bg: var(--bg);
   --page-line: rgb(255 255 255 / 0.4);
   --panel-bg: rgb(var(--black) / 0.96);
   --drawer-bg: rgb(var(--black));
@@ -90,7 +90,7 @@
 }
 
 .main {
-  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-fill: var(--panel-fill);
   --frame-stroke: rgb(var(--black) / 0.22);
 
   position: relative;
@@ -104,7 +104,6 @@
 }
 
 :host-context(body.dark) .main {
-  --frame-fill: rgb(var(--black) / 0.45);
   --frame-stroke: rgb(255 255 255 / 0.18);
 }
 
@@ -795,7 +794,7 @@
 // ---------- History sidebar ----------
 
 .sidebar {
-  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-fill: var(--panel-fill);
   --frame-stroke: rgb(var(--black) / 0.22);
 
   position: relative;
@@ -810,7 +809,6 @@
 }
 
 :host-context(body.dark) .sidebar {
-  --frame-fill: rgb(var(--black) / 0.45);
   --frame-stroke: rgb(255 255 255 / 0.18);
 }
 

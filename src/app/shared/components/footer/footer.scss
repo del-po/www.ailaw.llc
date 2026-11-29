@@ -20,7 +20,7 @@
 
 // ---------- Stepped frame ----------
 .footer--framed {
-  --frame-fill: rgb(255 255 255 / 0.55);
+  --frame-fill: var(--panel-fill);
   --frame-stroke: rgb(var(--black) / 0.22);
   position: relative;
   isolation: isolate;
@@ -28,7 +28,6 @@
 }
 
 :host-context(body.dark) .footer--framed {
-  --frame-fill: rgb(var(--black) / 0.6);
   --frame-stroke: rgb(255 255 255 / 0.18);
 }
 

@@ -132,7 +132,9 @@
   --white: 242 242 242;
 
   /* Theme */
-  --bg: rgb(var(--grey) / 0.4);
+  --bg: #fff;
+  // Fill of the framed panels (header, page content, footer, chat)
+  --panel-fill: #fff;
   --surface: rgb(var(--white) / 0.6);
   --text: rgb(var(--black));
   --text-muted: rgb(var(--black) / 0.65);
@@ -160,6 +162,7 @@
 /* Dark Theme */
 body.dark {
   --bg: rgb(var(--black));
+  --panel-fill: rgb(var(--black));
   --surface: rgb(var(--black) / 0.6);
   --text: rgb(var(--white));
   --text-muted: rgb(var(--white) / 0.65);
@@ -324,7 +327,7 @@ html {
 }
 
 main.page-framed {
-  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-fill: var(--panel-fill);
   --frame-stroke: rgb(var(--black) / 0.22);
 
   position: relative;
@@ -334,6 +337,5 @@ main.page-framed {
 }
 
 body.dark main.page-framed {
-  --frame-fill: rgb(var(--black) / 0.45);
   --frame-stroke: rgb(255 255 255 / 0.18);
 }

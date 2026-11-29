@@ -46,7 +46,7 @@
 .side {
   --side-text: rgb(var(--white));
   --side-muted: rgb(var(--white) / 0.55);
-  --frame-fill: #121212;
+  --frame-fill: rgb(var(--black));
   --frame-stroke: rgb(var(--yellow) / 0.55);
 
   position: relative;
@@ -308,7 +308,7 @@
   --card-border: rgb(var(--black) / 0.12);
   --panel-bg: #ececea;
 
-  --frame-fill: var(--panel-bg);
+  --frame-fill: #fff;
   --frame-stroke: rgb(var(--black) / 0.22);
 
   position: relative;

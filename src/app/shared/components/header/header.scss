@@ -20,7 +20,6 @@
   --btn-icon: rgb(var(--black));
 
   --dropdown-bg: rgb(250 250 248 / 0.96);
-  --header-solid: rgb(247 247 246);
 
   display: block;
 }
@@ -39,7 +38,6 @@
   --btn-icon: rgb(var(--grey));
 
   --dropdown-bg: rgb(58 54 50 / 0.98); // lighter than the dark page so the panel stands out
-  --header-solid: rgb(30 28 26);
 }
 
 // Dropdowns are placed against the whole header, so on phones they can span its width
@@ -55,8 +53,7 @@
 
 // ---------- Stepped frame (every page but home) ----------
 .header--framed {
-  // Solid, so the page doesn't show through it while it stays on top
-  --frame-fill: var(--header-solid);
+  --frame-fill: var(--panel-fill);
   --frame-stroke: var(--nav-border);
   // Height from --header-h (styles.scss). The frame's top steps take 6px,
   // the bottom tabs 12px: the padding keeps the content centred between them
