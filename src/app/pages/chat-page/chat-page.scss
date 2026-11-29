@@ -72,9 +72,6 @@
 }
 
 .page {
-  // The header's logo size (as in the header), for the chat's height
-  --logo-h: clamp(56px, 8vmin, 80px);
-
   max-width: 1440px;
   margin: 0 auto;
   padding: var(--frame-edge-y) var(--frame-edge-x);
@@ -87,8 +84,8 @@
   display: flex;
   gap: var(--frame-gap);
   // The first screen: the page padding, the header (logo + 40px) and the gap take the rest
-  height: calc(100vh - 2 * var(--frame-edge-y) - var(--logo-h) - 40px - var(--frame-gap));
-  height: calc(100dvh - 2 * var(--frame-edge-y) - var(--logo-h) - 40px - var(--frame-gap));
+  height: calc(100vh - 2 * var(--frame-edge-y) - var(--header-h) - var(--frame-gap));
+  height: calc(100dvh - 2 * var(--frame-edge-y) - var(--header-h) - var(--frame-gap));
   min-height: 520px;
 }
 
@@ -135,7 +132,7 @@
 // ---------- Header ----------
 
 .site-header {
-  position: relative;
+  // Sticky and on top: styles.scss (.chat-page-header)
   z-index: 20;
 }
 
