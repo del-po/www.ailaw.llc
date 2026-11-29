@@ -48,6 +48,7 @@ import { makeFolder, removeFolder } from '../../core/files.js';
 import { requireSuperadmin } from '../../core/guard.js';
 import { docs, forget, recordPrice, setting } from '../../core/records.js';
 import { clientFolder } from '../accounts/index.js';
+import { activateLawyer } from '../lawyer-verification/index.js';
 
 // ---------- The sections ----------
 
@@ -499,7 +500,7 @@ async function afterChange(kind, before, changes, caller) {
   }
 }
 
-async function create(caller, data) {
+async function create(caller, data, env) {
   const kind = data.kind;
   const k = kindOf(kind);
   if (kind === 'orders') throw new ApiError('USE_ORDER_FORM');
@@ -527,8 +528,10 @@ async function create(caller, data) {
   } else if (kind === 'lawyers') {
     if (!values.firstName || !values.lastName || !values.email) throw new ApiError('MISSING_NAME_OR_EMAIL');
     id = await newCode('LW', 'Staff');
-    // Applied: Approve (Lawyers) makes the login and sends the welcome email
-    base = { lawyerId: id, status: 'applied', appliedAt: stamp, userId: '' };
+    // Added by the admin: approved straight away (approval is only for
+    // lawyers who apply themselves); the login and welcome email follow below
+    const name = `${values.firstName} ${values.lastName}`.trim();
+    base = { lawyerId: id, status: 'applied', appliedAt: stamp, userId: '', folder: await makeFolder(`staff/${id} - ${name}`) };
   }
   if (!id) throw new ApiError('INVALID_NAME');
   const ref = db.doc(`${k.collection}/${id}`);
@@ -537,6 +540,9 @@ async function create(caller, data) {
   if (kind === 'services') {
     forget('services');
     await recordPrice(id, values.price ?? base.price, values.currency || base.currency, caller);
+  }
+  if (kind === 'lawyers') {
+    await activateLawyer({ id, ...base, ...values }, env);
   }
   return get({ kind, id });
 }
@@ -772,7 +778,7 @@ export default {
       'records:fields': async (caller, data) => fieldsOf(data.kind, await allOf(data.kind)),
       'records:list': (caller, data) => list(data),
       'records:get': (caller, data) => get(data),
-      'records:create': (caller, data) => create(caller, data),
+      'records:create': (caller, data, env) => create(caller, data, env),
       'records:update': (caller, data) => update(caller, data),
       'records:delete': (caller, data) => remove(caller, data),
       'records:archive': (caller, data) => archiveService(caller, data),

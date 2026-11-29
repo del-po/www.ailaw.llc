@@ -180,6 +180,16 @@ async function pending(lawyerId) {
 
 async function approve(caller, data, env) {
   const s = await pending(data.lawyerId);
+  await activateLawyer(s, env);
+  return adminLawyers();
+}
+
+// Gives a lawyer their login and Workspace access, and emails the welcome
+// with a set-your-password link. Used by Approve (self-registered lawyers)
+// and when the admin adds a lawyer by hand (no approval needed then).
+// A login that already exists for the email (e.g. the admin's own) is kept
+// and gets lawyer access on top: one email can be client, admin and lawyer.
+export async function activateLawyer(s, env) {
   const auth = getAuth();
   const email = String(s.email).trim().toLowerCase();
   const fullName = `${s.firstName} ${s.lastName}`.trim();
@@ -215,7 +225,6 @@ async function approve(caller, data, env) {
       'AI Law LLC · www.ailaw.llc',
     ].join('\n'),
   });
-  return adminLawyers();
 }
 
 async function reject(caller, data, env) {
