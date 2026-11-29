@@ -1,5 +1,5 @@
 :host {
-  --logo-fill: rgb(var(--white));
+  --logo-fill: #fff; // pure white, like the panels (brand --white is a light grey)
   --logo-ink: rgb(var(--black));
 
   display: inline-block;
