@@ -34,6 +34,12 @@ export const SHAPES = {
     viewBox: '54 47 116 113',
     paths: ['M 54,47 H 170 V 134 L 144,160 H 54 Z'],
   },
+  // card-corner with a square on top (for a 1:1 picture): the same width and
+  // the same bottom-right cut, 116 units taller
+  'card-corner-tall': {
+    viewBox: '54 47 116 229',
+    paths: ['M 54,47 H 170 V 250 L 144,276 H 54 Z'],
+  },
   'card-step': {
     viewBox: '54 47 116 118',
     paths: ['M 54,47 H 170 V 140 H 143 V 165 H 54 Z'],

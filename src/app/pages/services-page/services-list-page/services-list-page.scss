@@ -139,12 +139,8 @@
 }
 
 // ---------- Picture ----------
-// A card with a picture is taller (the shape stretches; its cut stays at the
-// bottom right), and the picture fills its top edge to edge
-
-.card app-shape.has-image {
-  aspect-ratio: 116 / 175 !important;
-}
+// A card with a picture uses card-corner-tall: a square on top of the usual
+// card, so the bottom-right cut keeps its size. The picture fills that square.
 
 .card-img {
   display: block;
@@ -153,7 +149,7 @@
   width: calc(100% + 42px);
   max-width: none;
   margin: -21px -21px 4px;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1;
   object-fit: cover;
   border-bottom: 1px solid var(--card-border);
 }
