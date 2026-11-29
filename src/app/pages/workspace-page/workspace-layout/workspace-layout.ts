@@ -8,10 +8,9 @@ import {
   PanelPerson,
 } from '../../../shared/components/panel-layout/panel-layout';
 
-// The lawyer's Workspace pages in the shared panel layout: the lawyer and
-// their menu in the sidebar, the open page in the main area. Workspace Home
-// is not here: it has its own framed page (workspace-home-layout); the
-// brand leads there.
+// The lawyer's profile pages in the shared panel layout: the lawyer and
+// their menu in the sidebar, the open page in the main area. The Workspace
+// itself (the chat, /workspace) is not here; the brand leads back to it.
 @Component({
   selector: 'app-workspace-layout',
   imports: [RouterOutlet, PanelLayout],
@@ -24,18 +23,19 @@ export class WorkspaceLayout {
   private readonly router = inject(Router);
   protected readonly error = signal(false);
 
-  // The AI Assistant is the chat page in its lawyer mode (/workspace/assistant)
+  // My Profile first. The AI Assistant is the Workspace itself: the chat page
+  // in its lawyer mode (/workspace)
   protected readonly items = computed<PanelNavItem[]>(() => [
+    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
-    { label: 'AI Assistant', link: '/workspace/assistant', icon: 'chat' },
     {
       label: 'Notifications',
       link: '/workspace/notifications',
       icon: 'bell',
       count: this.workspace.unread(),
     },
-    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
+    { label: 'AI Assistant', link: '/workspace', icon: 'chat', exact: true },
   ]);
 
   protected readonly person = computed<PanelPerson>(() => {

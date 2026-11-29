@@ -207,35 +207,20 @@ export const routes: Routes = [
       import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
   },
 
-  // Workspace (approved lawyers, signed in on /workspace/login). The AI
-  // Legal Assistant is the chat page in its lawyer mode.
-  {
-    path: 'workspace/assistant',
-    canMatch: [staffGuard],
-    loadComponent: () => import('./pages/chat-page/chat-page').then((m) => m.ChatPage),
-  },
+  // Workspace (approved lawyers, signed in on /workspace/login). The
+  // Workspace itself is the chat page in its lawyer mode (no header); the
+  // lawyer's profile pages open from its sidebar, in the panel layout.
   {
     path: 'workspace',
     canMatch: [staffGuard],
     children: [
-      // Workspace Home, the lawyer's landing page: its own framed page
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-home-layout/workspace-home-layout').then(
-            (m) => m.WorkspaceHomeLayout,
-          ),
-        children: [
-          {
-            path: '',
-            loadComponent: () =>
-              import('./pages/workspace-page/workspace-home-page/workspace-home-page').then(
-                (m) => m.WorkspaceHomePage,
-              ),
-          },
-        ],
+        loadComponent: () => import('./pages/chat-page/chat-page').then((m) => m.ChatPage),
       },
+      // The older address of the AI Legal Assistant
+      { path: 'assistant', redirectTo: '' },
       // Every other Workspace page: in the panel layout
       {
         path: '',

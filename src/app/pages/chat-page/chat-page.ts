@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChatService } from '../../core/services/chat.service';
 import { AdminChatService } from '../../core/services/admin-chat.service';
 import { LawyerChatService } from '../../core/services/lawyer-chat.service';
+import { WorkspaceService } from '../../core/services/workspace.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ChatMessage, DeclarationPart, DocumentPart } from '../../core/models/chat';
@@ -65,9 +66,21 @@ export class ChatPage {
 
   // ---------- AI Legal Assistant ----------
   // A lawyer session (/workspace/login) gets the lawyer's own chat here,
-  // through the lawyer door; /workspace/assistant opens this page.
+  // through the lawyer door. For lawyers this page is the Workspace
+  // (/workspace): no header, the sidebar always shown, with their photo
+  // at its bottom leading to their profile pages.
   private readonly lawyerChat = signal<LawyerChatService | null>(null);
   protected readonly lawyerMode = computed(() => this.auth.isStaff() && !!this.lawyerChat());
+  protected readonly staff = this.auth.isStaff;
+  protected readonly workspace = inject(WorkspaceService);
+  protected readonly me = computed(() => {
+    const me = this.workspace.current();
+    const name = me ? `${me.firstName} ${me.lastName}`.trim() : '';
+    return {
+      name: name || this.auth.user()?.displayName || 'Lawyer',
+      photo: me?.photoUrl || this.auth.user()?.photoURL || '',
+    };
+  });
 
   // The chat this page shows: the admin's, the lawyer's or the website's
   protected get chat(): ChatService {
@@ -103,7 +116,9 @@ export class ChatPage {
   // Wide screens: the history panel sits beside the chat panel and their
   // frames interlock; narrower, the history is a slide-in drawer
   private readonly wide = signal(true);
-  protected readonly sideBySide = computed(() => this.hasHistory() && this.wide());
+  // Lawyers always have it: their profile link sits at its bottom
+  protected readonly showSidebar = computed(() => this.hasHistory() || this.staff());
+  protected readonly sideBySide = computed(() => this.showSidebar() && this.wide());
 
   protected readonly draft = signal('');
   protected readonly editingId = signal<string | null>(null);
@@ -242,6 +257,9 @@ export class ChatPage {
       if (!this.auth.isStaff() || !this.isBrowser) return;
       untracked(() => {
         if (!this.lawyerChat()) this.lawyerChat.set(this.injector.get(LawyerChatService));
+        // Who I am: name, photo, unread notifications; it also activates a
+        // newly approved lawyer
+        if (!this.workspace.current()) this.workspace.me().catch(() => undefined);
       });
     });
 

@@ -1,14 +1,22 @@
-<div class="page" [class.has-history]="hasHistory()" [class.is-chatting]="chatting()">
-  <!-- Header, chat and footer as interlocking framed panels, like every page -->
-  <app-header class="site-header" />
+<div
+  class="page"
+  [class.has-history]="showSidebar()"
+  [class.is-chatting]="chatting()"
+  [class.no-header]="staff()"
+>
+  <!-- Header, chat and footer as interlocking framed panels, like every page.
+       Lawyers: this page is their Workspace, with no header -->
+  @if (!staff()) {
+    <app-header class="site-header" />
+  }
 
   <div class="body">
   <!-- ---------- History sidebar ---------- -->
-  @if (hasHistory()) {
+  @if (showSidebar()) {
     <aside class="sidebar" [class.is-open]="sidebarOpen()" aria-label="Chat history">
       <app-stepped-frame
         class="sidebar-frame"
-        [top]="sideBySide() ? 'dent-start' : 'deco'"
+        [top]="sideBySide() && !staff() ? 'dent-start' : 'deco'"
         [right]="sideBySide() ? 'bump-start' : 'deco'"
         [bottom]="sideBySide() ? 'bump-start' : 'deco'"
         left="deco"
@@ -52,6 +60,28 @@
           </li>
         }
       </ul>
+
+      <!-- Lawyers: their photo and name, leading to their profile pages -->
+      @if (staff()) {
+        <a class="me" routerLink="/workspace/profile">
+          <span class="me-photo">
+            @if (me().photo) {
+              <img [src]="me().photo" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              <span aria-hidden="true">{{ me().name.charAt(0) }}</span>
+            }
+            @if (workspace.unread()) {
+              <span class="me-badge" [attr.aria-label]="workspace.unread() + ' unread'">{{
+                workspace.unread()
+              }}</span>
+            }
+          </span>
+          <span class="me-text">
+            <span class="me-name">{{ me().name }}</span>
+            <span class="me-sub">My Profile</span>
+          </span>
+        </a>
+      }
     </aside>
 
     <div
@@ -65,13 +95,13 @@
   <div class="main">
     <app-stepped-frame
       class="main-frame"
-      [top]="sideBySide() ? 'dent-end' : 'dent'"
+      [top]="staff() ? 'deco' : sideBySide() ? 'dent-end' : 'dent'"
       right="deco"
       [bottom]="sideBySide() ? 'bump-end' : 'bump'"
       [left]="sideBySide() ? 'dent-start' : 'deco'"
     />
 
-    @if (hasHistory()) {
+    @if (showSidebar()) {
       <button
         type="button"
         class="icon-btn sidebar-toggle"
