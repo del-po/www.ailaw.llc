@@ -1,0 +1,1 @@
+import{t as Z}from"./chunk-br5xjgYB.js";import"./chunk-BKtSkpPt.js";import"./chunk-Bdbql9RI.js";import"./chunk-TfwUcnFl.js";import"./main-T45UFMFV.js";export{Z as AdminDeclarationsPage};
