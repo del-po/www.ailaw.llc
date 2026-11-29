@@ -299,32 +299,18 @@ textarea {
   --frame-gap: 2px;
   --frame-edge-y: 12px;
   --frame-edge-x: clamp(10px, 1.5vw, 20px);
-  // The framed header's height: as tall as the footer from tablets up,
-  // compact on phones
-  --header-h: 226px;
+  // The framed header's height (tablets up; compact on phones)
+  --header-h: 158px;
 
   @media (max-width: 767.98px) {
     --header-h: 96px;
   }
 }
 
-// The header stays on top while the page scrolls. The strip above it is
-// painted in the page's background, so content doesn't show over it.
-div.page:has(> main.page-framed) > app-header,
-.admin-page > app-header,
-.chat-page-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  margin-top: calc(-1 * var(--frame-edge-y));
-  padding-top: var(--frame-edge-y);
-  // The strip above the frame plus the frame's top steps and corners
-  // (painted under the frame); further down, the frame's own outline (tabs
-  // and cut corners) shows the page scrolling past
-  --strip: calc(var(--frame-edge-y) + 24px);
-  background:
-    linear-gradient(var(--bg), var(--bg)) top / 100% var(--strip) no-repeat,
-    linear-gradient(#fff, #fff) top / 100% var(--strip) no-repeat;
+// The header's menus open over the content panel below it
+app-header {
+  position: relative;
+  z-index: 10;
 }
 
 div.page:has(> main.page-framed) {

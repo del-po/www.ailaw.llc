@@ -132,7 +132,7 @@
 // ---------- Header ----------
 
 .site-header {
-  // Sticky and on top: styles.scss (.chat-page-header)
+  position: relative;
   z-index: 20;
 }
 
