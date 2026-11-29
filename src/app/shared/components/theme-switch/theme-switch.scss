@@ -133,3 +133,26 @@
   opacity: 1;
   transform: scale(1);
 }
+
+// ---------- Compact (footer) ----------
+// <app-theme-switch class="compact" />
+
+:host(.compact) {
+  .switch {
+    --w: 56px;
+    --h: 28px;
+    --pad: 3px;
+    --shuttle-w: 28px;
+    --cut: 6px;
+  }
+
+  .shuttle {
+    --scut: 5px;
+  }
+
+  .icon-sun,
+  .icon-moon {
+    width: 12px;
+    height: 12px;
+  }
+}

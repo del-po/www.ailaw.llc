@@ -3,10 +3,11 @@ import { RouterLink } from '@angular/router';
 import { Social } from '../../kit/social/social';
 import { QrCard } from '../../kit/qr-card/qr-card';
 import { SteppedFrame } from '../../kit/stepped-frame/stepped-frame';
+import { ThemeSwitch } from '../theme-switch/theme-switch';
 
 @Component({
   selector: 'app-footer',
-  imports: [RouterLink, Social, QrCard, SteppedFrame],
+  imports: [RouterLink, Social, QrCard, SteppedFrame, ThemeSwitch],
   templateUrl: './footer.html',
   styleUrl: './footer.scss',
 })
