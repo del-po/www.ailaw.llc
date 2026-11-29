@@ -2,7 +2,9 @@
 // Plugin: my orders (client)
 //   getOrders, getOrder   the profile's Orders page; one order carries its
 //                         progress tracker (core/progress.js): steps,
-//                         dates and the updates meant for the client
+//                         dates and the updates meant for the client, and
+//                         its folder (folderId: the path inside the client's
+//                         folder, for the documents plugin's getFolder)
 //   orders:list           orders with steps (from the chat), with progress
 //   get_my_orders         the chat's tool: progress in plain words + cards
 //   orders:rate           the client rates a completed order (1–5 stars,
@@ -15,7 +17,7 @@
 import { ApiError, cleanKey, cleanText, db, now, toDate } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { clientSteps, orderCard, toOrder } from '../../core/orders.js';
-import { docs, orderById, orderItems, orderSteps } from '../../core/records.js';
+import { clientByUid, docs, orderById, orderItems, orderSteps } from '../../core/records.js';
 import { resumePaid } from '../../core/steps.js';
 import { progressView } from '../../core/progress.js';
 
@@ -32,7 +34,16 @@ async function getOrder(caller, data) {
   return {
     ...toOrder(order, await orderItems(order.orderNumber)),
     tracker: await progressView(order, await orderSteps(order.orderNumber), 'client'),
+    folderId: await orderFolderId(caller, order),
   };
+}
+
+// The order's folder as a path inside the client's own folder; '' = none yet
+async function orderFolderId(caller, order) {
+  const base = (await clientByUid(caller.uid))?.folder || '';
+  const folder = String(order.folder || '');
+  if (!base || base.startsWith('drive:') || !folder.startsWith(base + '/')) return '';
+  return folder.slice(base.length + 1);
 }
 
 // ---------- Rating ----------

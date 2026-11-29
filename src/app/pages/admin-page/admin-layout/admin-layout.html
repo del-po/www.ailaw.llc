@@ -1,74 +1,9 @@
-<div class="admin-page">
-<app-header />
-
-<div class="panel">
-  <aside class="side" aria-label="Admin">
-    <!-- Beside the main area its edges interlock with it; stacked on phones -->
-    <app-stepped-frame
-      class="side-frame"
-      [top]="narrow() ? 'dent' : 'dent-start'"
-      [right]="narrow() ? 'deco' : 'bump-start'"
-      [bottom]="narrow() ? 'bump' : 'bump-start'"
-      left="deco"
-    />
-    <!-- ---------- Brand ---------- -->
-    <a class="brand" routerLink="/admin/analytics" aria-label="AI Law Admin">
-      <span class="brand-ai">AI</span>
-      <span class="brand-law">Law</span>
-      <span class="brand-slash" aria-hidden="true"></span>
-    </a>
-
-    <!-- ---------- The signed-in admin ---------- -->
-    <a class="me" routerLink="/admin/profile">
-      <span class="me-photo">
-        @if (photo()) {
-          <img [src]="photo()" alt="" referrerpolicy="no-referrer" />
-        } @else {
-          <span aria-hidden="true">{{ name().charAt(0) }}</span>
-        }
-      </span>
-      <span class="me-text">
-        <span class="me-name">{{ name() }}</span>
-        <span class="me-level">{{ level() }} <span class="me-dot" aria-hidden="true"></span></span>
-      </span>
-    </a>
-
-    <!-- ---------- Sections ---------- -->
-    <nav class="nav" aria-label="Sections">
-      @for (item of nav; track item.link) {
-        <a class="item" [routerLink]="item.link" routerLinkActive="is-active">
-          <!-- The yellow plate of the open section, one of the kit's shapes -->
-          <app-shape class="item-plate" name="bar-side-notch-angled" />
-          <app-icon class="item-icon" [name]="item.icon" />
-          <span class="item-label">{{ item.label }}</span>
-          @if (count(item)) {
-            <span class="badge" [attr.aria-label]="count(item) + ' waiting'">{{ count(item) }}</span>
-          }
-        </a>
-      }
-    </nav>
-
-    <!-- ---------- Bottom ---------- -->
-    <div class="foot">
-      <button type="button" class="item item--out" (click)="signOut()">
-        <app-icon class="item-icon" name="logout" />
-        <span class="item-label">Log Out</span>
-      </button>
-      <span class="foot-code" aria-hidden="true"></span>
-    </div>
-  </aside>
-
-  <main class="main">
-    <app-stepped-frame
-      class="main-frame"
-      [top]="narrow() ? 'dent' : 'dent-end'"
-      right="deco"
-      [bottom]="narrow() ? 'bump' : 'bump-end'"
-      [left]="narrow() ? 'deco' : 'dent-start'"
-    />
-    <router-outlet />
-  </main>
-</div>
-
-<app-footer />
-</div>
+<app-panel-layout
+  brandLink="/admin/analytics"
+  [items]="items()"
+  [person]="person()"
+  light
+  (signOut)="signOut()"
+>
+  <router-outlet />
+</app-panel-layout>

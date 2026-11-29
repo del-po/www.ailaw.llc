@@ -1,48 +1,11 @@
-// Sections of the profile, in menu order. `ready` is false until the
-// section has a backend; those pages show a short "coming soon" note.
-export interface ProfileSection {
-  label: string;
-  link: string;
-  ready: boolean;
-  text: string;
-}
+import { PanelNavItem } from '../../shared/components/panel-layout/panel-layout';
 
-export const PROFILE_SECTIONS: ProfileSection[] = [
-  { label: 'Overview', link: '/profile', ready: true, text: 'Your account at a glance.' },
-  {
-    label: 'Orders',
-    link: '/profile/orders',
-    ready: true,
-    text: 'Services you ordered and their progress.',
-  },
-  {
-    label: '1% Declarations',
-    link: '/profile/declarations',
-    ready: true,
-    text: 'Report your monthly income and get your declarations.',
-  },
-  {
-    label: 'Payments',
-    link: '/profile/payments',
-    ready: false,
-    text: 'Invoices and receipts for your orders.',
-  },
-  {
-    label: 'Conversations',
-    link: '/profile/conversations',
-    ready: false,
-    text: 'Your saved chats with AI Law.',
-  },
-  {
-    label: 'Documents',
-    link: '/profile/documents',
-    ready: false,
-    text: 'Contracts, letters and files we prepared for you.',
-  },
-  {
-    label: 'Settings',
-    link: '/profile/settings',
-    ready: true,
-    text: 'Your details, password and account.',
-  },
+// The profile's sidebar. Log Out sits at the bottom of every panel.
+//   Client Details  personal and contact details, password and security,
+//                   account preferences
+//   Orders          every order (1% Declarations too): progress, payments,
+//                   documents and messages of each
+export const PROFILE_NAV: PanelNavItem[] = [
+  { label: 'Client Details', link: '/profile', icon: 'user', exact: true },
+  { label: 'Orders', link: '/profile/orders', icon: 'file' },
 ];

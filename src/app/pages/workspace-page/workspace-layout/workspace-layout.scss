@@ -1,25 +1,17 @@
-@use 'mixins' as *;
 @use 'page' as *;
 
 // ==========================================================
-// Workspace layout: header, the framed page, footer
+// Workspace layout: the shared panel layout
+// (shared/components/panel-layout) with the lawyer's menu
 // ==========================================================
 
-@include page-theme;
-
-.page {
-  @include page-shell;
-}
-
-.ws-main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 60vh;
+:host {
+  display: block;
 }
 
 .message {
   @include notice;
+  margin-bottom: 16px;
   padding: 12px 16px;
   border: 1px solid var(--card-border);
   text-align: left;

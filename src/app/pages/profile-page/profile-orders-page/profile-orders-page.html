@@ -1,101 +1,66 @@
 <section class="head">
   <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
   <h1 class="title">Orders</h1>
-  <p class="lead">Services you ordered and their progress.</p>
+  <p class="lead">
+    Every service you ordered: its progress, payment, documents and messages. Open an order to
+    see it all.
+  </p>
 </section>
 
 @if (error()) {
   <p class="message" role="alert">{{ error() }}</p>
 }
 
+<!-- 1% Declarations: the monthly service has its own page for reporting income -->
+@if (declarations(); as d) {
+  <a class="pinned" routerLink="/profile/orders/declarations">
+    <span class="cell-main">
+      <span class="cell-title">1% Declarations</span>
+      <span class="cell-sub">
+        @if (d.reported) {
+          Income for {{ d.month }} reported. Your declarations and their history.
+        } @else {
+          Report your income for {{ d.month }}. Your declarations and their history.
+        }
+      </span>
+    </span>
+    <span class="labels">
+      <span class="status" [class.status--active]="!d.reported">
+        {{ d.reported ? 'Up to date' : 'Report income' }}
+      </span>
+    </span>
+  </a>
+}
+
 @if (list(); as orders) {
   <div class="rows">
     @for (order of orders; track order.orderId) {
-      <div class="order" [class.is-open]="openId() === order.orderId">
-        <button
-          type="button"
-          class="row"
-          [attr.aria-expanded]="openId() === order.orderId"
-          (click)="toggle(order)"
-        >
-          <span class="cell-main">
-            <span class="cell-title">{{ order.orderNumber }}</span>
-            <span class="cell-sub">{{ order.createdAt | date: 'MMM d, y' }}</span>
-            @if (order.orderStatus !== 'cancelled') {
-              <app-progress-bar class="cell-progress" [progress]="order.progress" />
-            }
+      <a class="order row" [routerLink]="['/profile/orders', order.orderId]">
+        <span class="cell-main">
+          <span class="cell-title">{{ order.service || order.orderNumber }}</span>
+          <span class="cell-sub">
+            {{ order.orderNumber }} · {{ order.createdAt | date: 'MMM d, y' }}
           </span>
-          <span class="cell-mono">{{ order.total | number: '1.2-2' }} {{ order.currency }}</span>
-          <span class="labels">
-            <span class="status" [class.status--active]="order.orderStatus === 'completed'">
-              {{ orderLabels[order.orderStatus] }}
-            </span>
-            <span class="status" [class.status--active]="order.paymentStatus === 'paid'">
-              {{ paymentLabels[order.paymentStatus] }}
-            </span>
+          @if (order.orderStatus !== 'cancelled') {
+            <app-progress-bar class="cell-progress" [progress]="order.progress" />
+          }
+        </span>
+        <span class="cell-mono">
+          @if (order.billing === 'ongoing') {
+            {{ order.rate | number: '1.2-2' }} {{ order.currency }} / {{ order.unitLabel }}
+          } @else {
+            {{ order.total | number: '1.2-2' }} {{ order.currency }}
+          }
+        </span>
+        <span class="labels">
+          <span class="status" [class.status--active]="order.orderStatus === 'completed'">
+            {{ orderLabels[order.orderStatus] }}
           </span>
-        </button>
-
-        @if (openId() === order.orderId) {
-          <div class="detail">
-            @if (detail(); as full) {
-              @if (full.tracker && full.orderStatus !== 'cancelled') {
-                <app-progress-tracker class="tracker" [progress]="full.tracker" mode="client" />
-              }
-              <ul class="items">
-                @for (item of full.items; track item.orderItemId) {
-                  <li class="item">
-                    <span>
-                      {{ item.name }}
-                      @if (item.quantity > 1) {
-                        <span class="qty">× {{ item.quantity }}</span>
-                      }
-                    </span>
-                    <span class="cell-mono">{{ item.lineTotal | number: '1.2-2' }}</span>
-                  </li>
-                }
-              </ul>
-              @if (full.discountTotal > 0) {
-                <p class="cell-sub">
-                  Discount: −{{ full.discountTotal | number: '1.2-2' }} {{ full.currency }}
-                </p>
-              }
-              @if (full.customerNotes) {
-                <p class="cell-sub">Your note: {{ full.customerNotes }}</p>
-              }
-              <!-- A completed order can be rated (1–5 stars) -->
-              @if (full.orderStatus === 'completed') {
-                <div class="rate">
-                  <span class="cell-sub">{{ full.rating ? 'Your rating' : 'How did we do?' }}</span>
-                  <span class="stars" role="group" aria-label="Rate this order">
-                    @for (n of [1, 2, 3, 4, 5]; track n) {
-                      <button
-                        type="button"
-                        class="star"
-                        [class.is-on]="n <= (full.rating || 0)"
-                        [attr.aria-label]="n + ' of 5'"
-                        [disabled]="rating()"
-                        (click)="rate(full, n)"
-                      >
-                        ★
-                      </button>
-                    }
-                  </span>
-                </div>
-              }
-              @if (full.paymentStatus === 'unpaid' && full.orderStatus !== 'cancelled') {
-                <app-bank-transfer
-                  [amount]="full.total"
-                  [currency]="full.currency"
-                  [reference]="full.orderNumber"
-                />
-              }
-            } @else {
-              <p class="cell-sub">Loading…</p>
-            }
-          </div>
-        }
-      </div>
+          <span class="status" [class.status--active]="order.paymentStatus === 'paid'">
+            {{ paymentLabels[order.paymentStatus] }}
+          </span>
+        </span>
+      </a>
     } @empty {
       <p class="small">No orders yet. <a class="link" routerLink="/services">Browse services</a></p>
     }

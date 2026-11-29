@@ -3,7 +3,7 @@
 @use 'order-list' as *;
 
 // ==========================================================
-// Profile orders
+// Profile orders: the list; each order opens on its own page
 // ==========================================================
 
 @include page-theme;
@@ -17,49 +17,39 @@
   gap: 32px;
 }
 
-// ---------- Rating ----------
-
-.rate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
+a.row {
+  color: inherit;
+  text-decoration: none;
 }
 
-.stars {
-  display: flex;
-  gap: 2px;
-}
-
-.star {
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--line);
-  cursor: pointer;
-  transition: color var(--ease);
-
-  &.is-on,
-  &:hover:not(:disabled) {
-    color: rgb(var(--yellow));
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-// Progress: a thin bar under the order number, the tracker when opened
+// Progress: a thin bar under the order's name
 .cell-progress {
   max-width: 220px;
   margin-top: 4px;
 }
 
-.tracker {
-  margin-bottom: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
+// 1% Declarations, above the list: a yellow edge marks it as the monthly service
+.pinned {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid rgb(var(--yellow));
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--ease);
+
+  &:hover {
+    background: var(--card-bg);
+  }
+}
+
+.link {
+  font-family: var(--font-mono);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }

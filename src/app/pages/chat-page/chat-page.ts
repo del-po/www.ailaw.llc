@@ -159,7 +159,7 @@ export class ChatPage {
 
   // Opens the profile form with the card's entries, to correct them
   protected editDeclaration(part: DeclarationPart): void {
-    this.router.navigate(['/profile/declarations'], { queryParams: { draft: part.draftId } });
+    this.router.navigate(['/profile/orders/declarations'], { queryParams: { draft: part.draftId } });
   }
 
   protected submit({ text, files }: ChatSubmit): void {

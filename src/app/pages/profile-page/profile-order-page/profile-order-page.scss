@@ -1,0 +1,323 @@
+@use 'mixins' as *;
+@use 'page' as *;
+@use '../profile-shared' as *;
+@use 'order-list' as *;
+
+// ==========================================================
+// One order: head, tabs (Progress, Payment, Documents, Messages)
+// ==========================================================
+
+@include page-theme;
+@include form-controls;
+@include section-head;
+@include order-list;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.back {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+// ---------- Tabs ----------
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: var(--text-muted);
+  cursor: pointer;
+  // The open tab: a yellow bar along its bottom edge
+  box-shadow: inset 0 -3px 0 transparent;
+  transition:
+    color var(--ease),
+    box-shadow var(--ease);
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &.is-active {
+    color: var(--text);
+    box-shadow: inset 0 -3px 0 rgb(var(--yellow));
+  }
+}
+
+.tab-count {
+  min-width: 20px;
+  padding: 0 5px;
+  background: rgb(var(--yellow));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: rgb(var(--black));
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  max-width: 760px;
+
+  > .btn {
+    align-self: flex-start;
+  }
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.block-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+// 1% Declarations: the service's own page
+.pinned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid rgb(var(--yellow));
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--ease);
+
+  &:hover {
+    background: var(--card-bg);
+  }
+}
+
+.pinned-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+// ---------- Rating ----------
+
+.rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.stars {
+  display: flex;
+  gap: 2px;
+}
+
+.star {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--line);
+  cursor: pointer;
+  transition: color var(--ease);
+
+  &.is-on,
+  &:hover:not(:disabled) {
+    color: rgb(var(--yellow));
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// ---------- Payment ----------
+
+.facts {
+  border-top: 1px solid var(--line);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 22px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  dd {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  &--total dd {
+    font-weight: 700;
+  }
+}
+
+// ---------- Files ----------
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.crumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-underline-offset: 3px;
+
+  &.is-here {
+    color: var(--text);
+    text-decoration: none;
+    cursor: default;
+  }
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  list-style: none;
+
+  &[aria-busy='true'] {
+    opacity: 0.6;
+  }
+
+  > li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  > li.small {
+    padding: 12px 0;
+  }
+}
+
+.file {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--ease);
+
+  &:hover:not(:disabled) {
+    background: var(--card-bg);
+  }
+
+  &:disabled {
+    cursor: progress;
+  }
+}
+
+.file-kind {
+  padding: 2px 0;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
+}
+
+// ---------- Messages ----------
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.msg-text {
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+@include below(phone) {
+  .fact {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+}

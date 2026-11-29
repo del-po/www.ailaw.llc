@@ -42,7 +42,7 @@ export async function sendMail(mail, secrets) {
 
   // Relay: no attachments, so the text says where to find them
   const note = mail.attachments?.length
-    ? '\n\n(The documents are in your account: www.ailaw.llc/profile/documents)'
+    ? '\n\n(The documents are in your account: www.ailaw.llc/profile/orders)'
     : '';
   const res = await fetch(MAIL_RELAY, {
     method: 'POST',

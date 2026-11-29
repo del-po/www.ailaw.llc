@@ -115,8 +115,8 @@
         </a>
       }
       @if (!auth.lawyerOnly()) {
-        <a class="nav-link" routerLink="/profile/settings" (click)="accountOpen.set(false)">
-          <app-icon class="nav-ico" name="edit" />Settings
+        <a class="nav-link" routerLink="/profile/orders" (click)="accountOpen.set(false)">
+          <app-icon class="nav-ico" name="file" />Orders
         </a>
       }
       <button type="button" class="nav-link" (click)="logOut()">

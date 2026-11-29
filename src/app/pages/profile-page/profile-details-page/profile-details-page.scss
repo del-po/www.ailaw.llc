@@ -2,7 +2,7 @@
 @use '../profile-shared' as *;
 
 // ==========================================================
-// Profile settings
+// Client Details
 // ==========================================================
 
 @include page-theme;
@@ -47,4 +47,43 @@
     --shape-stroke: var(--ink-bg);
     color: var(--ink-text);
   }
+}
+
+// Read-only facts above a form: label on the left, value on the right
+.facts {
+  border-top: 1px solid var(--line);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 22px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  dd {
+    overflow-wrap: anywhere;
+  }
+}
+
+.pref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pref-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
 }

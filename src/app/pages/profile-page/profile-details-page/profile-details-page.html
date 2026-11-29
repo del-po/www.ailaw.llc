@@ -1,14 +1,29 @@
 <section class="head">
   <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
-  <h1 class="title">Settings</h1>
-  <p class="lead">Your details, password and account.</p>
+  <h1 class="title">Client Details</h1>
+  <p class="lead">Your personal and contact information, security and preferences.</p>
 </section>
 
-<!-- ---------- Details ---------- -->
+<!-- ---------- Personal and contact information ---------- -->
 <section class="block" aria-labelledby="details-title">
-  <h2 class="block-title" id="details-title">Your details</h2>
+  <h2 class="block-title" id="details-title">Personal and contact information</h2>
 
   @if (auth.profile(); as profile) {
+    <dl class="facts">
+      <div class="fact">
+        <dt>Client ID</dt>
+        <dd>{{ profile.ClientID || '—' }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Email</dt>
+        <dd>{{ profile.Email }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Member since</dt>
+        <dd>{{ profile.CreatedAt | date: 'MMMM d, y' }}</dd>
+      </div>
+    </dl>
+
     <form #detailsForm class="form" (submit)="saveDetails($event, detailsForm)">
       <label class="field">
         <span class="field-label">First name</span>
@@ -113,9 +128,22 @@
   }
 </section>
 
-<!-- ---------- Password ---------- -->
+<!-- ---------- Password and security ---------- -->
 <section class="block" aria-labelledby="password-title">
-  <h2 class="block-title" id="password-title">Password</h2>
+  <h2 class="block-title" id="password-title">Password and security</h2>
+
+  <dl class="facts">
+    <div class="fact">
+      <dt>Sign-in</dt>
+      <dd>{{ signInMethods() || '—' }}</dd>
+    </div>
+    @if (auth.profile(); as profile) {
+      <div class="fact">
+        <dt>Last sign-in</dt>
+        <dd>{{ profile.LastLoginAt ? (profile.LastLoginAt | date: 'MMM d, y, HH:mm') : '—' }}</dd>
+      </div>
+    }
+  </dl>
 
   @if (auth.hasPassword()) {
     <form
@@ -176,6 +204,16 @@
       You sign in with Google, so your password is managed in your Google account.
     </p>
   }
+</section>
+
+<!-- ---------- Account preferences ---------- -->
+<section class="block" aria-labelledby="prefs-title">
+  <h2 class="block-title" id="prefs-title">Account preferences</h2>
+
+  <div class="pref">
+    <span class="pref-label">Theme</span>
+    <app-theme-switch />
+  </div>
 </section>
 
 <!-- ---------- Delete account ---------- -->

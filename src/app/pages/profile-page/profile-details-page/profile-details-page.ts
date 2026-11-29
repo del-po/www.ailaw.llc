@@ -1,9 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { ProfileUpdate } from '../../../core/models/profile';
 import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { ThemeSwitch } from '../../../shared/components/theme-switch/theme-switch';
 import { MIN_PASSWORD } from '../../auth-page/auth-utils';
 
 // Typed by the person to confirm deleting the account
@@ -18,13 +20,20 @@ interface FormState {
 
 const IDLE: FormState = { busy: false, error: null, done: null };
 
+const PROVIDER_NAMES: Record<string, string> = {
+  password: 'Email and password',
+  'google.com': 'Google',
+};
+
+// Client Details: personal and contact information, password and
+// security, account preferences (theme, deleting the account)
 @Component({
-  selector: 'app-profile-settings-page',
-  imports: [Shape],
-  templateUrl: './profile-settings-page.html',
-  styleUrl: './profile-settings-page.scss',
+  selector: 'app-profile-details-page',
+  imports: [DatePipe, Shape, ThemeSwitch],
+  templateUrl: './profile-details-page.html',
+  styleUrl: './profile-details-page.scss',
 })
-export class ProfileSettingsPage {
+export class ProfileDetailsPage {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -35,6 +44,15 @@ export class ProfileSettingsPage {
   protected readonly password = signal<FormState>(IDLE);
   protected readonly removal = signal<FormState>(IDLE);
   protected readonly confirmingDelete = signal(false);
+
+  // "Email and password, Google"
+  protected readonly signInMethods = computed(() =>
+    (this.auth.profile()?.Providers ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((id) => PROVIDER_NAMES[id] ?? id)
+      .join(', '),
+  );
 
   // ---------- Details ----------
 

@@ -1,0 +1,353 @@
+@use 'mixins' as *;
+@use 'page' as *;
+
+// ==========================================================
+// Panel layout: the framework of the admin panel, the lawyer's Workspace
+// and the client's profile. Header, the panel, footer as interlocking
+// framed panels; in the panel a black sidebar (brand, who is signed in,
+// the menu, Log Out) and the main area where the open page shows.
+// The sidebar is black in both themes; the main area is white (matte
+// black in the dark theme), or always white with `light` (admin).
+// ==========================================================
+
+@include page-theme;
+
+:host {
+  display: block;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  // The sidebar and main area frames interlock across this gap
+  gap: var(--frame-gap);
+  min-height: 70vh;
+
+  @include below(tablet-wide) {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ---------- The page: header, panel, footer as interlocking framed panels ----------
+
+.panel-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--frame-edge-y) var(--frame-edge-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--frame-gap);
+}
+
+// ---------- Sidebar ----------
+
+.side {
+  --side-text: rgb(var(--white));
+  --side-muted: rgb(var(--white) / 0.55);
+  --frame-fill: rgb(var(--black-deep));
+  --frame-stroke: rgb(var(--yellow) / 0.55);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  // Room for the recess on top and the tab on the right and at the bottom
+  padding: 34px 20px 34px 16px;
+  color: var(--side-text);
+
+  @include below(tablet) {
+    padding: 30px 16px;
+    gap: 16px;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--side-text);
+}
+
+.brand-ai {
+  color: rgb(var(--yellow));
+}
+
+.brand-slash {
+  width: 34px;
+  height: 16px;
+  background: repeating-linear-gradient(115deg, var(--side-muted) 0 3px, transparent 3px 9px);
+}
+
+// The signed-in admin: photo with a yellow ring, name, level, online dot
+.me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 16px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--ease);
+  @include shape-slant(10px);
+  @include cut-lines(10px, top-right, bottom-left);
+
+  &:hover {
+    border-color: rgb(var(--yellow));
+  }
+}
+
+.me-photo {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 3px solid rgb(var(--yellow));
+  border-radius: 50%;
+  background: #222;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: rgb(var(--yellow));
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.me-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.me-name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1.25;
+  // Long names wrap onto a second line instead of being cut off
+  overflow-wrap: anywhere;
+}
+
+.me-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--side-muted);
+}
+
+// Online light: glows and fades like a live status LED
+.me-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ddc84;
+  animation: live 1.6s ease-in-out infinite;
+}
+
+@keyframes live {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow:
+      0 0 4px 1px rgb(61 220 132 / 0.9),
+      0 0 10px 2px rgb(61 220 132 / 0.45);
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 0 0 rgb(61 220 132 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-dot {
+    animation: none;
+  }
+}
+
+// ---------- Items ----------
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  @include below(tablet) {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}
+
+.item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 0 20px 0 14px;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-align: left;
+  text-decoration: none;
+  color: var(--side-text);
+  cursor: pointer;
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+
+  &:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  // The open section: a yellow plate in the bar-side-notch-angled shape
+  &.is-active {
+    color: rgb(var(--black));
+
+    .item-plate {
+      display: grid;
+    }
+
+    .badge {
+      background: rgb(var(--black));
+      color: rgb(var(--yellow));
+    }
+  }
+
+  @include below(tablet) {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 14px;
+
+  }
+}
+
+// Fills the item behind its icon and label; shown only on the open section
+.item-plate {
+  --shape-fill: rgb(var(--yellow));
+  --shape-stroke: rgb(var(--yellow));
+
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
+.item-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.item-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.badge {
+  min-width: 22px;
+  padding: 0 6px;
+  background: rgb(var(--yellow));
+  color: rgb(var(--black));
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+// ---------- Bottom ----------
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+
+  @include below(tablet) {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 0;
+  }
+}
+
+.item--out {
+  width: calc(100% - 16px);
+}
+
+.foot-code {
+  height: 10px;
+  margin: 8px 16px 0 14px;
+  background: repeating-linear-gradient(115deg, var(--side-muted) 0 3px, transparent 3px 9px);
+  opacity: 0.6;
+
+  @include below(tablet) {
+    display: none;
+  }
+}
+
+// ---------- Main area ----------
+
+.main {
+  --frame-fill: var(--panel-fill);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  // Room for the recesses on top and on the left, and the tab at the bottom
+  padding: 36px clamp(20px, 3vw, 40px) 36px clamp(28px, 3vw, 44px);
+  color: var(--text);
+
+  @include below(tablet) {
+    padding: 36px clamp(16px, 4vw, 28px);
+  }
+}
+
+:host-context(body.dark) .main {
+  --frame-stroke: rgb(255 255 255 / 0.18);
+}
+
+// Admin: white whatever the site's theme, with its own light palette
+.main.is-light,
+:host-context(body.dark) .main.is-light {
+  --text: rgb(var(--black));
+  --text-muted: rgb(var(--black) / 0.62);
+  --line: rgb(var(--black) / 0.14);
+  --card-bg: #fff;
+  --card-hover: #fafafa;
+  --card-border: rgb(var(--black) / 0.12);
+  --panel-bg: #ececea;
+
+  --frame-fill: #fff;
+  --frame-stroke: rgb(var(--black) / 0.22);
+}

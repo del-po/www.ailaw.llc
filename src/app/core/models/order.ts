@@ -51,6 +51,7 @@ export interface OrderItem {
 export interface Order {
   orderId: string;
   orderNumber: string;
+  service?: string; // the service's name
   currency: string;
   customerName: string;
   customerEmail: string;
@@ -83,6 +84,9 @@ export interface Order {
   progress?: ProgressSummary;
   estimatedCompletion?: string;
   tracker?: ProgressView;
+  // The order's folder inside the client's documents ('' = none yet); only
+  // when the client opens one order
+  folderId?: string;
 }
 
 // A lawyer working on an order

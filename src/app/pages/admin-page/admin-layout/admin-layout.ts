@@ -1,26 +1,26 @@
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AdminAccount } from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { OrderService } from '../../../core/services/order.service';
-import { Footer } from '../../../shared/components/footer/footer';
-import { Header } from '../../../shared/components/header/header';
-import { Icon } from '../../../shared/kit/icon/icon';
-import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
-import { Shape } from '../../../shared/kit/shapes/shape';
-import { ADMIN_NAV, NavCount, NavItem } from '../admin-links';
+import {
+  PanelLayout,
+  PanelNavItem,
+  PanelPerson,
+} from '../../../shared/components/panel-layout/panel-layout';
+import { ADMIN_NAV, NavCount } from '../admin-links';
 
-// The Admin Control Panel, between the site's own header and footer: a dark sidebar (the brand, the signed-in admin,
-// the sections with what is waiting in each, Log Out at the bottom) and the
-// main area, where the selected section opens. The admin guard has already
+// The Admin Control Panel in the shared panel layout: the sidebar holds the
+// signed-in admin and the sections with what is waiting in each; the
+// selected section opens in the main area (always white here). The admin guard has already
 // checked the role before this loads; the admin door checks it again on
 // every request.
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer, Icon, SteppedFrame, Shape],
+  imports: [RouterOutlet, PanelLayout],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })
@@ -31,10 +31,6 @@ export class AdminLayout {
   private readonly orders = inject(OrderService);
   private readonly router = inject(Router);
 
-  // Phones: the sidebar sits above the main area, so their frames join top to bottom
-  protected readonly narrow = signal(false);
-
-  protected readonly nav = ADMIN_NAV;
   // What is waiting in each section; empty until loaded (or when it failed)
   protected readonly counts = signal<Partial<Record<NavCount, number>>>({});
   protected readonly me = signal<AdminAccount | null>(null);
@@ -47,11 +43,25 @@ export class AdminLayout {
     this.me()?.adminLevel === 'superadmin' ? 'Superadmin' : 'Administrator',
   );
 
+  protected readonly person = computed<PanelPerson>(() => ({
+    name: this.name(),
+    photo: this.photo(),
+    subtitle: this.level(),
+    link: '/admin/profile',
+  }));
+
+  // The sections, each with what is waiting in it
+  protected readonly items = computed<PanelNavItem[]>(() =>
+    ADMIN_NAV.map((item) => ({
+      label: item.label,
+      link: item.link,
+      icon: item.icon,
+      count: item.count ? (this.counts()[item.count] ?? 0) : 0,
+    })),
+  );
+
   constructor() {
     afterNextRender(() => {
-      const phone = window.matchMedia('(max-width: 767.98px)');
-      this.narrow.set(phone.matches);
-      phone.addEventListener('change', (e) => this.narrow.set(e.matches));
       this.loadMe();
       this.loadCounts();
       // Figures change as the admin works: refresh them on every page change
@@ -86,10 +96,6 @@ export class AdminLayout {
       .listLawyers()
       .then((list) => set('lawyers', list.filter((l) => l.status === 'applied').length))
       .catch(() => undefined);
-  }
-
-  protected count(item: NavItem): number {
-    return item.count ? (this.counts()[item.count] ?? 0) : 0;
   }
 
   protected async signOut(): Promise<void> {

@@ -151,13 +151,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/profile-page/profile-layout/profile-layout').then((m) => m.ProfileLayout),
     children: [
+      // Client Details: personal and contact details, security, preferences
       {
         path: '',
         loadComponent: () =>
-          import('./pages/profile-page/profile-overview-page/profile-overview-page').then(
-            (m) => m.ProfileOverviewPage,
+          import('./pages/profile-page/profile-details-page/profile-details-page').then(
+            (m) => m.ProfileDetailsPage,
           ),
       },
+      // Orders: the list, 1% Declarations, and each order on its own page
       {
         path: 'orders',
         loadComponent: () =>
@@ -166,40 +168,25 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'payments',
-        loadComponent: () =>
-          import('./pages/profile-page/profile-payments-page/profile-payments-page').then(
-            (m) => m.ProfilePaymentsPage,
-          ),
-      },
-      {
-        path: 'conversations',
-        loadComponent: () =>
-          import('./pages/profile-page/profile-conversations-page/profile-conversations-page').then(
-            (m) => m.ProfileConversationsPage,
-          ),
-      },
-      {
-        path: 'declarations',
+        path: 'orders/declarations',
         loadComponent: () =>
           import('./pages/profile-page/profile-declarations-page/profile-declarations-page').then(
             (m) => m.ProfileDeclarationsPage,
           ),
       },
       {
-        path: 'documents',
+        path: 'orders/:orderId',
         loadComponent: () =>
-          import('./pages/profile-page/profile-documents-page/profile-documents-page').then(
-            (m) => m.ProfileDocumentsPage,
+          import('./pages/profile-page/profile-order-page/profile-order-page').then(
+            (m) => m.ProfileOrderPage,
           ),
       },
-      {
-        path: 'settings',
-        loadComponent: () =>
-          import('./pages/profile-page/profile-settings-page/profile-settings-page').then(
-            (m) => m.ProfileSettingsPage,
-          ),
-      },
+      // Older addresses (emails, bookmarks) lead to where their content is now
+      { path: 'settings', redirectTo: '' },
+      { path: 'declarations', redirectTo: 'orders/declarations' },
+      { path: 'documents', redirectTo: 'orders' },
+      { path: 'payments', redirectTo: 'orders' },
+      { path: 'conversations', redirectTo: 'orders' },
     ],
   },
 

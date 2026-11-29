@@ -1,26 +1,64 @@
-import { Component, afterNextRender, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 import { WorkspaceService } from '../../../core/services/workspace.service';
-import { Header } from '../../../shared/components/header/header';
-import { Footer } from '../../../shared/components/footer/footer';
-import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
+import {
+  PanelLayout,
+  PanelNavItem,
+  PanelPerson,
+} from '../../../shared/components/panel-layout/panel-layout';
 
-// The lawyer's Workspace: the site's header (with the Workspace links and
-// the bell), one framed main panel for the page, and the footer
+// The lawyer's Workspace in the shared panel layout: the lawyer and their
+// menu in the sidebar, the open page in the main area
 @Component({
   selector: 'app-workspace-layout',
-  imports: [RouterOutlet, Header, Footer, SteppedFrame],
+  imports: [RouterOutlet, PanelLayout],
   templateUrl: './workspace-layout.html',
   styleUrl: './workspace-layout.scss',
 })
 export class WorkspaceLayout {
+  private readonly auth = inject(AuthService);
   private readonly workspace = inject(WorkspaceService);
+  private readonly router = inject(Router);
   protected readonly error = signal(false);
+
+  // The AI Assistant is the chat page in its lawyer mode (/workspace/assistant)
+  protected readonly items = computed<PanelNavItem[]>(() => [
+    { label: 'Home', link: '/workspace', icon: 'home', exact: true },
+    { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
+    { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
+    { label: 'AI Assistant', link: '/workspace/assistant', icon: 'chat' },
+    {
+      label: 'Notifications',
+      link: '/workspace/notifications',
+      icon: 'bell',
+      count: this.workspace.unread(),
+    },
+    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
+  ]);
+
+  protected readonly person = computed<PanelPerson>(() => {
+    const me = this.workspace.current();
+    const name = me ? `${me.firstName} ${me.lastName}`.trim() : '';
+    return {
+      name: name || this.auth.user()?.displayName || 'Lawyer',
+      photo: me?.photoUrl || this.auth.user()?.photoURL || '',
+      subtitle: me?.lawyerId ? 'Lawyer · ' + me.lawyerId : 'Lawyer',
+      link: '/workspace/profile',
+    };
+  });
 
   constructor() {
     // Who I am first: it also activates a newly approved lawyer
     afterNextRender(() => {
       this.workspace.me().catch(() => this.error.set(true));
     });
+  }
+
+  protected async signOut(): Promise<void> {
+    const next = this.auth.loginUrl();
+    await this.auth.signOut();
+    this.workspace.current.set(null);
+    await this.router.navigateByUrl(next);
   }
 }
