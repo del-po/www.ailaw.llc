@@ -31,6 +31,14 @@
     <p class="message message--ok" role="status">{{ notice() }}</p>
   }
 
+  <!-- ==================== Progress (as the client and lawyers see it) ==================== -->
+  @if (w.progress) {
+    <section class="panel" aria-labelledby="progress">
+      <h2 id="progress" class="block-title">Progress</h2>
+      <app-progress-tracker [progress]="w.progress" mode="admin" [busy]="busy()" (act)="trackerAction($event)" />
+    </section>
+  }
+
   <!-- ==================== Order and client ==================== -->
   <div class="columns">
     <section class="panel" aria-labelledby="order-info">

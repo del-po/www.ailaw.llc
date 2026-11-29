@@ -29,6 +29,9 @@ export const TYPES = Object.freeze({
   'assignment.approved': { audience: 'lawyer', label: 'Submission updates', email: false, telegram: false },
   'assignment.closed': { audience: 'lawyer', label: 'Closed assignments', email: true, telegram: false },
   'payment.paid': { audience: 'lawyer', label: 'Payments', email: true, telegram: false },
+  'order.step': { audience: 'client', label: 'Steps completed on your orders', email: false, telegram: false },
+  'order.update': { audience: 'client', label: 'Updates on your orders', email: true, telegram: false },
+  'order.blocked': { audience: 'client', label: 'Orders on hold', email: true, telegram: false },
 });
 
 // ---------- Channels ----------

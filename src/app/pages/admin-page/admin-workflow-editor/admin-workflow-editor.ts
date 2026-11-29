@@ -7,7 +7,7 @@ import { adminErrorMessage } from '../admin-links';
 
 // Settings the editor has its own controls for; anything else a step carries
 // (e.g. calculate's base, rate, output) is edited as JSON
-const KNOWN = ['needsFile', 'needsApproval', 'dueDays', 'email'];
+const KNOWN = ['needsFile', 'needsApproval', 'dueDays', 'email', 'weight', 'estimateDays', 'optional'];
 
 // A row being edited: the step, plus its extra settings as text
 interface Draft extends WorkflowStep {
@@ -63,6 +63,9 @@ export class AdminWorkflowEditor {
         needsApproval: config.needsApproval === true,
         dueDays: Number(config.dueDays) || 0,
         email: config.email !== false,
+        weight: Number(config.weight) > 0 ? Number(config.weight) : 1,
+        estimateDays: Number(config.estimateDays) || 0,
+        optional: config.optional === true,
       },
       extra: Object.keys(extra).length ? JSON.stringify(extra) : '',
     };

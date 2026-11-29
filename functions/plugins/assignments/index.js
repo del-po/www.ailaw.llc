@@ -11,6 +11,11 @@
 //   staff:document     downloads one file of the case
 //   staff:upload       a working file → the lawyer's own folder under the
 //                      order's "Internal" folder (never shown to the client)
+//   staff:step         a step of the order: block (with the reason),
+//                      unblock, update (an explanation, optionally shown to
+//                      the client); the lead lawyer also marks their own
+//                      step done (complete) when it needs no file.
+//                      Reviewers may only add updates.
 //   staff:deliver      the lead lawyer's result → the client's order folder
 //                      (their Documents page) and to the client by email;
 //                      the assignment is done. The result is an uploaded
@@ -32,6 +37,7 @@ import { completeStep, mail } from '../../core/steps.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { addHistory, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
 import { listFor } from '../../core/notify.js';
+import { changeStep, progressSummary, progressView, tellClient } from '../../core/progress.js';
 
 const INTERNAL = 'Internal';
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -80,6 +86,8 @@ function toAssignment(id, a, order) {
     payout: payoutOf(a),
     rating: Number(a.rating) || null,
     // Why it was sent back, while it is open again
+    // The order's progress bar (core/progress.js)
+    progress: progressSummary(order),
     revisionNote: a.status === 'revision' ? historyOf(a).filter((h) => h.event === 'revision').at(-1)?.note || '' : '',
     orderStatus: order.orderStatus || '',
     paymentStatus: order.paymentStatus || '',
@@ -206,6 +214,7 @@ async function deliver(caller, data, env) {
   const review = waiting?.config?.needsApproval === true;
   if (waiting) {
     await completeStep(order.orderNumber, waiting.stepNo, 'file:' + path, note, env);
+    if (!review) await tellClient(order.orderNumber, { type: 'order.step', step: waiting.clientLabel }, env);
   } else {
     await mail(env, {
       to: order.customerEmail,
@@ -237,6 +246,38 @@ async function deliver(caller, data, env) {
   return caseOf(caller, { assignmentId: data.assignmentId });
 }
 
+// ---------- Progress: the order's steps ----------
+
+const STEP_OPS = ['block', 'unblock', 'update', 'complete'];
+
+async function stepChange(caller, data, env) {
+  const { order, assignment, ref } = await ownAssignment(caller, data.assignmentId);
+  const op = String(data.op || '');
+  if (!STEP_OPS.includes(op)) throw new ApiError('INVALID_REQUEST');
+  if (['completed', 'cancelled'].includes(order.orderStatus)) throw new ApiError('ORDER_CLOSED');
+  if (assignment.status === 'done' && op !== 'update') throw new ApiError('ALREADY_DELIVERED');
+  // A reviewer explains; the lead lawyer runs the work
+  if (assignment.role !== 'lead' && op !== 'update') throw new ApiError('ONLY_LEAD_DELIVERS');
+  const step = (await orderSteps(order.orderNumber)).find((s) => s.stepNo === Number(data.stepNo));
+  if (!step) throw new ApiError('STEP_NOT_FOUND');
+  // Lawyers change their own steps; AI Law's steps they may only explain
+  if (step.owner !== 'lawyer' && op !== 'update') throw new ApiError('NOT_YOUR_STEP');
+
+  if (op === 'complete') {
+    if (step.status !== 'active') throw new ApiError('STEP_NOT_STARTED');
+    if (step.config?.needsFile) throw new ApiError('FILE_LINK_REQUIRED');
+    const note = cleanText(data.text ?? '', 2000);
+    await completeStep(order.orderNumber, step.stepNo, 'Done by ' + (assignment.lawyerName || caller.email), note, env);
+    await addHistory(ref, step.config?.needsApproval ? 'submitted' : 'step done', step.clientLabel, caller.email);
+    if (!step.config?.needsApproval) await tellClient(order.orderNumber, { type: 'order.step', step: step.clientLabel }, env);
+  } else {
+    const heard = await changeStep(order.orderNumber, step.stepNo, op, data, { role: 'lawyer', by: caller.email });
+    await addHistory(ref, op === 'update' ? 'step update' : op === 'block' ? 'step blocked' : 'step unblocked', [step.clientLabel, data.text].filter(Boolean).join(' — '), caller.email);
+    await tellClient(order.orderNumber, heard, env);
+  }
+  return caseOf(caller, { assignmentId: data.assignmentId });
+}
+
 // ---------- The case ----------
 
 async function started(ref, assignment) {
@@ -259,6 +300,7 @@ async function caseOf(caller, data) {
     notes: order.customerNotes || '',
     items: (await orderItems(order.orderNumber)).map((i) => ({ name: i.name, quantity: Number(i.quantity) })),
     steps: steps.map((s) => ({ label: s.clientLabel, owner: s.owner, status: s.status, task: s.lawyerTask || '' })),
+    progress: await progressView(order, steps, 'lawyer'),
     documents: await caseDocuments(order),
     chat: await scopedConversation(caller, 'lawyer', 'assignment:' + assignment.id),
   };
@@ -364,6 +406,7 @@ export default {
       'staff:document': (caller, data) => document(caller, data),
       'staff:upload': (caller, data) => upload(caller, data),
       'staff:deliver': (caller, data, env) => deliver(caller, data, env),
+      'staff:step': (caller, data, env) => stepChange(caller, data, env),
     },
   },
   chatScope,

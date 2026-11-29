@@ -9,8 +9,11 @@
 //   owner       chat (AI Law does it) | lawyer (waits in the task desk)
 //   capability  what a chat step does: collect, await_payment, calculate,
 //               deliver, or a plugin's own (core/steps.js)
-//   config      needsFile, needsApproval, dueDays, email (deliver), and
-//               anything a capability reads (e.g. calculate's base, rate, output)
+//   config      needsFile, needsApproval, dueDays, email (deliver),
+//               progress: weight (how much it counts, default 1),
+//               estimateDays (how long it usually takes), optional (a
+//               conditional step; skipped, it doesn't count) — core/progress.js,
+//               and anything a capability reads (e.g. calculate's base, rate, output)
 // ==========================================================
 
 import { ApiError, cleanText } from './app.js';
@@ -40,6 +43,11 @@ export function cleanWorkflow(input) {
     config.needsApproval = owner === 'lawyer' && given.needsApproval === true;
     const days = Math.round(Number(given.dueDays) || 0);
     config.dueDays = days > 0 && days <= 365 ? days : 0;
+    const weight = Number(given.weight);
+    config.weight = weight > 0 && weight <= 100 ? Math.round(weight * 100) / 100 : 1;
+    const estimate = Number(given.estimateDays);
+    config.estimateDays = estimate > 0 && estimate <= 365 ? Math.round(estimate * 10) / 10 : 0;
+    config.optional = given.optional === true;
     if (capability === 'deliver') config.email = given.email !== false;
     if (JSON.stringify(config).length > 2000) throw new ApiError('INVALID_WORKFLOW');
     return {

@@ -8,6 +8,8 @@ import { ChatMessage } from '../../../core/models/chat';
 import { Assignment, CaseView } from '../../../core/models/lawyer';
 import { ChatInput, ChatSubmit } from '../../../shared/components/chat-input/chat-input';
 import { ActionCard } from '../../../shared/components/action-card/action-card';
+import { ProgressTracker } from '../../../shared/components/progress-tracker/progress-tracker';
+import { ProgressAction } from '../../../core/models/progress';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { formatMessage } from '../../chat-page/format-message';
 import { eventLabel, isLate, saveBase64, statusLabel } from '../workspace-utils';
@@ -17,7 +19,7 @@ import { eventLabel, isLate, saveBase64, statusLabel } from '../workspace-utils'
 // a revision request), the case chat and the assignment's history
 @Component({
   selector: 'app-workspace-assignment-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, Shape, ChatInput, ActionCard],
+  imports: [DatePipe, DecimalPipe, RouterLink, Shape, ChatInput, ActionCard, ProgressTracker],
   templateUrl: './workspace-assignment-page.html',
   styleUrl: './workspace-assignment-page.scss',
 })
@@ -113,6 +115,22 @@ export class WorkspaceAssignmentPage {
           ? 'Submitted. AI Law reviews it before it goes to the client; you will be notified.'
           : 'Delivered. The client has the document in their account and by email.',
       );
+    });
+  }
+
+  // ---------- Progress ----------
+
+  protected async step(action: ProgressAction): Promise<void> {
+    const done: Record<ProgressAction['op'], string> = {
+      block: 'The step is on hold.',
+      unblock: 'The step goes on.',
+      update: 'Update saved.',
+      complete: 'Step marked done.',
+    };
+    await this.run(async () => {
+      const view = await this.workspace.stepAction(this.id, action);
+      this.view.set({ ...view, chat: { id: view.chat.id, messages: this.messages() } });
+      this.notice.set(done[action.op]);
     });
   }
 

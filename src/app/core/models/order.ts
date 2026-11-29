@@ -1,3 +1,4 @@
+import { ProgressSummary, ProgressView } from './progress';
 // Orders, as the Orders API (Google Apps Script) stores and returns them
 
 export type OrderStatus = 'placed' | 'in_progress' | 'completed' | 'cancelled';
@@ -77,6 +78,11 @@ export interface Order {
   dueAt?: string;
   rating?: number;
   ratingComment?: string;
+  // Progress (worked out by the backend): the short form on every order,
+  // the full tracker only when one order is opened
+  progress?: ProgressSummary;
+  estimatedCompletion?: string;
+  tracker?: ProgressView;
 }
 
 // A lawyer working on an order

@@ -51,3 +51,15 @@
     cursor: default;
   }
 }
+
+// Progress: a thin bar under the order number, the tracker when opened
+.cell-progress {
+  max-width: 220px;
+  margin-top: 4px;
+}
+
+.tracker {
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}

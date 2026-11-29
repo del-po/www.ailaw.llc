@@ -1,0 +1,146 @@
+@let p = progress();
+
+<section class="tracker" aria-label="Progress">
+  <!-- ---------- Dates ---------- -->
+  <dl class="dates">
+    <div>
+      <!-- A lawyer's own deadline can differ: this one is the order's -->
+      <dt>{{ mode() === 'client' ? 'Deadline' : 'Order deadline' }}</dt>
+      <dd [class.is-late]="late()">{{ p.deadline ? (p.deadline | date: 'MMMM d, y') : 'None set' }}</dd>
+    </div>
+    <div>
+      <dt>Estimated completion</dt>
+      <dd [class.is-late]="behind()">
+        {{ p.estimatedCompletion ? (p.estimatedCompletion | date: 'MMMM d, y') : '—' }}
+      </dd>
+    </div>
+    <div>
+      <dt>Last updated</dt>
+      <dd>{{ p.updatedAt ? (p.updatedAt | date: 'MMM d, HH:mm') : '—' }}</dd>
+    </div>
+  </dl>
+
+  <!-- ---------- Overall ---------- -->
+  <div class="overall">
+    <span class="overall-label">Overall progress</span>
+    <span class="overall-value">{{ p.percent }}%</span>
+  </div>
+  <div class="bar" [class.is-blocked]="p.blocked" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.percent">
+    <span class="fill" [style.width.%]="p.percent"></span>
+  </div>
+  <p class="small">
+    @if (p.total) {
+      {{ p.done }} of {{ p.total }} steps completed
+    } @else {
+      This order has no step list; progress follows its status.
+    }
+    @if (p.blocked) {
+      · <span class="is-late">a step is on hold</span>
+    }
+    @if (p.estimatedCompletion && p.percent < 100) {
+      · the estimate is not a guaranteed date
+    }
+  </p>
+
+  <!-- ---------- Checklist ---------- -->
+  @if (p.steps.length) {
+    <h3 class="title">Task checklist</h3>
+    <ol class="steps">
+      @for (s of p.steps; track s.stepNo) {
+        <li class="step" [attr.data-status]="s.status">
+          <span class="mark" aria-hidden="true">{{ s.status === 'completed' ? '✓' : s.status === 'blocked' ? '!' : '' }}</span>
+          <div class="body">
+            <span class="label">
+              {{ s.label }}
+              @if (s.optional) {
+                <span class="tag">optional</span>
+              }
+              @if (mode() !== 'client' && s.owner === 'lawyer') {
+                <span class="tag">lawyer</span>
+              }
+              @if (mode() !== 'client' && s.weight !== 1) {
+                <span class="tag">weight {{ s.weight }}</span>
+              }
+            </span>
+            <span class="meta">
+              {{ labels[s.status] }}
+              @if (s.status === 'completed' && s.completedAt) {
+                · {{ s.completedAt | date: 'MMMM d' }}
+              } @else if (s.startedAt && s.status !== 'not_started') {
+                · started {{ s.startedAt | date: 'MMM d' }}
+              }
+              @if (s.dueAt && open(s)) {
+                · due {{ s.dueAt | date: 'MMM d' }}
+              }
+            </span>
+            @if (s.blockedReason) {
+              <span class="reason">{{ s.blockedReason }}</span>
+            }
+
+            @for (u of s.updates; track $index) {
+              <span class="update">
+                <span class="update-text">{{ u.text }}</span>
+                <span class="meta">
+                  {{ u.at | date: 'MMM d, HH:mm' }}{{ u.by ? ' · ' + u.by : '' }}
+                  @if (mode() !== 'client') {
+                    · {{ u.visible ? 'client sees this' : 'internal' }}
+                  }
+                </span>
+              </span>
+            }
+
+            <!-- Lawyers and admins: what they can do to this step -->
+            @if (mode() !== 'client') {
+              <span class="actions">
+                @if (canComplete(s)) {
+                  <button type="button" class="action" [disabled]="busy()" (click)="start(s.stepNo, 'complete')">Mark done</button>
+                }
+                @if (canChange(s) && s.status !== 'blocked') {
+                  <button type="button" class="action" [disabled]="busy()" (click)="start(s.stepNo, 'block')">Put on hold</button>
+                }
+                @if (canChange(s) && s.status === 'blocked') {
+                  <button type="button" class="action" [disabled]="busy()" (click)="unblock(s)">Resume</button>
+                }
+                @if (canUpdate(s)) {
+                  <button type="button" class="action" [disabled]="busy()" (click)="start(s.stepNo, 'update')">Add update</button>
+                }
+              </span>
+
+              @if (editing(); as e) {
+                @if (e.stepNo === s.stepNo) {
+                  <form #f class="edit" (submit)="send(f, $event)">
+                    <textarea
+                      name="text"
+                      rows="2"
+                      maxlength="2000"
+                      [required]="e.op !== 'complete'"
+                      [placeholder]="
+                        e.op === 'block'
+                          ? 'Why is it on hold? e.g. waiting for the registry'
+                          : e.op === 'complete'
+                            ? 'A short note (optional)'
+                            : 'What happened, what is next, any delay…'
+                      "
+                    ></textarea>
+                    @if (e.op !== 'complete') {
+                      <label class="check">
+                        <input type="checkbox" name="visible" [checked]="e.op === 'block'" />
+                        <span>The client sees this</span>
+                      </label>
+                    }
+                    <span class="actions">
+                      <button type="submit" class="action" [disabled]="busy()">
+                        {{ e.op === 'block' ? 'Put on hold' : e.op === 'complete' ? 'Mark done' : 'Save update' }}
+                      </button>
+                      <button type="button" class="action action--quiet" (click)="editing.set(null)">Cancel</button>
+                    </span>
+                  </form>
+                }
+              }
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</section>

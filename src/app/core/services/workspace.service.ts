@@ -38,6 +38,7 @@ export type ProfileChanges = Partial<
   removePhoto?: boolean;
   notifications?: Record<string, Record<string, boolean>>;
 };
+import { ProgressAction } from '../models/progress';
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
 
@@ -111,6 +112,11 @@ export class WorkspaceService {
   // A working file → the lawyer's own folder (never shown to the client)
   upload(assignmentId: string, file: Upload): Promise<CaseFolder[]> {
     return this.call('staff:upload', { assignmentId, file });
+  }
+
+  // A step of the order: put on hold, resume, add an update, mark done
+  stepAction(assignmentId: string, action: ProgressAction): Promise<CaseView> {
+    return this.call('staff:step', { assignmentId, ...action });
   }
 
   // The result → the client (their Documents page and email); lead lawyer only

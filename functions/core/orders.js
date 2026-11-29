@@ -18,6 +18,7 @@
 // plugin's job; the payment is the on-paid job's.
 // ==========================================================
 
+import { progressSummary } from './progress.js';
 import { ApiError, cleanText, db, formatDate, iso, log, now, uuid } from './app.js';
 import {
   LEVELS,
@@ -318,6 +319,9 @@ export function toOrder(o, items) {
     dueAt: iso(o.dueAt),
     rating: Number(o.rating) || 0,
     ratingComment: o.ratingComment || '',
+    // The progress bar (core/progress.js), kept on the order
+    progress: progressSummary(o),
+    estimatedCompletion: iso(o.estimatedCompletion),
   };
   if (items) {
     order.items = items.map((i) => ({

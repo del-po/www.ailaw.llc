@@ -4,13 +4,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { WorkspaceService } from '../../../core/services/workspace.service';
 import { Assignment } from '../../../core/models/lawyer';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { ProgressBar } from '../../../shared/components/progress-bar/progress-bar';
 import { AssignmentFilter, FILTERS, byUrgency, inFilter, isLate, statusLabel } from '../workspace-utils';
 
 // Assignments: every assignment as a card, with search and the status
 // filters; a card opens the assignment's own workspace
 @Component({
   selector: 'app-workspace-assignments-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, Shape],
+  imports: [DatePipe, DecimalPipe, RouterLink, Shape, ProgressBar],
   templateUrl: './workspace-assignments-page.html',
   styleUrl: './workspace-assignments-page.scss',
 })

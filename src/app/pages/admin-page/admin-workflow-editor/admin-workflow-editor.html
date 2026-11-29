@@ -103,6 +103,40 @@
           }
 
           <div class="options">
+            <!-- Progress: how much the step counts and how long it usually takes -->
+            <label class="days">
+              <span class="field-label">Weight · how much it counts</span>
+              <input
+                #weight
+                type="number"
+                min="0.1"
+                max="100"
+                step="0.1"
+                [value]="step.config.weight || 1"
+                (input)="setConfig(i, 'weight', +weight.value || 1)"
+              />
+            </label>
+            <label class="days">
+              <span class="field-label">Estimate · usual days</span>
+              <input
+                #estimate
+                type="number"
+                min="0"
+                max="365"
+                step="0.5"
+                [value]="step.config.estimateDays || ''"
+                (input)="setConfig(i, 'estimateDays', +estimate.value || 0)"
+              />
+            </label>
+            <label class="check">
+              <input
+                #optional
+                type="checkbox"
+                [checked]="step.config.optional"
+                (change)="setConfig(i, 'optional', optional.checked)"
+              />
+              <span>Optional · skipped, it doesn't count</span>
+            </label>
             <label class="days">
               <span class="field-label">Deadline · days after it starts</span>
               <input

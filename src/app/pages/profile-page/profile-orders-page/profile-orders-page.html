@@ -21,6 +21,9 @@
           <span class="cell-main">
             <span class="cell-title">{{ order.orderNumber }}</span>
             <span class="cell-sub">{{ order.createdAt | date: 'MMM d, y' }}</span>
+            @if (order.orderStatus !== 'cancelled') {
+              <app-progress-bar class="cell-progress" [progress]="order.progress" />
+            }
           </span>
           <span class="cell-mono">{{ order.total | number: '1.2-2' }} {{ order.currency }}</span>
           <span class="labels">
@@ -36,6 +39,9 @@
         @if (openId() === order.orderId) {
           <div class="detail">
             @if (detail(); as full) {
+              @if (full.tracker && full.orderStatus !== 'cancelled') {
+                <app-progress-tracker class="tracker" [progress]="full.tracker" mode="client" />
+              }
               <ul class="items">
                 @for (item of full.items; track item.orderItemId) {
                   <li class="item">

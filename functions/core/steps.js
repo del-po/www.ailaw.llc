@@ -11,6 +11,10 @@
 //   review   a lawyer's result waiting for AI Law's approval (config.needsApproval)
 //   failed   the step's work threw an error; it stays until restarted
 //   skipped  cancelled by AI Law; the run goes on past it
+//   blocked  stopped by a lawyer or admin, with a reason (core/progress.js);
+//            the run waits until it is unblocked
+// Each step records startedAt (became active) and completedAt (done), and
+// the order's progress is recalculated after every change (core/progress.js).
 // A step with config.dueDays gets a deadline (dueAt) when it becomes active.
 // Step types (capabilities) built into the core:
 //   collect        the details were gathered in the chat before ordering
@@ -25,6 +29,7 @@ import { ApiError, db, log, now, parseJson } from './app.js';
 import { orderByNumber, orderSteps, setting } from './records.js';
 import { readFile } from './files.js';
 import { sendMail } from './send.js';
+import { refreshProgress } from './progress.js';
 
 const capabilities = {};
 
@@ -65,6 +70,14 @@ export async function startSteps(orderNumber, steps, env) {
 }
 
 export async function advance(orderNumber, env) {
+  try {
+    await run(orderNumber, env);
+  } finally {
+    await refreshProgress(orderNumber);
+  }
+}
+
+async function run(orderNumber, env) {
   const order = await orderByNumber(orderNumber);
   if (!order || order.orderStatus === 'cancelled') return;
   const steps = await orderSteps(orderNumber);
@@ -73,12 +86,12 @@ export async function advance(orderNumber, env) {
 
   for (const step of steps) {
     if (step.status === 'done' || step.status === 'skipped') continue;
-    // Waiting for AI Law: an approval, or a restart after an error
-    if (step.status === 'review' || step.status === 'failed') return;
+    // Waiting for AI Law: an approval, a restart after an error, or an unblock
+    if (['review', 'failed', 'blocked'].includes(step.status)) return;
 
     if (step.owner === 'lawyer') {
       if (step.status !== 'active') {
-        await stepRef(step).update({ status: 'active', ...deadline(step), updatedAt: now() });
+        await stepRef(step).update({ status: 'active', ...deadline(step), ...started(step), updatedAt: now() });
         await notifyLawyer(order, step, env);
       }
       return;
@@ -98,10 +111,10 @@ export async function advance(orderNumber, env) {
 
     // A step that has to wait stays active and stops the run here
     if (result && typeof result === 'object' && result.wait) {
-      if (step.status !== 'active') await stepRef(step).update({ status: 'active', ...deadline(step), updatedAt: now() });
+      if (step.status !== 'active') await stepRef(step).update({ status: 'active', ...deadline(step), ...started(step), updatedAt: now() });
       return;
     }
-    await stepRef(step).update({ status: 'done', result: String(result), error: '', updatedAt: now() });
+    await stepRef(step).update({ status: 'done', result: String(result), error: '', ...started(step), completedAt: now(), updatedAt: now() });
     step.status = 'done';
     step.result = String(result);
   }
@@ -112,6 +125,9 @@ export async function advance(orderNumber, env) {
     updatedAt: now(),
   });
 }
+
+// The first time a step becomes active
+const started = (step) => (step.startedAt ? {} : { startedAt: now() });
 
 // The deadline a step gets when it becomes active, from config.dueDays;
 // a deadline set by hand is kept
@@ -154,9 +170,11 @@ export async function completeStep(orderNumber, stepNo, result, note, env) {
     status: review ? 'review' : 'done',
     result: text,
     note: String(note || '').trim(),
+    ...(review ? {} : { completedAt: now() }),
     updatedAt: now(),
   });
   if (!review) await advance(orderNumber, env);
+  else await refreshProgress(orderNumber);
 }
 
 // AI Law's answer to a step in review: approved → done and the order goes
@@ -166,10 +184,11 @@ export async function approveStep(orderNumber, stepNo, approved, note, env) {
   if (!step || step.status !== 'review') throw new ApiError('NOT_IN_REVIEW');
   const ref = db.doc(`Orders/${orderNumber}/Steps/${step.id}`);
   if (approved) {
-    await ref.update({ status: 'done', approvedAt: now(), updatedAt: now() });
+    await ref.update({ status: 'done', approvedAt: now(), completedAt: now(), updatedAt: now() });
     await advance(orderNumber, env);
   } else {
     await ref.update({ status: 'active', note: String(note || '').trim(), updatedAt: now() });
+    await refreshProgress(orderNumber);
   }
 }
 

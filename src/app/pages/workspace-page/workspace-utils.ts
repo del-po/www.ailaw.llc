@@ -62,6 +62,10 @@ const EVENTS: Record<string, string> = {
   deadline: 'Deadline set',
   paid: 'Fee payment',
   cancelled: 'Closed',
+  'step done': 'Step done',
+  'step update': 'Step update',
+  'step blocked': 'Step put on hold',
+  'step unblocked': 'Step resumed',
 };
 
 export const eventLabel = (event: string) => EVENTS[event] ?? event;

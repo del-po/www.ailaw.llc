@@ -8,7 +8,8 @@
 //   order:prices         line prices and discounts, while unpaid; the
 //                        totals follow (remake the agreement afterwards)
 //   order:step           one step: complete, correct, approve, send back,
-//                        restart, skip, or edit (label, task, deadline)
+//                        restart, skip, edit (label, task, deadline), or
+//                        block / unblock / update (core/progress.js)
 //   order:startWorkflow  runs the service's workflow on an order without steps
 //   order:unassign       takes a lawyer off the order (reassigning is this,
 //                        then admin:assign)
@@ -31,6 +32,7 @@ import { advance, approveStep, isResult, mail } from '../../core/steps.js';
 import { workflowOf } from '../../core/workflow.js';
 import { addHistory, dueDate as assignmentDue, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
 import { notify } from '../../core/notify.js';
+import { changeStep, progressView, refreshProgress, tellClient } from '../../core/progress.js';
 import { startWorkflow } from '../ordering/index.js';
 import { upload } from '../file-desk/index.js';
 
@@ -117,6 +119,7 @@ async function workspace(data) {
         }
       : null,
     steps: steps.map(toStep),
+    progress: await progressView(order, steps, 'admin'),
     // A service with a workflow, on an order that has none yet (e.g. placed before it was set)
     canStartWorkflow: !steps.length && (await workflowOf(service)).length > 0,
     assignments: docs(assignments)
@@ -225,7 +228,7 @@ async function prices(data) {
 
 // ---------- Steps ----------
 
-const STEP_OPS = ['complete', 'correct', 'approve', 'sendBack', 'restart', 'skip', 'edit'];
+const STEP_OPS = ['complete', 'correct', 'approve', 'sendBack', 'restart', 'skip', 'edit', 'block', 'unblock', 'update'];
 
 // A result typed or uploaded: an uploaded file goes into the order's folder
 async function resultOf(order, data) {
@@ -248,11 +251,14 @@ async function step(caller, data, env) {
   const by = [note, caller.email].filter(Boolean).join(' — ');
   if (order.orderStatus === 'cancelled' && op !== 'edit') throw new ApiError('ORDER_CLOSED');
 
-  if (op === 'complete') {
+  if (['block', 'unblock', 'update'].includes(op)) {
+    const heard = await changeStep(order.orderNumber, s.stepNo, op, data, { role: 'admin', by: caller.email });
+    await tellClient(order.orderNumber, heard, env);
+  } else if (op === 'complete') {
     if (['done', 'skipped'].includes(s.status)) throw new ApiError('STEP_ALREADY_DONE');
     const result = await resultOf(order, data);
     if (s.config?.needsFile && !isResult(result)) throw new ApiError('FILE_LINK_REQUIRED');
-    await ref.update({ status: 'done', result: result || 'Done by AI Law', note: by, error: '', updatedAt: now() });
+    await ref.update({ status: 'done', result: result || 'Done by AI Law', note: by, error: '', completedAt: now(), updatedAt: now() });
     await advance(order.orderNumber, env);
   } else if (op === 'correct') {
     if (s.status !== 'done') throw new ApiError('STEP_NOT_DONE');
@@ -262,10 +268,13 @@ async function step(caller, data, env) {
   } else if (op === 'approve' || op === 'sendBack') {
     await approveStep(order.orderNumber, s.stepNo, op === 'approve', note, env);
     if (op === 'sendBack') await reopenLead(order, s, note, env, caller);
-    else await approveLead(order, s, env, caller);
+    else {
+      await approveLead(order, s, env, caller);
+      await tellClient(order.orderNumber, { type: 'order.step', step: s.clientLabel }, env);
+    }
   } else if (op === 'restart') {
     if (s.status === 'waiting') throw new ApiError('STEP_NOT_STARTED');
-    await ref.update({ status: 'waiting', result: '', error: '', note: note ?? '', updatedAt: now() });
+    await ref.update({ status: 'waiting', result: '', error: '', note: note ?? '', startedAt: null, completedAt: null, blockedReason: '', updatedAt: now() });
     // A finished order is open again while the step runs anew
     if (order.orderStatus === 'completed') {
       await db.doc('Orders/' + order.orderNumber).update({ orderStatus: 'in_progress', completedAt: null, updatedAt: now() });
@@ -287,6 +296,7 @@ async function step(caller, data, env) {
     if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
     await ref.update({ ...changes, updatedAt: now() });
   }
+  await refreshProgress(order.orderNumber);
   return workspace({ orderNumber: order.orderNumber });
 }
 

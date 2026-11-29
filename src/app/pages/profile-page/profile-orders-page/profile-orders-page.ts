@@ -6,9 +6,12 @@ import { authErrorMessage } from '../../../core/services/auth-errors';
 import { ORDER_STATUS_LABELS, Order, PAYMENT_STATUS_LABELS } from '../../../core/models/order';
 import { BankTransfer } from '../../../shared/components/bank-transfer/bank-transfer';
 
+import { ProgressBar } from '../../../shared/components/progress-bar/progress-bar';
+import { ProgressTracker } from '../../../shared/components/progress-tracker/progress-tracker';
+
 @Component({
   selector: 'app-profile-orders-page',
-  imports: [RouterLink, DatePipe, DecimalPipe, BankTransfer],
+  imports: [RouterLink, DatePipe, DecimalPipe, BankTransfer, ProgressBar, ProgressTracker],
   templateUrl: './profile-orders-page.html',
   styleUrl: './profile-orders-page.scss',
 })

@@ -1,4 +1,5 @@
 import { CheckoutRules } from './checkout-fields';
+import { ProgressView } from './progress';
 import { Order } from './order';
 
 // Rows as the admin sees them: every status, raw prices and discount dates
@@ -179,6 +180,10 @@ export interface StepConfig {
   needsApproval?: boolean;
   dueDays?: number;
   email?: boolean;
+  // Progress: how much the step counts, how long it usually takes, conditional
+  weight?: number;
+  estimateDays?: number;
+  optional?: boolean;
   [key: string]: unknown;
 }
 
@@ -199,7 +204,17 @@ export interface OrderStep {
   late: boolean;
 }
 
-export type StepOp = 'complete' | 'correct' | 'approve' | 'sendBack' | 'restart' | 'skip' | 'edit';
+export type StepOp =
+  | 'complete'
+  | 'correct'
+  | 'approve'
+  | 'sendBack'
+  | 'restart'
+  | 'skip'
+  | 'edit'
+  | 'block'
+  | 'unblock'
+  | 'update';
 
 export interface StoredFile {
   name: string;
@@ -264,6 +279,7 @@ export interface OrderWorkspace {
     notes: string;
   } | null;
   steps: OrderStep[];
+  progress: ProgressView; // the tracker the client and lawyers also see
   canStartWorkflow: boolean;
   assignments: WorkspaceAssignment[];
   files: FileNode | null;
@@ -286,6 +302,9 @@ export interface OrderChanges {
 }
 
 export interface StepChange {
+  // block (reason), update (explanation); visible = the client sees it
+  text?: string;
+  visible?: boolean;
   result?: string;
   note?: string;
   file?: Upload;

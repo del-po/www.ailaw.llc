@@ -28,6 +28,8 @@ import {
 } from '../../../core/models/order';
 import { AdminLawyer } from '../../../core/models/lawyer';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { ProgressTracker } from '../../../shared/components/progress-tracker/progress-tracker';
+import { ProgressAction } from '../../../core/models/progress';
 import { actionLabel, shown } from '../admin-audit';
 import { adminErrorMessage } from '../admin-links';
 
@@ -56,7 +58,7 @@ export const CAPABILITY_LABELS: Record<string, string> = {
 // documents and history, with everything the admin can do to it
 @Component({
   selector: 'app-admin-order-page',
-  imports: [DatePipe, DecimalPipe, KeyValuePipe, NgTemplateOutlet, RouterLink, Shape],
+  imports: [DatePipe, DecimalPipe, KeyValuePipe, NgTemplateOutlet, RouterLink, Shape, ProgressTracker],
   templateUrl: './admin-order-page.html',
   styleUrl: './admin-order-page.scss',
 })
@@ -281,6 +283,9 @@ export class AdminOrderPage {
         restart: 'The step runs again.',
         skip: 'Step skipped.',
         edit: 'Step saved.',
+        block: 'The step is on hold.',
+        unblock: 'The step goes on.',
+        update: 'Update saved.',
       }[op],
     );
     if (done) this.stepForm.set(null);
@@ -348,6 +353,20 @@ export class AdminOrderPage {
           role === 'reviewer' ? 'reviewer' : 'lead',
         ),
       'Lawyer assigned and emailed.',
+    );
+  }
+
+  // The progress tracker: put a step on hold, resume it, or add an update
+  protected trackerAction(action: ProgressAction): Promise<boolean> {
+    if (action.op === 'complete') return Promise.resolve(false);
+    const done = { block: 'The step is on hold.', unblock: 'The step goes on.', update: 'Update saved.' };
+    return this.run(
+      () =>
+        this.admin.stepAction(this.orderNumber, action.stepNo, action.op as 'block' | 'unblock' | 'update', {
+          text: action.text,
+          visible: action.visible,
+        }),
+      done[action.op],
     );
   }
 

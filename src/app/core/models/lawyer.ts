@@ -1,4 +1,5 @@
 import { ChatMessage } from './chat';
+import { ProgressSummary, ProgressView } from './progress';
 
 // Lawyers (Firestore → Staff), as the lawyer and admin doors return them
 
@@ -69,6 +70,7 @@ export interface Assignment {
   priority: AssignmentPriority;
   payout: Payout;
   rating: number | null; // the client's, 1–5
+  progress: ProgressSummary; // the order's progress bar
   revisionNote: string; // why it was sent back, while status is revision
   orderStatus: string;
   paymentStatus: string;
@@ -104,6 +106,7 @@ export interface CaseView {
   notes: string;
   items: { name: string; quantity: number }[];
   steps: CaseStep[];
+  progress: ProgressView; // the order's tracker
   documents: CaseFolder[];
   chat: { id: string; messages: ChatMessage[] };
 }

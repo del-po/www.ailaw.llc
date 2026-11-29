@@ -1,6 +1,8 @@
 // ==========================================================
 // Plugin: my orders (client)
-//   getOrders, getOrder   the profile's Orders page
+//   getOrders, getOrder   the profile's Orders page; one order carries its
+//                         progress tracker (core/progress.js): steps,
+//                         dates and the updates meant for the client
 //   orders:list           orders with steps (from the chat), with progress
 //   get_my_orders         the chat's tool: progress in plain words + cards
 //   orders:rate           the client rates a completed order (1–5 stars,
@@ -15,6 +17,7 @@ import { addPart } from '../../core/chat.js';
 import { clientSteps, orderCard, toOrder } from '../../core/orders.js';
 import { docs, orderById, orderItems, orderSteps } from '../../core/records.js';
 import { resumePaid } from '../../core/steps.js';
+import { progressView } from '../../core/progress.js';
 
 const isUrl = (v) => /^https?:\/\/\S+$/.test(String(v || ''));
 
@@ -26,7 +29,10 @@ async function myOrders(caller) {
 async function getOrder(caller, data) {
   const order = await orderById(cleanKey(data.orderId));
   if (!order || order.userId !== caller.uid) throw new ApiError('ORDER_NOT_FOUND');
-  return toOrder(order, await orderItems(order.orderNumber));
+  return {
+    ...toOrder(order, await orderItems(order.orderNumber)),
+    tracker: await progressView(order, await orderSteps(order.orderNumber), 'client'),
+  };
 }
 
 // ---------- Rating ----------

@@ -63,6 +63,18 @@
       }
     </dl>
 
+    <!-- ---------- Progress: the order's steps ---------- -->
+    <section class="panel">
+      <h2 class="block-title">Progress</h2>
+      <app-progress-tracker
+        [progress]="c.progress"
+        mode="lawyer"
+        [lead]="a.role === 'lead'"
+        [busy]="busy()"
+        (act)="step($event)"
+      />
+    </section>
+
     <div class="columns">
       <div class="stack">
         <!-- ---------- Instructions ---------- -->
@@ -76,19 +88,6 @@
             </ol>
           } @else {
             <p class="small">No tasks listed for this assignment yet.</p>
-          }
-          @if (c.steps.length) {
-            <p class="folder">Order steps</p>
-            <ol class="list steps">
-              @for (step of c.steps; track $index) {
-                <li [class.is-done]="step.status === 'done' || step.status === 'skipped'" [class.is-current]="step.status === 'active' || step.status === 'review'">
-                  {{ step.label }}
-                  @if (step.owner === 'lawyer') {
-                    <span class="pill">lawyer</span>
-                  }
-                </li>
-              }
-            </ol>
           }
         </section>
 

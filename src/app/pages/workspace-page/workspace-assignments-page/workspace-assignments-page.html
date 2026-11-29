@@ -58,6 +58,7 @@
             </span>
             <span>{{ a.fee !== null ? (a.fee | number: '1.0-2') + ' ' + a.currency : '—' }}</span>
           </span>
+          <app-progress-bar [progress]="a.progress" />
           <span class="card-meta">
             <span class="pill" [class.pill--live]="a.status !== 'done'">{{ statusLabel(a.status) }}</span>
             @if (a.priority !== 'normal') {
