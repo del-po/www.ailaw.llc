@@ -4,23 +4,31 @@ import { adminGuard } from './core/guards/admin-guard';
 import { guestGuard } from './core/guards/guest-guard';
 import { authActionGuard } from './core/guards/auth-action-guard';
 import { staffGuard } from './core/guards/staff-guard';
+import { notLawyerGuard } from './core/guards/lawyer-guard';
 import { RecordKind } from './core/models/records';
 
 export const routes: Routes = [
   // Main
-  { path: '', loadComponent: () => import('./pages/home-page/home-page').then((m) => m.HomePage) },
+  {
+    path: '',
+    canActivate: [notLawyerGuard],
+    loadComponent: () => import('./pages/home-page/home-page').then((m) => m.HomePage),
+  },
   {
     path: 'chat',
+    canActivate: [notLawyerGuard],
     loadComponent: () => import('./pages/chat-page/chat-page').then((m) => m.ChatPage),
   },
   {
     path: 'about',
+    canActivate: [notLawyerGuard],
     loadComponent: () => import('./pages/about-page/about-page').then((m) => m.AboutPage),
   },
 
   // Services
   {
     path: 'services',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/services-page/services-list-page/services-list-page').then(
         (m) => m.ServicesListPage,
@@ -28,6 +36,7 @@ export const routes: Routes = [
   },
   {
     path: 'services/:slug',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/services-page/service-details-page/service-details-page').then(
         (m) => m.ServiceDetailsPage,
@@ -37,11 +46,13 @@ export const routes: Routes = [
   // Blog
   {
     path: 'blog',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/blog-page/blog-list-page/blog-list-page').then((m) => m.BlogListPage),
   },
   {
     path: 'blog/:slug',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/blog-page/blog-post-page/blog-post-page').then((m) => m.BlogPostPage),
   },
@@ -49,17 +60,19 @@ export const routes: Routes = [
   // Cart
   {
     path: 'cart',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/cart-page/cart-items-page/cart-items-page').then((m) => m.CartItemsPage),
   },
   {
     path: 'checkout',
-    canActivate: [authGuard],
+    canActivate: [notLawyerGuard, authGuard],
     loadComponent: () =>
       import('./pages/cart-page/checkout-page/checkout-page').then((m) => m.CheckoutPage),
   },
   {
     path: 'payment/success',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/cart-page/payment-success-page/payment-success-page').then(
         (m) => m.PaymentSuccessPage,
@@ -67,6 +80,7 @@ export const routes: Routes = [
   },
   {
     path: 'payment/failed',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/cart-page/payment-failed-page/payment-failed-page').then(
         (m) => m.PaymentFailedPage,
@@ -81,7 +95,7 @@ export const routes: Routes = [
   },
   {
     path: 'register',
-    canActivate: [guestGuard],
+    canActivate: [notLawyerGuard, guestGuard],
     loadComponent: () =>
       import('./pages/auth-page/register-page/register-page').then((m) => m.RegisterPage),
   },
@@ -111,6 +125,7 @@ export const routes: Routes = [
   // Lawyer applications (public, no account needed)
   {
     path: 'join',
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/auth-page/lawyer-apply-page/lawyer-apply-page').then(
         (m) => m.LawyerApplyPage,
@@ -132,7 +147,7 @@ export const routes: Routes = [
   // Profile (logged-in clients only)
   {
     path: 'profile',
-    canActivate: [authGuard],
+    canActivate: [notLawyerGuard, authGuard],
     loadComponent: () =>
       import('./pages/profile-page/profile-layout/profile-layout').then((m) => m.ProfileLayout),
     children: [
@@ -267,7 +282,11 @@ export const routes: Routes = [
 
   // Bio
 
-  { path: 'bio', loadComponent: () => import('./pages/bio-page/bio-page').then((m) => m.BioPage) },
+  {
+    path: 'bio',
+    canActivate: [notLawyerGuard],
+    loadComponent: () => import('./pages/bio-page/bio-page').then((m) => m.BioPage),
+  },
 
   // Admin Control Panel (owner only). The admin chat is the /chat page,
   // which shows the Admin Assistant to admins.

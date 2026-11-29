@@ -40,9 +40,8 @@ export class Header {
     { label: 'Profile', link: '/profile', icon: 'user' },
   ];
 
-  // A lawyer session: the Workspace is their whole site
+  // A lawyer session: the Workspace is their whole site (the logo is Home)
   private readonly lawyerLinks: NavLink[] = [
-    { label: 'Home', link: '/workspace', icon: 'home' },
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
     { label: 'AI Assistant', link: '/workspace/assistant', icon: 'chat' },
