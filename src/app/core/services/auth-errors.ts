@@ -18,6 +18,10 @@ const MESSAGES: Record<string, string> = {
   'auth/missing-password': 'Enter your current password.',
   'auth/requires-recent-login': 'For your security, log in again and retry.',
   ACCOUNT_SUSPENDED: 'This account is suspended. Contact us for help.',
+  // Each role logs in on its own page
+  NOT_A_LAWYER: 'This login is for AI Law lawyers only.',
+  NOT_AN_ADMIN: 'This login is for AI Law admins only.',
+  STAFF_LOGIN_ONLY: 'This account has no client access. Use the login link from your AI Law email.',
   EMAIL_NOT_VERIFIED: 'Confirm your email address before ordering.',
   PRODUCT_UNAVAILABLE: 'A service in your cart is no longer available. Remove it and try again.',
   DUPLICATE_ITEM: 'A service appears twice in your cart. Refresh the page and try again.',

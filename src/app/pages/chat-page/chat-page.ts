@@ -53,7 +53,8 @@ export class ChatPage {
   // "Client view" switches back to the website's own chat, to see it as
   // clients do.
 
-  protected readonly isAdmin = computed(() => this.auth.profile()?.Role === 'admin');
+  // Admin Assistant only in a session from the admin login
+  protected readonly isAdmin = this.auth.isAdmin;
   protected readonly clientView = signal(false);
   // Made only once an admin is signed in, so visitors never call the admin door
   private readonly adminChat = signal<AdminChatService | null>(null);

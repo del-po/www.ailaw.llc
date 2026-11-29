@@ -104,8 +104,26 @@ export class AdminProfilePage {
     }
   }
 
-  protected addAdmin(clientId: string): void {
-    if (clientId.trim()) this.change({ clientId: clientId.trim() } as AdminAccount, { role: 'admin', adminLevel: 'admin' }, 'Admin added.');
+  // A client code or an email. The new admin is emailed the admin login page.
+  protected addAdmin(key: string): void {
+    key = key.trim();
+    if (!key) return;
+    this.error.set(null);
+    this.notice.set(null);
+    this.busy.set(true);
+    this.records
+      .addAdmin(key)
+      .then(async (result) => {
+        const list = await this.records.admins();
+        this.admins.set(list.admins);
+        this.notice.set(
+          result.invited
+            ? `Invite sent to ${result.email}. They become admin at their first login.`
+            : 'Admin added. The admin login link was emailed to them.',
+        );
+      })
+      .catch((error) => this.error.set(adminErrorMessage(error)))
+      .finally(() => this.busy.set(false));
   }
 
   private change(

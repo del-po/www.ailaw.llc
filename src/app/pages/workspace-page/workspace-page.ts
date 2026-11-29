@@ -276,7 +276,7 @@ export class WorkspacePage {
 
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
-    await this.router.navigateByUrl('/login');
+    await this.router.navigateByUrl('/workspace/login');
   }
 
   // ---------- Helpers ----------

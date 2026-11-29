@@ -82,7 +82,7 @@ export async function adminApproveLawyer(caller, data, env) {
     lawyerId: row.LawyerID,
   });
 
-  const link = await auth.generatePasswordResetLink(email, { url: `${env.origin}/login` });
+  const link = await auth.generatePasswordResetLink(email, { url: `${env.origin}/workspace/login` });
 
   await updateRow(LAWYERS_SHEET_ID, TAB, row._row, {
     UserID: user.uid,
@@ -102,7 +102,7 @@ export async function adminApproveLawyer(caller, data, env) {
       'Set your password with this link:',
       link,
       '',
-      `Then log in at ${env.origin}/login with ${email}. You can also use "Continue with Google" with this same email address.`,
+      `Then log in at ${env.origin}/workspace/login with ${email}. You can also use "Continue with Google" with this same email address.`,
       'After logging in you will land in your Workspace, where your assignments appear.',
       '',
       `Your lawyer code: ${row.LawyerID}`,

@@ -38,14 +38,8 @@ export class RegisterPage {
 
     try {
       await action();
-      // "Continue with Google" by an approved lawyer goes to their Workspace
-      const next = this.auth.isAdmin()
-        ? '/admin'
-        : this.auth.lawyerOnly()
-        ? '/workspace'
-        : this.auth.needsVerification()
-          ? '/verify-email'
-          : '/profile';
+      // This page signs clients in only: admins and lawyers have their own
+      const next = this.auth.needsVerification() ? '/verify-email' : '/profile';
       await this.router.navigateByUrl(next);
     } catch (error) {
       this.error.set(authErrorMessage(error));

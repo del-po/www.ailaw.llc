@@ -188,6 +188,23 @@ export const routes: Routes = [
     ],
   },
 
+  // The lawyers' and admins' own login pages (linked in their emails). The
+  // general /login signs in clients only.
+  {
+    path: 'workspace/login',
+    canActivate: [guestGuard],
+    data: { portal: 'lawyer' },
+    loadComponent: () =>
+      import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
+  },
+  {
+    path: 'admin/login',
+    canActivate: [guestGuard],
+    data: { portal: 'admin' },
+    loadComponent: () =>
+      import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
+  },
+
   // Workspace (approved lawyers only)
   {
     path: 'workspace',

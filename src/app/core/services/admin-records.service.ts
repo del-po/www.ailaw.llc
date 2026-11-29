@@ -108,6 +108,11 @@ export class AdminRecordsService {
     return this.call('admins:set', change);
   }
 
+  // By client code or email; an email without an account gets an invite
+  addAdmin(key: string): Promise<{ invited: boolean; email?: string; admin?: AdminAccount }> {
+    return this.call('admins:add', { key });
+  }
+
   private async call<T>(action: string, data: object = {}): Promise<T> {
     const res = await fetch(DOORS.admin, {
       method: 'POST',

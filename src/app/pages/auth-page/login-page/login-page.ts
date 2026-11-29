@@ -38,14 +38,10 @@ export class LoginPage {
 
     try {
       await signIn();
-      // Lawyers start in their Workspace, admins (even if also lawyers) in the panel
-      const next = this.auth.isAdmin()
-        ? '/admin'
-        : this.auth.lawyerOnly()
-        ? '/workspace'
-        : this.auth.needsVerification()
-          ? '/verify-email'
-          : safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+      // This page signs clients in only: admins and lawyers have their own
+      const next = this.auth.needsVerification()
+        ? '/verify-email'
+        : safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
       await this.router.navigateByUrl(next);
     } catch (error) {
       this.error.set(authErrorMessage(error));

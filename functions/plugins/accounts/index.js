@@ -164,6 +164,15 @@ async function syncProfile(caller, input) {
   record.updatedAt = now();
   record.lastLoginAt = new Date(account.metadata.lastSignInTime || Date.now());
 
+  // Invited as an admin by email (plugins/admins): the role comes with the
+  // first record
+  const invite = client ? null : db.doc('AdminInvites/' + record.email);
+  const invited = invite ? (await invite.get()).data() : null;
+  if (invited) {
+    record.role = 'admin';
+    record.adminLevel = invited.adminLevel === 'superadmin' ? 'superadmin' : 'admin';
+  }
+
   const clientId = client?.id || (await newCode('ID', 'Clients'));
   // Records copied from Drive point to a Drive folder: they get a Storage one
   if (!record.folder || record.folder.startsWith('drive:')) {
@@ -172,6 +181,7 @@ async function syncProfile(caller, input) {
   delete record.id;
   record.clientId = clientId;
   await db.doc('Clients/' + clientId).set(record);
+  if (invited) await invite.delete();
   return toProfile({ id: clientId, ...record });
 }
 

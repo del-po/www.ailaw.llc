@@ -94,6 +94,6 @@ export class AdminLayout {
 
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
-    await this.router.navigateByUrl('/login');
+    await this.router.navigateByUrl('/admin/login');
   }
 }

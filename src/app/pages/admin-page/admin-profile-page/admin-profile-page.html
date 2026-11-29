@@ -126,8 +126,8 @@
       </div>
       <form class="add" (submit)="$event.preventDefault(); addAdmin(newId.value); newId.value = ''">
         <div>
-          <label class="label" for="new-admin">Make a client an admin (client code)</label>
-          <input class="input" id="new-admin" #newId placeholder="ID-XXXXXX" />
+          <label class="label" for="new-admin">Add an admin (client code or email)</label>
+          <input class="input" id="new-admin" #newId placeholder="ID-XXXXXX or name@example.com" />
         </div>
         <button type="submit" class="btn" [disabled]="busy()">Add admin</button>
       </form>

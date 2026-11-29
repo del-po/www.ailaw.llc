@@ -27,7 +27,7 @@
       }
       @if (auth.user(); as user) {
         <!-- The administrator's profile icon opens the Admin Control Panel -->
-        @if (auth.profile()?.Role === 'admin') {
+        @if (auth.isAdmin()) {
           <a
             class="nav-btn nav-profile"
             routerLink="/admin"
@@ -92,7 +92,7 @@
           <app-icon class="nav-ico" name="user" />Profile
         </a>
       }
-      @if (auth.profile()?.Role === 'admin') {
+      @if (auth.isAdmin()) {
         <a class="nav-link" routerLink="/admin" (click)="accountOpen.set(false)">
           <app-icon class="nav-ico" name="sidebar" />Admin
         </a>

@@ -215,7 +215,9 @@ export async function activateLawyer(s, env) {
     user = await auth.createUser({ email, displayName: fullName, emailVerified: true });
   }
   await auth.setCustomUserClaims(user.uid, { ...(user.customClaims || {}), staff: true, lawyerId: s.id });
-  const link = await passwordLink(auth, email, `${env.origin}/login`);
+  // Lawyers log in on their own page, sent only to them
+  const login = `${env.origin}/workspace/login`;
+  const link = await passwordLink(auth, email, login);
 
   await db.doc('Staff/' + s.id).update({ userId: user.uid, status: 'approved', verifiedAt: now(), updatedAt: now() });
   await mail(env, {
@@ -229,7 +231,8 @@ export async function activateLawyer(s, env) {
       'Set your password with this link:',
       link,
       '',
-      `Then log in at ${env.origin}/login with ${email}. You can also use "Continue with Google" with this same email address.`,
+      `Then log in at your lawyer login page, ${login}, with ${email}. You can also use "Continue with Google" with this same email address.`,
+      'Keep this link: the website\'s general login is for clients and does not open the Workspace.',
       'After logging in you will land in your Workspace, where your assignments appear.',
       '',
       `Your lawyer code: ${s.id}`,

@@ -9,14 +9,22 @@
 //   admins:list      every admin                         (superadmin only)
 //   admins:set       makes a client an admin or takes it away; sets
 //                    adminLevel and permissions          (superadmin only)
+//   admins:add       adds an admin by client code or email (superadmin only):
+//                    a client with an account becomes admin at once; an email
+//                    with no account gets a login and an invite (AdminInvites),
+//                    and becomes admin at its first sign-in (plugins/accounts)
+// A new admin is emailed the admin login page (/admin/login): the site's
+// general login signs in clients only.
 // A superadmin can't take away their own superadmin level, so the panel
 // always keeps one.
 // ==========================================================
 
+import { getAuth } from 'firebase-admin/auth';
 import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
 import { publicUrl, savePicture } from '../../core/files.js';
 import { PERMISSIONS, permissionsOf, requireSuperadmin } from '../../core/guard.js';
-import { clientById, docs } from '../../core/records.js';
+import { clientByEmail, clientById, clientByUid, docs } from '../../core/records.js';
+import { mail } from '../../core/steps.js';
 
 const LEVELS = ['superadmin', 'admin'];
 const OWN_FIELDS = { firstName: 80, lastName: 80, displayName: 160, phone: 40 };
@@ -77,7 +85,7 @@ async function list(caller) {
 }
 
 // data: { clientId, role: 'admin' | 'client', adminLevel?, permissions? }
-async function set(caller, data) {
+async function set(caller, data, env) {
   requireSuperadmin(caller);
   const client = await clientById(cleanKey(data.clientId));
   if (!client) throw new ApiError('CLIENT_NOT_FOUND');
@@ -105,7 +113,77 @@ async function set(caller, data) {
   if (self && (role !== 'admin' || changes.adminLevel !== 'superadmin')) throw new ApiError('CANNOT_DEMOTE_SELF');
 
   await db.doc('Clients/' + client.id).update(changes);
+  if (role === 'admin' && client.role !== 'admin') await welcome(env, client.email, client.firstName);
   return toAdmin({ ...client, ...changes });
+}
+
+// ---------- Adding an admin ----------
+
+// data: { key: client code or email, adminLevel? }
+// → { invited: false, admin } (made admin now) or { invited: true, email }
+async function add(caller, data, env) {
+  requireSuperadmin(caller);
+  const key = String(data.key || '').trim();
+  const adminLevel = data.adminLevel === 'superadmin' ? 'superadmin' : 'admin';
+  if (!key.includes('@')) {
+    return { invited: false, admin: await set(caller, { clientId: key, role: 'admin', adminLevel }, env) };
+  }
+
+  const email = key.toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('INVALID_EMAIL');
+  const auth = getAuth();
+  let user = null;
+  try {
+    user = await auth.getUserByEmail(email);
+  } catch (err) {
+    if (err.code !== 'auth/user-not-found') throw err;
+  }
+
+  // Their account's client record (a guest record with the same email is
+  // a different person until AI Law joins them)
+  const client = user ? await clientByUid(user.uid) : null;
+  if (client) return { invited: false, admin: await set(caller, { clientId: client.id, role: 'admin', adminLevel }, env) };
+  const guest = await clientByEmail(email);
+  if (guest?.userId) return { invited: false, admin: await set(caller, { clientId: guest.id, role: 'admin', adminLevel }, env) };
+
+  // No account yet: a login (we know the address, the invite goes there),
+  // and the role waits for the first sign-in
+  if (!user) user = await auth.createUser({ email, emailVerified: true });
+  await db.doc('AdminInvites/' + email).set({ email, adminLevel, invitedBy: caller.uid, createdAt: now() });
+  const link = await passwordLink(auth, email, `${env.origin}/admin/login`);
+  await welcome(env, email, '', link);
+  return { invited: true, email };
+}
+
+async function passwordLink(auth, email, back) {
+  try {
+    return await auth.generatePasswordResetLink(email, { url: back });
+  } catch (err) {
+    if (err?.code !== 'auth/unauthorized-continue-uri') throw err;
+    return auth.generatePasswordResetLink(email);
+  }
+}
+
+// The admin login page goes only to admins, by email
+async function welcome(env, to, firstName, passwordLink = '') {
+  if (!to) return;
+  const login = `${env.origin}/admin/login`;
+  await mail(env, {
+    to,
+    subject: 'AI Law — your admin access',
+    text: [
+      firstName ? `Dear ${firstName},` : 'Hello,',
+      '',
+      'You have been made an administrator of AI Law.',
+      '',
+      ...(passwordLink ? ['Set your password with this link:', passwordLink, ''] : []),
+      `Log in at your admin login page: ${login}`,
+      `Use ${to}, with your password or "Continue with Google".`,
+      'Keep this link: the website\'s general login is for clients and does not open the Admin panel.',
+      '',
+      'AI Law LLC · www.ailaw.llc',
+    ].join('\n'),
+  });
 }
 
 export default {
@@ -116,7 +194,8 @@ export default {
       'admins:me': (caller) => me(caller),
       'admins:updateMe': (caller, data) => updateMe(caller, data),
       'admins:list': (caller) => list(caller),
-      'admins:set': (caller, data) => set(caller, data),
+      'admins:set': (caller, data, env) => set(caller, data, env),
+      'admins:add': (caller, data, env) => add(caller, data, env),
     },
   },
 };
