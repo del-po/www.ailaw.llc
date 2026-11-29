@@ -455,6 +455,7 @@
   background: var(--bubble-bg);
   border: 1px solid var(--bubble-border);
   @include shape-slant-reverse(10px);
+  @include cut-lines(10px, top-left, bottom-right);
 }
 
 .msg-text--plain {
@@ -471,6 +472,7 @@
   font-family: var(--font-mono);
   font-size: 13px;
   @include shape-slant-reverse(8px);
+  @include cut-lines(8px, top-left, bottom-right);
 }
 
 // Blinking block cursor while an answer streams in
@@ -534,6 +536,7 @@
   background: var(--bubble-bg);
   border: 1px solid var(--card-border);
   @include shape-slant(14px);
+  @include cut-lines(14px, top-right, bottom-left);
   transition: background-color var(--ease);
 
   &:hover {
@@ -682,6 +685,7 @@
   background: var(--bubble-bg);
   border: 1px solid var(--card-border);
   @include shape-slant(14px);
+  @include cut-lines(14px, top-right, bottom-left);
 }
 
 .order-steps {

@@ -181,6 +181,7 @@
     color: var(--text);
     cursor: pointer;
     @include shape-slant(8px);
+    @include cut-lines(8px, top-right, bottom-left);
 
     &.is-on {
       border-color: rgb(var(--yellow));
@@ -209,6 +210,7 @@
     text-decoration: none;
     cursor: pointer;
     @include shape-slant(8px);
+    @include cut-lines(8px, top-right, bottom-left);
     transition:
       background-color var(--ease),
       color var(--ease);

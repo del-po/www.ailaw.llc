@@ -100,6 +100,7 @@
   color: inherit;
   transition: border-color var(--ease);
   @include shape-slant(10px);
+  @include cut-lines(10px, top-right, bottom-left);
 
   &:hover {
     border-color: rgb(var(--yellow));

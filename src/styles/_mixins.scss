@@ -82,6 +82,53 @@ $breakpoints: (
   );
 }
 
+// ---------- Border along cut corners (keeps the element's own border) ----------
+// For an element with a normal 1px border and a shape-slant / -reverse /
+// -octagon clip-path: the clip cuts the border off at the corners, so this
+// draws the missing diagonals with the element's own border (border-top is
+// inherited, so hover and state colours follow automatically).
+// Uses ::before and ::after (one per corner, so up to two corners).
+// Usage, after the shape: @include cut-lines(8px, top-right, bottom-left);
+
+@mixin cut-lines($cut, $corners...) {
+  position: relative;
+
+  $pseudos: (before, after);
+  @for $n from 1 through list.length($corners) {
+    $corner: list.nth($corners, $n);
+    &::#{list.nth($pseudos, $n)} {
+      content: '';
+      position: absolute;
+      width: calc(#{$cut} * 1.4142 + 1px);
+      height: 0;
+      border: 0;
+      border-top: inherit;
+      pointer-events: none;
+      transform-origin: 0 0;
+
+      // Each line starts at the corner point of the cut (outer edge of the
+      // border box) and runs along the diagonal; the band sits inside it
+      @if $corner == top-right {
+        top: -1px;
+        left: calc(100% - #{$cut} + 1px);
+        transform: rotate(45deg);
+      } @else if $corner == bottom-left {
+        top: calc(100% - #{$cut} + 1px);
+        left: -1px;
+        transform: rotate(45deg) translateY(-1px);
+      } @else if $corner == top-left {
+        top: calc(#{$cut} - 1px);
+        left: -1px;
+        transform: rotate(-45deg);
+      } @else if $corner == bottom-right {
+        top: calc(100% + 1px);
+        left: calc(100% - #{$cut} + 1px);
+        transform: rotate(-45deg) translateY(-1px);
+      }
+    }
+  }
+}
+
 // ---------- Cut corners with a full border ----------
 // clip-path removes the border on a cut corner, so the whole 1px frame,
 // diagonals included, is drawn as one shape on a layer above the content.

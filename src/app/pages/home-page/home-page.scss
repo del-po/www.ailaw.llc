@@ -865,6 +865,7 @@ app-header.top-nav {
   background: var(--promo-btn-bg);
   color: var(--promo-btn-text);
   @include shape-slant(10px);
+  @include cut-lines(10px, top-right, bottom-left);
 
   font-family: inherit;
   transition:
