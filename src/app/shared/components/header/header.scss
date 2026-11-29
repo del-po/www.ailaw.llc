@@ -267,6 +267,23 @@
 
 // ---------- Avatar in the profile button ----------
 
+// With a photo the outline is drawn over it ([front]), so the button's fill
+// must stay clear, or it washes the photo out; hover turns only the outline yellow
+.nav-profile:has(.avatar-img) {
+  --shape-fill: transparent;
+  // The see-through border colour, made solid: over a photo it would vanish
+  --shape-stroke: color-mix(in srgb, rgb(var(--black)) 22%, #fff);
+
+  &:hover {
+    --shape-fill: transparent;
+    --shape-stroke: rgb(var(--yellow));
+  }
+}
+
+:host-context(body.dark) .nav-profile:has(.avatar-img):not(:hover) {
+  --shape-stroke: color-mix(in srgb, #fff 18%, rgb(var(--black)));
+}
+
 // Photo cut to the square-cut outline
 .avatar-img {
   position: absolute;
