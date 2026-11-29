@@ -834,7 +834,18 @@ app-header.top-nav {
   resize: none;
 
   border: 1px solid var(--input-border);
-  background: var(--input-bg);
+  // The cut corner's border: a textarea can't take ::before/::after, so the
+  // diagonal is a 1px line painted in a 10px corner tile, just inside the cut
+  background:
+    linear-gradient(
+        to bottom right,
+        transparent 50%,
+        var(--input-border) 50%,
+        var(--input-border) calc(50% + 1.2px),
+        transparent calc(50% + 1.2px)
+      )
+      border-box top left / 10px 10px no-repeat,
+    var(--input-bg);
   color: var(--promo-text);
   clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
 
