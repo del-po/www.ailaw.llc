@@ -151,8 +151,11 @@ function chatRoutes(side) {
 }
 
 // The site the request came from, for links in emails (e.g. a password link)
+// The site the request came from, for links in emails. The test site on
+// GitHub Pages lives under /www.ailaw.llc, so its links need that path.
 function siteOrigin(req) {
   const origin = String(req.headers.origin || '');
+  if (origin === 'https://del-po.github.io') return origin + '/www.ailaw.llc';
   return /^https:\/\/(www\.)?ailaw\.llc$/.test(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin)
     ? origin
     : 'https://www.ailaw.llc';

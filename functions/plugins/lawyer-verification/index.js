@@ -189,6 +189,18 @@ async function approve(caller, data, env) {
 // and when the admin adds a lawyer by hand (no approval needed then).
 // A login that already exists for the email (e.g. the admin's own) is kept
 // and gets lawyer access on top: one email can be client, admin and lawyer.
+// A set-your-password link that returns to the site's login. If Firebase
+// doesn't accept that site (not in Authentication → Authorized domains), the
+// link still works, it just ends on Firebase's own page.
+async function passwordLink(auth, email, back) {
+  try {
+    return await auth.generatePasswordResetLink(email, { url: back });
+  } catch (err) {
+    if (err?.code !== 'auth/unauthorized-continue-uri') throw err;
+    return auth.generatePasswordResetLink(email);
+  }
+}
+
 export async function activateLawyer(s, env) {
   const auth = getAuth();
   const email = String(s.email).trim().toLowerCase();
@@ -203,7 +215,7 @@ export async function activateLawyer(s, env) {
     user = await auth.createUser({ email, displayName: fullName, emailVerified: true });
   }
   await auth.setCustomUserClaims(user.uid, { ...(user.customClaims || {}), staff: true, lawyerId: s.id });
-  const link = await auth.generatePasswordResetLink(email, { url: `${env.origin}/login` });
+  const link = await passwordLink(auth, email, `${env.origin}/login`);
 
   await db.doc('Staff/' + s.id).update({ userId: user.uid, status: 'approved', verifiedAt: now(), updatedAt: now() });
   await mail(env, {
