@@ -361,6 +361,12 @@
   gap: clamp(16px, 3vw, 40px);
 }
 
+// One card: half the old width, centred
+.cards--single {
+  width: min(100%, 500px);
+  grid-template-columns: 1fr;
+}
+
 // The wrapper is not clipped, so the pixel marks can sit outside the cut corners
 .card-wrap {
   position: relative;

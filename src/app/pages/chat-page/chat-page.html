@@ -125,42 +125,14 @@
           <img class="robot" [src]="robot()" alt="" />
         </div>
 
-        @if (!loggedIn()) {
-          <a class="login-btn" routerLink="/login">Log in <span aria-hidden="true">↗</span></a>
-        } @else if (adminMode()) {
-          <a class="login-btn" routerLink="/admin"
-            >Control Panel <span aria-hidden="true">↗</span></a
-          >
-        } @else {
-          <a class="login-btn" routerLink="/profile"
-            >My profile <span aria-hidden="true">↗</span></a
-          >
-        }
-
-        <div class="cards">
-          <div class="card-wrap">
-            <button type="button" class="card card--ai" (click)="focusInput()">
-              <app-icon class="card-icon" name="chat-pixel" />
-              <span class="card-label">{{
-                adminMode() ? 'Give an instruction' : 'Talk to AI'
-              }}</span>
-              <app-icon class="card-arrow" name="arrow-right" />
-            </button>
-          </div>
+        <!-- Only the lawyer card: the chat itself is the AI, the header has the profile -->
+        <div class="cards cards--single">
           <div class="card-wrap card-wrap--dark">
-            @if (adminMode()) {
-              <a class="card card--lawyer" routerLink="/admin">
-                <app-icon class="card-icon" name="sidebar" />
-                <span class="card-label">Control Panel</span>
-                <app-icon class="card-arrow" name="arrow-right" />
-              </a>
-            } @else {
-              <a class="card card--lawyer" routerLink="/services">
-                <app-icon class="card-icon" name="lawyer-pixel" />
-                <span class="card-label">Talk to a lawyer</span>
-                <app-icon class="card-arrow" name="arrow-right" />
-              </a>
-            }
+            <a class="card card--lawyer" href="https://t.me/ailawllc" target="_blank" rel="noopener">
+              <app-icon class="card-icon" name="lawyer-pixel" />
+              <span class="card-label">Talk to a lawyer</span>
+              <app-icon class="card-arrow" name="arrow-right" />
+            </a>
           </div>
         </div>
       </section>
