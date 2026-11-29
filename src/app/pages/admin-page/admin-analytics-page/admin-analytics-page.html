@@ -2,13 +2,10 @@
   <div>
     <p class="p-kicker">Admin Panel</p>
     <h1 class="p-title">Analytics</h1>
-    @if (data(); as d) {
-      <p class="p-lead">{{ d.period.from }} — {{ d.period.to }}</p>
-    }
   </div>
-  <div class="p-actions" role="group" aria-label="Period">
+  <div class="ranges" role="group" aria-label="Period">
     @for (r of ranges; track r.key) {
-      <button type="button" class="tab" [class.is-on]="range() === r.key" (click)="setRange(r.key)">
+      <button type="button" class="range" [class.is-on]="range() === r.key" (click)="setRange(r.key)">
         {{ r.label }}
       </button>
     }
@@ -28,221 +25,129 @@
   <p class="empty">Counting…</p>
 }
 
-<!-- A KPI tile: value, label, and an optional line under it -->
-<ng-template #kpi let-value let-label="label" let-sub="sub" let-dir="dir">
-  <div class="card kpi">
-    <span class="kpi-value">{{ value ?? '—' }}</span>
-    <span class="kpi-label">{{ label }}</span>
-    @if (sub) {
-      <span class="kpi-sub" [class]="dir">{{ sub }}</span>
-    }
-  </div>
-</ng-template>
-
 @if (data(); as d) {
   <div class="body" [class.is-loading]="loading()">
-    @switch (d.tab) {
-      <!-- ---------- Services ---------- -->
-      @case ('services') {
-        <section class="kpis">
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('activeServices'), label: 'Active services' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('categories'), label: 'Service categories' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: money(n('averagePrice') ?? 0), label: 'Average listed price', sub: percent(n('averagePriceChange')), dir: direction(n('averagePriceChange')) }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: money(n('revenue') ?? 0), label: 'Revenue from services', sub: percent(n('revenueChange')), dir: direction(n('revenueChange')) }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('highest')?.label ?? '—', label: 'Highest revenue', sub: top('highest') ? money(top('highest')!.value) : '' }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('lowest')?.label ?? '—', label: 'Lowest revenue', sub: top('lowest') ? money(top('lowest')!.value) : '' }"
-          />
-        </section>
-        <section class="charts">
-          <div class="card">
-            <h2 class="card-title">Revenue over time</h2>
-            <app-admin-line-chart [points]="trend('revenueTrend', 'revenue')" [format]="money" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Revenue by service</h2>
-            <app-admin-rank-chart [items]="list('revenueByService')" [format]="money" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Orders by service <span class="card-note">placed in the period</span></h2>
-            <app-admin-rank-chart [items]="list('ordersByService')" />
-          </div>
-        </section>
-      }
-
-      <!-- ---------- Clients ---------- -->
-      @case ('clients') {
-        <section class="kpis">
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('total'), label: 'Clients', sub: n('registered') + ' with a login' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('paying'), label: 'Bought at least one service' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('withOpenOrders'), label: 'With orders in progress' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: money(n('averageSpending') ?? 0), label: 'Average spending per paying client' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('topClient')?.label ?? '—', label: 'Highest-spending client', sub: top('topClient') ? money(top('topClient')!.value) : '' }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('growthRate') === null ? '—' : n('growthRate') + '%', label: 'Client growth', sub: n('newInPeriod') + ' new in the period' }"
-          />
-        </section>
-        <section class="charts">
-          <div class="card">
-            <h2 class="card-title">Individuals and companies</h2>
-            <app-admin-pie-chart [items]="list('byEntity')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Gender</h2>
-            <app-admin-pie-chart [items]="list('byGender')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Clients by country</h2>
-            <app-admin-rank-chart [items]="list('byCountry')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">New clients, last three months</h2>
-            <app-admin-rank-chart [items]="list('newLastThreeMonths')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Client levels</h2>
-            <app-admin-pie-chart [items]="map('byLevel')" />
-          </div>
-        </section>
-      }
-
-      <!-- ---------- Orders ---------- -->
-      @case ('orders') {
-        <section class="kpis">
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('total'), label: 'Orders', sub: percent(n('volumeChange')), dir: direction(n('volumeChange')) }"
-          />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('pending'), label: 'Pending' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('inProgress'), label: 'In progress' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('completed'), label: 'Completed' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('cancelled'), label: 'Cancelled' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('averageCompletionDays') === null ? '—' : n('averageCompletionDays') + ' days', label: 'Average completion time' }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('onTimeRate') === null ? '—' : n('onTimeRate') + '%', label: 'Completed on time' }"
-          />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('overdue'), label: 'Overdue now' }" />
-        </section>
-        <section class="charts">
-          <div class="card">
-            <h2 class="card-title">Orders placed <span class="card-note">{{ n('newInPeriod') }} in the period</span></h2>
-            <app-admin-line-chart [points]="trend('trend', 'orders')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Orders by service</h2>
-            <app-admin-rank-chart [items]="list('byService')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Orders by lawyer</h2>
-            <app-admin-rank-chart [items]="list('byLawyer')" />
-          </div>
-        </section>
-      }
-
-      <!-- ---------- Lawyers ---------- -->
-      @case ('lawyers') {
-        <section class="kpis">
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('total'), label: 'Lawyers', sub: n('applications') + ' applications waiting' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('withActiveOrders'), label: 'With active orders' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: money(n('revenue') ?? 0), label: 'Revenue from their orders' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('topRevenue')?.label ?? '—', label: 'Highest revenue', sub: top('topRevenue') ? money(top('topRevenue')!.value) : '' }"
-          />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: money(n('earnings') ?? 0), label: 'Earnings paid or payable' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('topEarner')?.label ?? '—', label: 'Highest earning', sub: top('topEarner') ? money(top('topEarner')!.value) : '' }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('averageRating') === null ? '—' : n('averageRating') + ' / 5', label: 'Average client rating' }"
-          />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('topRated')?.label ?? '—', label: 'Highest rated', sub: top('topRated') ? top('topRated')!.value + ' / 5' : '' }"
-          />
-        </section>
-        <section class="charts">
-          <div class="card">
-            <h2 class="card-title">Revenue by lawyer</h2>
-            <app-admin-rank-chart [items]="list('revenueByLawyer')" [format]="money" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Earnings by lawyer</h2>
-            <app-admin-rank-chart [items]="list('earningsByLawyer')" [format]="money" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Rating by lawyer</h2>
-            <app-admin-rank-chart [items]="list('ratingByLawyer')" [format]="plain" />
-          </div>
-        </section>
-      }
-
-      <!-- ---------- Blog ---------- -->
-      @case ('blog') {
-        <section class="kpis">
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('published'), label: 'Published articles' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('categories'), label: 'Categories' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('views'), label: 'Views in the period', sub: n('allTimeViews') + ' all time' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: top('mostViewed')?.label ?? '—', label: 'Most viewed', sub: top('mostViewed') ? top('mostViewed')!.value + ' views' : '' }"
-          />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: top('topCategory')?.label ?? '—', label: 'Most popular category' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('averageViews'), label: 'Average views per article' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('registrations'), label: 'Clients who came from the blog' }" />
-          <ng-container *ngTemplateOutlet="kpi; context: { $implicit: n('orders'), label: 'Orders from blog readers' }" />
-          <ng-container
-            *ngTemplateOutlet="kpi; context: { $implicit: n('conversionRate') === null ? '—' : n('conversionRate') + '%', label: 'Blog-to-client conversion' }"
-          />
-        </section>
-        <section class="charts">
-          <div class="card">
-            <h2 class="card-title">Views over time</h2>
-            <app-admin-line-chart [points]="trend('trend', 'views')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Views by article</h2>
-            <app-admin-rank-chart [items]="list('viewsByArticle')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Views by category</h2>
-            <app-admin-rank-chart [items]="list('viewsByCategory')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Registrations by article</h2>
-            <app-admin-rank-chart [items]="list('registrationsByArticle')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Orders by article</h2>
-            <app-admin-rank-chart [items]="list('ordersByArticle')" />
-          </div>
-          <div class="card">
-            <h2 class="card-title">Readers by country</h2>
-            <p class="no-data">Comes from Google Analytics, once it is connected.</p>
-          </div>
-        </section>
-      }
-
-      <!-- ---------- Website ---------- -->
-      @case ('website') {
-        <div class="card">
-          <h2 class="card-title">Website traffic</h2>
-          <p class="p-lead">
-            Visitors, traffic sources, countries and page performance come from Google Analytics. It is not
-            connected to the site yet; once it is, this tab fills in by itself.
-          </p>
+    <!-- ---------- Stats: every figure of the tab in one glass card ---------- -->
+    @if (stats().length) {
+      <section class="glass stats" aria-label="Figures">
+        <app-stepped-frame class="glass-frame" scale="0.6" />
+        <div class="glass-head">
+          <app-shape class="glass-tag" name="tab"><span>{{ d.tab }}</span></app-shape>
+          <span class="glass-period">{{ d.period.from }} — {{ d.period.to }}</span>
         </div>
-      }
+        <dl class="stat-grid">
+          @for (s of stats(); track s.label) {
+            <div class="stat">
+              <dt class="stat-label">{{ s.label }}</dt>
+              <dd class="stat-value">{{ s.value }}</dd>
+              @if (s.sub) {
+                <dd class="stat-sub" [class]="s.dir ?? ''">{{ s.sub }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      </section>
+    }
+
+    <!-- ---------- Website, before Google Analytics is connected ---------- -->
+    @if (d.tab === 'website' && !d['connected']) {
+      <section class="glass setup">
+        <app-stepped-frame class="glass-frame" scale="0.6" />
+        <h2 class="glass-title">Google Analytics is not connected</h2>
+        @if (d['failed']) {
+          <p class="setup-note">
+            A property ID is set, but Google Analytics refused the request. Check that the service account is a
+            Viewer on the property and that the Google Analytics Data API is enabled.
+          </p>
+        }
+        <ol class="setup-steps">
+          <li>Create a GA4 property and a web data stream for www.ailaw.llc.</li>
+          <li>Put the stream's Measurement ID (G-…) in src/app/core/config/analytics.config.ts.</li>
+          <li>Add the functions' service account as a Viewer on the property.</li>
+          <li>Enable the Google Analytics Data API in the Google Cloud project.</li>
+          <li>Save the numeric property ID in Firestore: Settings/analytics → propertyId.</li>
+        </ol>
+      </section>
+    }
+
+    <!-- ---------- The chart, with a picker when there are several lines ---------- -->
+    @if (shown(); as l) {
+      <div class="row" [class.row--side]="d.tab === 'lawyers' || d.tab === 'website'">
+        <section class="glass chart">
+          <app-stepped-frame class="glass-frame" scale="0.6" />
+          <div class="glass-head">
+            <h2 class="glass-title">{{ chartTitle() }}</h2>
+            @if (lines().length > 1) {
+              <label class="picker">
+                <span class="sr-only">Show</span>
+                <select [value]="l.id" (change)="setLine($event)">
+                  @for (option of lines(); track option.id) {
+                    <option [value]="option.id">{{ option.label }}</option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+          <app-admin-line-chart [points]="l.points" [format]="chartFormat()" [height]="170" />
+        </section>
+
+        <!-- Lawyers: the ratings ranking beside the chart -->
+        @if (d.tab === 'lawyers') {
+          <section class="glass">
+            <app-stepped-frame class="glass-frame" scale="0.6" />
+            <h2 class="glass-title">Ratings</h2>
+            <app-admin-rank-chart [items]="list('ratingByLawyer')" [format]="plain" [limit]="8" />
+          </section>
+        }
+
+        <!-- Website: the most viewed pages beside the chart -->
+        @if (d.tab === 'website') {
+          <section class="glass">
+            <app-stepped-frame class="glass-frame" scale="0.6" />
+            <h2 class="glass-title">Top pages</h2>
+            <app-admin-rank-chart [items]="list('topPages')" [format]="count" [limit]="8" />
+          </section>
+        }
+
+      </div>
+    }
+
+    <!-- Clients: gender, individual / company, country -->
+    @if (d.tab === 'clients') {
+      <div class="pies pies--wide">
+        @for (p of [
+          { key: 'byGender', title: 'Gender' },
+          { key: 'byEntity', title: 'Individual / company' },
+          { key: 'byCountry', title: 'Country' }
+        ]; track p.key) {
+          <section class="glass pie">
+            <app-stepped-frame class="glass-frame" scale="0.6" />
+            <h2 class="glass-title">{{ p.title }}</h2>
+            <app-admin-pie-chart [items]="pie(p.key)" [size]="88" />
+          </section>
+        }
+      </div>
+    }
+
+    <!-- Website: where visitors come from -->
+    @if (d.tab === 'website' && d['connected']) {
+      <div class="pies pies--wide">
+        @for (p of [
+          { key: 'bySource', title: 'Sources' },
+          { key: 'byCountry', title: 'Countries' },
+          { key: 'byDevice', title: 'Devices' }
+        ]; track p.key) {
+          <section class="glass pie">
+            <app-stepped-frame class="glass-frame" scale="0.6" />
+            <h2 class="glass-title">{{ p.title }}</h2>
+            <app-admin-pie-chart [items]="pie(p.key)" [size]="88" />
+          </section>
+        }
+      </div>
     }
 
     @if (waiting().length && d.tab !== 'website') {
-      <p class="notice">Some figures have no data yet; the site has started collecting: {{ waiting().join(', ') }}.</p>
+      <p class="notice">No data yet for: {{ waiting().join(', ') }}.</p>
     }
   </div>
 }

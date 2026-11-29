@@ -22,9 +22,11 @@ const LEFT = 44;
 export class AdminLineChart {
   readonly points = input.required<LinePoint[]>();
   readonly format = input<(value: number) => string>((n) => String(n));
+  // Height of the drawing in px (it stretches to the width)
+  readonly height = input(200);
 
   protected readonly width = WIDTH;
-  protected readonly height = HEIGHT;
+  protected readonly viewHeight = HEIGHT;
   protected readonly left = LEFT;
   protected readonly hovered = signal<number | null>(null);
 

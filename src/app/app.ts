@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { Announcement } from './shared/components/announcement/announcement';
 import { ThemeService } from './core/services/theme.service';
 import { rememberFirstVisit } from './core/services/first-visit';
+import { startGoogleAnalytics } from './core/services/google-analytics';
 
 @Component({
   imports: [RouterOutlet, Announcement],
@@ -16,6 +17,10 @@ export class App {
 
   constructor() {
     // Where this visitor first came from, for Analytics (core/services/first-visit.ts)
-    afterNextRender(() => rememberFirstVisit());
+    afterNextRender(() => {
+      rememberFirstVisit();
+      // Website traffic for the Analytics section's Website tab
+      startGoogleAnalytics();
+    });
   }
 }

@@ -14,6 +14,8 @@ const CIRCLE = 2 * Math.PI * RADIUS;
 })
 export class AdminPieChart {
   readonly items = input.required<{ label: string; value: number }[]>();
+  // Diameter of the ring in px
+  readonly size = input(150);
 
   protected readonly radius = RADIUS;
   protected readonly total = computed(() => this.items().reduce((n, i) => n + i.value, 0));

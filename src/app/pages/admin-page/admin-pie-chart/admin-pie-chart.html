@@ -1,5 +1,5 @@
 @if (total()) {
-  <div class="pie">
+  <div class="pie" [style.width.px]="size()" [style.height.px]="size()" [style.flex-basis.px]="size()">
     <svg viewBox="0 0 160 160" aria-hidden="true">
       <circle class="ring" cx="80" cy="80" [attr.r]="radius" />
       @for (s of slices(); track s.label) {

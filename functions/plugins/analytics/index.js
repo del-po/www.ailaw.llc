@@ -12,12 +12,15 @@
 //   clients.gender, clients.country, clients.entityType, clients.source,
 //   orders.referral, Blog views per day (Blog/{slug}/Views/{day}),
 //   Staff rating, Services/{slug}/PriceHistory.
-// Website traffic comes from Google Analytics, not connected yet.
+// Website traffic comes from Google Analytics 4 (the Data API), once
+// Settings/analytics holds its propertyId and the functions' service account
+// is a Viewer on that property.
 // Needs the "analytics" permission (core/guard.js).
 // ==========================================================
 
 import { ApiError, db, formatDate, toDate } from '../../core/app.js';
 import { requirePermission } from '../../core/guard.js';
+import { GoogleAuth } from 'google-auth-library';
 import { docs, setting } from '../../core/records.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -174,6 +177,15 @@ async function servicesTab(p) {
   const trend = series(p, ['revenue']);
   orders.filter((o) => paid(o) && isMain(o) && within(paidDate(o), p)).forEach((o) => trend.add(paidDate(o), { revenue: Number(o.total || 0) }));
 
+  // One revenue line per active service, from the lines of its paid orders
+  const byNumber = Object.fromEntries(orders.map((o) => [o.id, o]));
+  const lines = Object.fromEntries(active.map((s) => [s.id, series(p, ['revenue'])]));
+  items.forEach((i) => {
+    const o = byNumber[i.orderNumber];
+    if (!lines[i.serviceId] || !o || !paid(o) || !isMain(o) || !within(paidDate(o), p)) return;
+    lines[i.serviceId].add(paidDate(o), { revenue: Number(i.lineTotal || 0) });
+  });
+
   return {
     activeServices: active.length,
     categories: categories.length,
@@ -186,6 +198,7 @@ async function servicesTab(p) {
     revenueByService: perService,
     ordersByService: ranked(countBy(orders.filter((o) => within(o.createdAt, p)), (o) => nameOf[o.serviceId] || o.serviceName || 'Several services')),
     revenueTrend: trend.done(),
+    revenueTrendByService: active.map((s) => ({ id: s.id, label: s.name || s.id, ...lines[s.id].done() })),
     waiting: avgThen === null ? ['Services/{slug}/PriceHistory'] : [],
   };
 }
@@ -219,6 +232,13 @@ async function clientsTab(p) {
     months.push({ label: key, value: clients.filter((c) => toDate(c.createdAt) && formatDate(c.createdAt, 'yyyy-MM') === key).length });
   }
 
+  // Client growth: new clients in each bucket and the running total
+  const growth = series(p, ['new', 'total']);
+  clients.filter((c) => within(c.createdAt, p)).forEach((c) => growth.add(c.createdAt, { new: 1 }));
+  const growthTrend = growth.done();
+  let running = existingAtStart;
+  growthTrend.points.forEach((point) => (point.total = running += point.new));
+
   const recorded = (key) => clients.some((c) => c[key]);
   return {
     total: clients.length,
@@ -234,6 +254,7 @@ async function clientsTab(p) {
     newLastThreeMonths: months,
     newInPeriod: newIn(p),
     growthRate: existingAtStart ? round((newIn(p) / existingAtStart) * 100) : null,
+    growthTrend,
     waiting: ['entityType', 'gender', 'country'].filter((k) => !recorded(k)).map((k) => 'Clients.' + k),
   };
 }
@@ -287,9 +308,15 @@ async function lawyersTab(p) {
   const leads = assignments.filter((a) => a.role === 'lead' && orderOf[a.orderNumber]);
 
   const revenue = {};
+  // One revenue line for all lawyers' orders, and one per lawyer (as lead)
+  const all = series(p, ['revenue']);
+  const lines = Object.fromEntries(lawyers.map((s) => [s.id, series(p, ['revenue'])]));
   leads.forEach((a) => {
     const o = orderOf[a.orderNumber];
-    if (paid(o) && isMain(o) && within(paidDate(o), p)) revenue[name(a.lawyerId)] = round((revenue[name(a.lawyerId)] || 0) + Number(o.total || 0));
+    if (!paid(o) || !isMain(o) || !within(paidDate(o), p)) return;
+    revenue[name(a.lawyerId)] = round((revenue[name(a.lawyerId)] || 0) + Number(o.total || 0));
+    all.add(paidDate(o), { revenue: Number(o.total || 0) });
+    lines[a.lawyerId]?.add(paidDate(o), { revenue: Number(o.total || 0) });
   });
   const earnings = {};
   assignments.forEach((a) => {
@@ -311,6 +338,8 @@ async function lawyersTab(p) {
     revenue: sum(revenueList, (x) => x.value),
     topRevenue: revenueList[0] || null,
     revenueByLawyer: revenueList,
+    revenueTrend: all.done(),
+    revenueTrendByLawyer: lawyers.map((s) => ({ id: s.id, label: name(s.id), ...lines[s.id].done() })),
     earnings: sum(earningList, (x) => x.value),
     topEarner: earningList[0] || null,
     earningsByLawyer: earningList,
@@ -371,9 +400,92 @@ async function blogTab(p) {
 
 // ---------- Website ----------
 
-// Visitors, sources, countries and pages come from Google Analytics
-function websiteTab() {
-  return { connected: false, waiting: ['Google Analytics'] };
+// Google Analytics 4 through its Data API, with the functions' own service
+// account (it must be a Viewer on the property)
+const gaAuth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/analytics.readonly'] });
+
+async function gaReport(property, body) {
+  const client = await gaAuth.getClient();
+  const res = await client.request({
+    url: `https://analyticsdata.googleapis.com/v1beta/properties/${property}:runReport`,
+    method: 'POST',
+    data: body,
+  });
+  return res.data;
+}
+
+const gaDay = (d) => formatDate(d);
+// A report's rows as [{ label, value }] (first dimension, first metric)
+const gaRows = (report) =>
+  (report.rows || []).map((r) => ({ label: r.dimensionValues[0].value || '(not set)', value: Number(r.metricValues[0].value) || 0 }));
+
+const GA_TOTALS = ['activeUsers', 'newUsers', 'sessions', 'screenPageViews', 'averageSessionDuration', 'engagementRate'];
+
+async function websiteTab(p) {
+  const property = String((await setting('analytics')).propertyId || '').trim();
+  if (!property) return { connected: false, waiting: ['Settings/analytics.propertyId'] };
+
+  const range = (q) => ({ startDate: gaDay(q.from), endDate: gaDay(q.to) });
+  const now = [range(p)];
+  let totals, daily, pages, sources, countries, devices;
+  try {
+    [totals, daily, pages, sources, countries, devices] = await Promise.all([
+      gaReport(property, { dateRanges: [range(p), range(p.before)], metrics: GA_TOTALS.map((name) => ({ name })) }),
+      gaReport(property, { dateRanges: now, dimensions: [{ name: 'date' }], metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }] }),
+      gaReport(property, {
+        dateRanges: now,
+        dimensions: [{ name: 'pagePath' }],
+        metrics: [{ name: 'screenPageViews' }],
+        orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+        limit: 10,
+      }),
+      gaReport(property, { dateRanges: now, dimensions: [{ name: 'sessionDefaultChannelGroup' }], metrics: [{ name: 'sessions' }], orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] }),
+      gaReport(property, {
+        dateRanges: now,
+        dimensions: [{ name: 'country' }],
+        metrics: [{ name: 'activeUsers' }],
+        orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+        limit: 10,
+      }),
+      gaReport(property, { dateRanges: now, dimensions: [{ name: 'deviceCategory' }], metrics: [{ name: 'activeUsers' }] }),
+    ]);
+  } catch (error) {
+    console.error('Google Analytics', error?.response?.data || error);
+    return { connected: false, failed: true, waiting: ['Google Analytics access (service account as Viewer, Data API enabled)'] };
+  }
+
+  // With two date ranges each row carries a dateRange dimension: date_range_0 = now
+  const pick = (which) => {
+    const row = (totals.rows || []).find((r) => r.dimensionValues?.[0]?.value === which) || (which === 'date_range_0' ? totals.rows?.[0] : null);
+    return Object.fromEntries(GA_TOTALS.map((name, i) => [name, Number(row?.metricValues?.[i]?.value) || 0]));
+  };
+  const a = pick('date_range_0');
+  const b = pick('date_range_1');
+
+  const trend = series(p, ['visitors', 'views']);
+  (daily.rows || []).forEach((r) => {
+    const d = r.dimensionValues[0].value; // yyyyMMdd
+    const date = new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T12:00:00+04:00`);
+    trend.add(date, { visitors: Number(r.metricValues[0].value) || 0, views: Number(r.metricValues[1].value) || 0 });
+  });
+
+  return {
+    connected: true,
+    visitors: a.activeUsers,
+    visitorsChange: change(a.activeUsers, b.activeUsers),
+    newVisitors: a.newUsers,
+    sessions: a.sessions,
+    pageViews: a.screenPageViews,
+    pageViewsChange: change(a.screenPageViews, b.screenPageViews),
+    averageSession: round(a.averageSessionDuration),
+    engagementRate: round(a.engagementRate * 100),
+    trend: trend.done(),
+    topPages: gaRows(pages),
+    bySource: gaRows(sources),
+    byCountry: gaRows(countries),
+    byDevice: gaRows(devices),
+    waiting: [],
+  };
 }
 
 const TABS = { services: servicesTab, clients: clientsTab, orders: ordersTab, lawyers: lawyersTab, blog: blogTab, website: websiteTab };
