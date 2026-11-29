@@ -152,13 +152,16 @@
 // ---------- Start screen ----------
 
 .start {
+  // The robot and the lawyer card size themselves to this area (cq units),
+  // so the start screen fits the chat panel without scrolling
+  container-type: size;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(16px, 3vh, 32px);
+  gap: clamp(10px, 2.5vh, 28px);
   padding: 0 var(--side-pad);
   overflow-y: auto;
 }
@@ -167,7 +170,7 @@
 .hud {
   position: relative;
   flex-shrink: 0;
-  width: min(420px, 70vw, 40vh);
+  width: min(420px, 80cqw, 58cqh);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -325,8 +328,8 @@
 
   position: relative;
   width: 100%;
-  height: clamp(120px, 20vh, 200px);
-  padding: clamp(20px, 3vw, 36px) clamp(20px, 4vw, 56px);
+  height: clamp(72px, 26cqh, 200px);
+  padding: clamp(14px, 4cqh, 36px) clamp(20px, 4vw, 56px);
 
   display: grid;
   grid-template-columns: 1fr auto;
@@ -985,6 +988,24 @@
   }
 }
 
+// ---------- Short chat panel: the lawyer card becomes one row ----------
+@container (max-height: 560px) {
+  .card {
+    height: auto;
+    min-height: 64px;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .card-icon {
+    grid-column: auto;
+    align-self: center;
+    font-size: 32px;
+  }
+}
+
 // ---------- Phone ----------
 @include below(phone) {
   .icon-btn {
@@ -993,7 +1014,7 @@
   }
 
   .hud {
-    width: min(300px, 72vw, 34vh);
+    width: min(300px, 80cqw, 52cqh);
   }
 
   .card {
