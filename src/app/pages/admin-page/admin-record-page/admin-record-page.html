@@ -48,7 +48,7 @@
       @if (kind === 'services' && !r.archived) {
         <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="archiveService()">Archive</button>
       }
-      @if ((kind === 'orders' || kind === 'lawyers') && isSuperadmin()) {
+      @if (kind !== 'services' && kind !== 'blog' && isSuperadmin()) {
         <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purge()">Delete for good</button>
       }
     </div>

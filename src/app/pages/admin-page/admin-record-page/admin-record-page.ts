@@ -171,13 +171,15 @@ export class AdminRecordPage {
   }
 
   protected purge(): void {
-    if (this.kind !== 'orders' && this.kind !== 'lawyers') return;
+    if (this.kind !== 'orders' && this.kind !== 'lawyers' && this.kind !== 'clients') return;
     const kind = this.kind;
     const name = this.record()?.title ?? this.id();
     const typed = prompt(
       kind === 'orders'
         ? `Delete order ${name} for good?\n\nIts record, files and history are erased and can't be restored.\nType DELETE to confirm:`
-        : `Delete lawyer ${name} for good?\n\nTheir record, files and lawyer access are erased and can't be restored. Their past work stays on the orders.\nType DELETE to confirm:`,
+        : kind === 'clients'
+          ? `Delete client ${name} for good?\n\nEverything of theirs is erased and can't be restored: their orders, files, 1% declarations, chats and website login.\nType DELETE to confirm:`
+          : `Delete lawyer ${name} for good?\n\nTheir record, files and lawyer access are erased and can't be restored. Their past work stays on the orders.\nType DELETE to confirm:`,
     );
     if (typed === null) return;
     if (typed.trim() !== 'DELETE') {

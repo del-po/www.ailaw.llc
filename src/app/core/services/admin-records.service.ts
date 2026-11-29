@@ -51,8 +51,8 @@ export class AdminRecordsService {
     return this.call('records:archive', { kind, id });
   }
 
-  // An order or lawyer erased for good (superadmin only)
-  purge(kind: 'orders' | 'lawyers', id: string): Promise<{ deleted: boolean }> {
+  // An order, client or lawyer erased for good (superadmin only)
+  purge(kind: 'orders' | 'clients' | 'lawyers', id: string): Promise<{ deleted: boolean }> {
     return this.call('records:purge', { kind, id });
   }
 

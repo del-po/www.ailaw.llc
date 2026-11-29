@@ -25,7 +25,10 @@
 //                      folder, audit entries and lawyer access on their login
 //                      (the login itself stays; past assignments on orders
 //                      stay as order history); refused while they still
-//                      have open assignments
+//                      have open assignments.
+//                      Client: everything of theirs — every order (as above),
+//                      their folder, 1% declarations record, chats, usage,
+//                      audit entries and their website login. Never an admin.
 //   records:archive    a service into the archive: off the site (inactive),
 //                      its old status kept for when it is restored
 //   records:restore    back from the archive
@@ -608,9 +611,46 @@ async function purgeLawyer(data) {
   return { deleted: true };
 }
 
+// A client erased from the system, with everything that is theirs
+async function purgeClient(data) {
+  const r = await requireRecord('clients', data.id);
+  if (r.role === 'admin') throw new ApiError('ADMIN_ACCOUNT');
+
+  // Their orders, each erased the way a single order is
+  const orders = await db.collection('Orders').where('clientId', '==', r.id).get();
+  for (const o of orders.docs) await purgeOrder({ id: o.id });
+
+  if (r.folder && !String(r.folder).startsWith('drive:')) await removeFolder(r.folder);
+
+  // Their 1% declarations record with its months
+  const declarations = await db
+    .collection('ServiceTools/SmallBusinessDeclarations/Clients')
+    .where('clientId', '==', r.id)
+    .get();
+  for (const d of declarations.docs) await db.recursiveDelete(d.ref);
+
+  // What their login left: chats (with messages), daily usage, the login itself
+  if (r.userId) {
+    const chats = await db.collection('Chat').where('ownerId', '==', r.userId).get();
+    for (const c of chats.docs) await db.recursiveDelete(c.ref);
+    const usage = await db.collection('Usage').where('ownerId', '==', r.userId).get();
+    for (const u of usage.docs) await u.ref.delete();
+    try {
+      await getAuth().deleteUser(r.userId);
+    } catch (error) {
+      if (error?.code !== 'auth/user-not-found') throw error;
+    }
+  }
+
+  await forgetAudit(r.id);
+  await db.recursiveDelete(db.doc('Clients/' + r.id));
+  return { deleted: true };
+}
+
 async function purge(caller, data) {
   requireSuperadmin(caller);
   if (data.kind === 'orders') return purgeOrder(data);
+  if (data.kind === 'clients') return purgeClient(data);
   if (data.kind === 'lawyers') return purgeLawyer(data);
   throw new ApiError('INVALID_REQUEST');
 }

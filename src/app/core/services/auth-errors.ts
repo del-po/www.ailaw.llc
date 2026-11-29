@@ -118,6 +118,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_KNOWLEDGE: 'Every know-how item needs a title and its text.',
   SERVICE_HAS_ORDERS: 'This service has orders, so it can’t be deleted. Archive it instead.',
   LAWYER_HAS_OPEN_WORK: 'This lawyer still has open assignments. Finish or cancel them first.',
+  ADMIN_ACCOUNT: 'This client is an admin. Remove their admin role first.',
   SUPERADMIN_ONLY: 'Only the superadmin can do this.',
   PLUGIN_NOT_FOUND: 'This plugin has no record in Firestore yet.',
   VERSION_NOT_FOUND: 'This version could not be found.',
