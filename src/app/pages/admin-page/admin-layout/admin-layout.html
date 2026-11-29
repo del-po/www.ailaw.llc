@@ -37,6 +37,8 @@
     <nav class="nav" aria-label="Sections">
       @for (item of nav; track item.link) {
         <a class="item" [routerLink]="item.link" routerLinkActive="is-active">
+          <!-- The yellow plate of the open section, one of the kit's shapes -->
+          <app-shape class="item-plate" name="bar-side-notch-angled" />
           <app-icon class="item-icon" [name]="item.icon" />
           <span class="item-label">{{ item.label }}</span>
           @if (count(item)) {

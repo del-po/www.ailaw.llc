@@ -199,6 +199,7 @@
 
 .item {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -222,11 +223,13 @@
     background: rgb(255 255 255 / 0.06);
   }
 
-  // The open section: a yellow bar with a notch pointing into the main area
+  // The open section: a yellow plate in the bar-side-notch-angled shape
   &.is-active {
-    background: rgb(var(--yellow));
     color: rgb(var(--black));
-    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%);
+
+    .item-plate {
+      display: grid;
+    }
 
     .badge {
       background: rgb(var(--black));
@@ -239,10 +242,20 @@
     min-height: 40px;
     padding: 0 14px;
 
-    &.is-active {
-      clip-path: none;
-    }
   }
+}
+
+// Fills the item behind its icon and label; shown only on the open section
+.item-plate {
+  --shape-fill: rgb(var(--yellow));
+  --shape-stroke: rgb(var(--yellow));
+
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  width: 100%;
+  height: 100%;
 }
 
 .item-icon {

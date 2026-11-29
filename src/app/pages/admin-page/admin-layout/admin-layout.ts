@@ -10,6 +10,7 @@ import { Footer } from '../../../shared/components/footer/footer';
 import { Header } from '../../../shared/components/header/header';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
+import { Shape } from '../../../shared/kit/shapes/shape';
 import { ADMIN_NAV, NavCount, NavItem } from '../admin-links';
 
 // The Admin Control Panel, between the site's own header and footer: a dark sidebar (the brand, the signed-in admin,
@@ -19,7 +20,7 @@ import { ADMIN_NAV, NavCount, NavItem } from '../admin-links';
 // every request.
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer, Icon, SteppedFrame],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer, Icon, SteppedFrame, Shape],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })
