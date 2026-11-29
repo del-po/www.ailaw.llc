@@ -138,6 +138,26 @@
   overflow: hidden;
 }
 
+// ---------- Picture ----------
+// A card with a picture is taller (the shape stretches; its cut stays at the
+// bottom right), and the picture fills its top edge to edge
+
+.card app-shape.has-image {
+  aspect-ratio: 116 / 175 !important;
+}
+
+.card-img {
+  display: block;
+  // Edge to edge over the card's padding, 1px short of the outline so the
+  // card's border stays visible around it
+  width: calc(100% + 42px);
+  max-width: none;
+  margin: -21px -21px 4px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-bottom: 1px solid var(--card-border);
+}
+
 .card-top {
   display: flex;
   align-items: center;
