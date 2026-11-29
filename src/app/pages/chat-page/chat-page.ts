@@ -66,12 +66,6 @@ export class ChatPage {
     return (this.adminMode() && this.adminChat()) || this.clientChat;
   }
 
-  protected toggleView(): void {
-    this.clientView.update((client) => !client);
-    this.cancelEdit();
-    this.stickToBottom = true;
-  }
-
   private readonly theme = inject(ThemeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
