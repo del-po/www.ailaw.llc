@@ -38,8 +38,8 @@ export class AdminRecordsPage {
   protected readonly notice = signal<string | null>(null);
 
   // Orders and services: several picked at once to archive, restore or delete
-  protected readonly selectable = this.kind === 'orders' || this.kind === 'services';
-  private readonly word = this.kind === 'services' ? 'service' : 'order';
+  protected readonly selectable = ['orders', 'services', 'lawyers'].includes(this.kind);
+  private readonly word = ({ services: 'service', lawyers: 'lawyer' } as Record<string, string>)[this.kind] ?? 'order';
   protected readonly selected = signal<Set<string>>(new Set());
   protected readonly isSuperadmin = signal(false);
 
@@ -63,7 +63,7 @@ export class AdminRecordsPage {
   constructor() {
     if (this.isBrowser) {
       this.load();
-      if (this.kind === 'orders') {
+      if (this.kind === 'orders' || this.kind === 'lawyers') {
         this.records
           .me()
           .then((me) => this.isSuperadmin.set(me.adminLevel === 'superadmin'))
@@ -134,7 +134,9 @@ export class AdminRecordsPage {
     const typed = prompt(
       this.kind === 'services'
         ? `Delete ${ids.length} service(s) for good?\n\nThey can't be restored. Services that have orders are skipped (archive those).\nType DELETE to confirm:`
-        : `Delete ${ids.length} order(s) for good?\n\nTheir records, files and history are erased and can't be restored.\nType DELETE to confirm:`,
+        : this.kind === 'lawyers'
+          ? `Delete ${ids.length} lawyer(s) for good?\n\nTheir records, files and lawyer access are erased and can't be restored. Their past work stays on the orders. Lawyers with open assignments are skipped.\nType DELETE to confirm:`
+          : `Delete ${ids.length} order(s) for good?\n\nTheir records, files and history are erased and can't be restored.\nType DELETE to confirm:`,
     );
     if (typed === null) return;
     if (typed.trim() !== 'DELETE') {
@@ -143,7 +145,10 @@ export class AdminRecordsPage {
     }
     await this.bulk(
       ids,
-      (id) => (this.kind === 'services' ? this.records.remove('services', id) : this.records.purge('orders', id)),
+      (id) =>
+        this.kind === 'services'
+          ? this.records.remove('services', id)
+          : this.records.purge(this.kind === 'lawyers' ? 'lawyers' : 'orders', id),
       'deleted',
     );
   }

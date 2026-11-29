@@ -18,9 +18,14 @@
 //   records:update     changes to any editable fields
 //   records:delete     services and blog: gone for good (a service only while
 //                      no order uses it); clients, orders, lawyers: archived
-//   records:purge      an order gone for good (superadmin only): its record
-//                      with everything under it, its Storage folder, its
-//                      audit entries, and the link from a declarations client
+//   records:purge      an order or a lawyer gone for good (superadmin only).
+//                      Order: its record with everything under it, its
+//                      Storage folder, its audit entries, and the link from
+//                      a declarations client. Lawyer: the Staff record, their
+//                      folder, audit entries and lawyer access on their login
+//                      (the login itself stays; past assignments on orders
+//                      stay as order history); refused while they still
+//                      have open assignments
 //   records:archive    a service into the archive: off the site (inactive),
 //                      its old status kept for when it is restored
 //   records:restore    back from the archive
@@ -34,6 +39,7 @@
 // admins:set (plugins/admins).
 // ==========================================================
 
+import { getAuth } from 'firebase-admin/auth';
 import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugify, toDate, validEmail } from '../../core/app.js';
 import { makeFolder, removeFolder } from '../../core/files.js';
 import { requireSuperadmin } from '../../core/guard.js';
@@ -551,9 +557,7 @@ async function remove(caller, data) {
 }
 
 // An order erased from the system: nothing of it is kept
-async function purgeOrder(caller, data) {
-  requireSuperadmin(caller);
-  if (data.kind !== 'orders') throw new ApiError('INVALID_REQUEST');
+async function purgeOrder(data) {
   const r = await requireRecord('orders', data.id);
   const usable = (path) => path && !String(path).startsWith('drive:');
 
@@ -570,17 +574,55 @@ async function purgeOrder(caller, data) {
     .get();
   for (const d of enrolled.docs) await d.ref.update({ orderNumber: '', updatedAt: now() });
 
-  // Earlier audit entries about the order (this deletion is still recorded)
-  const audits = await db.collection('AuditLog').where('target.id', '==', r.id).get();
+  await forgetAudit(r.id);
+
+  // The record with Items, Steps, Assignments and anything else under it
+  await db.recursiveDelete(db.doc('Orders/' + r.id));
+  return { deleted: true };
+}
+
+// A lawyer erased from the system
+async function purgeLawyer(data) {
+  const r = await requireRecord('lawyers', data.id);
+  const work = await db.collectionGroup('Assignments').where('lawyerId', '==', r.id).get();
+  const open = work.docs.filter((d) => !['done', 'cancelled'].includes(d.data().status));
+  if (open.length) throw new ApiError('LAWYER_HAS_OPEN_WORK');
+
+  if (r.folder && !String(r.folder).startsWith('drive:')) await removeFolder(r.folder);
+
+  // Their login loses lawyer access; it stays a normal (client) login
+  if (r.userId) {
+    try {
+      const auth = getAuth();
+      const user = await auth.getUser(r.userId);
+      const { staff, lawyerId, ...rest } = user.customClaims || {};
+      await auth.setCustomUserClaims(r.userId, rest);
+      await auth.revokeRefreshTokens(r.userId);
+    } catch (error) {
+      if (error?.code !== 'auth/user-not-found') throw error;
+    }
+  }
+
+  await forgetAudit(r.id);
+  await db.recursiveDelete(db.doc('Staff/' + r.id));
+  return { deleted: true };
+}
+
+async function purge(caller, data) {
+  requireSuperadmin(caller);
+  if (data.kind === 'orders') return purgeOrder(data);
+  if (data.kind === 'lawyers') return purgeLawyer(data);
+  throw new ApiError('INVALID_REQUEST');
+}
+
+// Earlier audit entries about a record (its deletion is still recorded)
+async function forgetAudit(id) {
+  const audits = await db.collection('AuditLog').where('target.id', '==', id).get();
   for (let i = 0; i < audits.docs.length; i += 400) {
     const batch = db.batch();
     audits.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
     await batch.commit();
   }
-
-  // The record with Items, Steps, Assignments and anything else under it
-  await db.recursiveDelete(db.doc('Orders/' + r.id));
-  return { deleted: true };
 }
 
 async function archiveService(caller, data) {
@@ -695,7 +737,7 @@ export default {
       'records:delete': (caller, data) => remove(caller, data),
       'records:archive': (caller, data) => archiveService(caller, data),
       'records:restore': (caller, data) => restore(data),
-      'records:purge': (caller, data) => purgeOrder(caller, data),
+      'records:purge': (caller, data) => purge(caller, data),
       'records:setField': (caller, data) => setField(data),
       'records:addField': (caller, data) => addField(data),
       'records:removeField': (caller, data) => removeField(data),

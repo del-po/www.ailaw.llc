@@ -171,18 +171,22 @@ export class AdminRecordPage {
   }
 
   protected purge(): void {
-    const number = this.record()?.title ?? this.id();
+    if (this.kind !== 'orders' && this.kind !== 'lawyers') return;
+    const kind = this.kind;
+    const name = this.record()?.title ?? this.id();
     const typed = prompt(
-      `Delete order ${number} for good?\n\nIts record, files and history are erased and can't be restored.\nType the order number to confirm:`,
+      kind === 'orders'
+        ? `Delete order ${name} for good?\n\nIts record, files and history are erased and can't be restored.\nType DELETE to confirm:`
+        : `Delete lawyer ${name} for good?\n\nTheir record, files and lawyer access are erased and can't be restored. Their past work stays on the orders.\nType DELETE to confirm:`,
     );
     if (typed === null) return;
-    if (typed.trim() !== number) {
-      this.error.set('The order number didn’t match, so nothing was deleted.');
+    if (typed.trim() !== 'DELETE') {
+      this.error.set('You didn’t type DELETE, so nothing was deleted.');
       return;
     }
     this.run(async () => {
-      await this.records.purge('orders', this.id());
-      await this.router.navigate(['/admin', 'orders']);
+      await this.records.purge(kind, this.id());
+      await this.router.navigate(['/admin', kind]);
     });
   }
 
