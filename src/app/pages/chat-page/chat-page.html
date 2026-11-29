@@ -1,7 +1,18 @@
 <div class="page" [class.has-history]="hasHistory()" [class.is-chatting]="chatting()">
+  <!-- Header, chat and footer as interlocking framed panels, like every page -->
+  <app-header class="site-header" />
+
+  <div class="body">
   <!-- ---------- History sidebar ---------- -->
   @if (hasHistory()) {
     <aside class="sidebar" [class.is-open]="sidebarOpen()" aria-label="Chat history">
+      <app-stepped-frame
+        class="sidebar-frame"
+        [top]="sideBySide() ? 'dent-start' : 'deco'"
+        [right]="sideBySide() ? 'bump-start' : 'deco'"
+        [bottom]="sideBySide() ? 'bump-start' : 'deco'"
+        left="deco"
+      />
       <div class="sidebar-head">
         <button type="button" class="new-chat" (click)="newChat()">
           <app-icon name="edit" />
@@ -52,32 +63,24 @@
 
   <!-- ---------- Main column ---------- -->
   <div class="main">
-    <!-- Page corner ornaments -->
-    <div class="corners" aria-hidden="true">
-      @for (pos of ['top-left', 'top-right', 'bottom-left', 'bottom-right']; track pos) {
-        <svg class="corner" [class]="pos" viewBox="0 0 60 60">
-          <path class="corner-line" d="M0.5 60 V0.5 H60" />
-          <rect x="0" y="0" width="8" height="8" />
-          <rect x="8" y="8" width="8" height="8" />
-          <rect x="16" y="0" width="6" height="6" />
-          <rect x="0" y="16" width="6" height="6" />
-        </svg>
-      }
-    </div>
+    <app-stepped-frame
+      class="main-frame"
+      [top]="sideBySide() ? 'dent-end' : 'dent'"
+      right="deco"
+      [bottom]="sideBySide() ? 'bump-end' : 'bump'"
+      [left]="sideBySide() ? 'dent-start' : 'deco'"
+    />
 
-    <header class="top">
-      @if (hasHistory()) {
-        <button
-          type="button"
-          class="icon-btn sidebar-toggle"
-          aria-label="Open history"
-          (click)="sidebarOpen.set(true)"
-        >
-          <app-icon name="sidebar" />
-        </button>
-      }
-      <app-header class="site-header" />
-    </header>
+    @if (hasHistory()) {
+      <button
+        type="button"
+        class="icon-btn sidebar-toggle"
+        aria-label="Open history"
+        (click)="sidebarOpen.set(true)"
+      >
+        <app-icon name="sidebar" />
+      </button>
+    }
 
     <!-- ---------- Admin Assistant banner (administrators only) ---------- -->
     @if (isAdmin()) {
@@ -347,4 +350,7 @@
       </p>
     </div>
   </div>
+  </div>
+
+  <app-footer />
 </div>

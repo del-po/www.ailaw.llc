@@ -61,68 +61,54 @@
 }
 
 // ---------- Layout ----------
+// Header, the chat (history panel + chat panel) and the footer, as the
+// interlocking framed panels every page has. Header and chat fill the first
+// screen; the footer is below it.
 
-.page {
-  position: relative;
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+:host {
+  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--page-bg);
 }
 
+.page {
+  // The header's logo size (as in the header), for the chat's height
+  --logo-h: clamp(56px, 8vmin, 80px);
+
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.body {
+  display: flex;
+  gap: 8px;
+  // The first screen: the page padding and the header take the rest
+  height: calc(100vh - 64px - var(--logo-h) - 48px);
+  height: calc(100dvh - 64px - var(--logo-h) - 48px);
+  min-height: 520px;
+}
+
 .main {
+  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
   position: relative;
-  z-index: 1;
+  isolation: isolate;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  // Room for the recesses on top (and on the left) and the tabs at the bottom
+  padding: 22px 6px 22px 10px;
 }
 
-// ---------- Corner ornaments ----------
-
-.corners {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.corner {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  fill: var(--page-line);
-
-  &.top-left {
-    top: 14px;
-    left: 14px;
-  }
-
-  &.top-right {
-    top: 14px;
-    right: 14px;
-    transform: scaleX(-1);
-  }
-
-  &.bottom-left {
-    bottom: 14px;
-    left: 14px;
-    transform: scaleY(-1);
-  }
-
-  &.bottom-right {
-    bottom: 14px;
-    right: 14px;
-    transform: scale(-1);
-  }
-}
-
-.corner-line {
-  fill: none;
-  stroke: var(--page-line);
-  stroke-width: 1;
-  shape-rendering: crispEdges;
+:host-context(body.dark) .main {
+  --frame-fill: rgb(var(--black) / 0.45);
+  --frame-stroke: rgb(255 255 255 / 0.18);
 }
 
 // ---------- Shared small buttons ----------
@@ -148,18 +134,9 @@
 
 // ---------- Header ----------
 
-.top {
+.site-header {
   position: relative;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 32px var(--side-pad) 0;
-}
-
-.site-header {
-  flex: 1;
-  min-width: 0;
 }
 
 // ---------- Admin Assistant banner ----------
@@ -223,9 +200,14 @@
   white-space: nowrap;
 }
 
-// Sidebar toggle only exists on screens where the sidebar is hidden
+// Sidebar toggle only exists on screens where the sidebar is hidden; it
+// sits in the chat panel's top-left corner
 .sidebar-toggle {
   display: none;
+  position: absolute;
+  top: 26px;
+  left: 20px;
+  z-index: 5;
 }
 
 // ---------- Start screen ----------
@@ -870,19 +852,23 @@
 // ---------- History sidebar ----------
 
 .sidebar {
+  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
   position: relative;
+  isolation: isolate;
   z-index: 30;
   flex: 0 0 var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  padding: 28px 16px 20px 24px;
-  border-right: 1px solid var(--panel-border);
-  background: rgb(255 255 255 / 0.25);
-  backdrop-filter: blur(8px);
+  min-height: 0;
+  // Room for the recess on top and the tabs on the right and at the bottom
+  padding: 34px 24px 30px 22px;
 }
 
 :host-context(body.dark) .sidebar {
-  background: rgb(0 0 0 / 0.2);
+  --frame-fill: rgb(var(--black) / 0.45);
+  --frame-stroke: rgb(255 255 255 / 0.18);
 }
 
 .sidebar-head {
@@ -1000,7 +986,7 @@
     bottom: 0;
     left: 0;
     width: min(var(--sidebar-w), 85vw);
-    background: var(--drawer-bg);
+    --frame-fill: var(--drawer-bg);
     transform: translateX(-100%);
     transition: transform 0.25s ease;
 
@@ -1010,7 +996,7 @@
   }
 
   :host-context(body.dark) .sidebar {
-    background: var(--drawer-bg);
+    --frame-fill: var(--drawer-bg);
   }
 
   .sidebar-close,
@@ -1058,19 +1044,10 @@
     align-self: center;
     font-size: 36px;
   }
-
-  .corner {
-    width: 32px;
-    height: 32px;
-  }
 }
 
 // ---------- Phone ----------
 @include below(phone) {
-  .top {
-    padding-top: 20px;
-  }
-
   .icon-btn {
     width: 40px;
     height: 40px;
@@ -1102,7 +1079,4 @@
     opacity: 1;
   }
 
-  .corners {
-    display: none;
-  }
 }

@@ -25,6 +25,8 @@ import { authErrorMessage } from '../../core/services/auth-errors';
 import { ChatInput, ChatSubmit } from '../../shared/components/chat-input/chat-input';
 import { Icon } from '../../shared/kit/icon/icon';
 import { Header } from '../../shared/components/header/header';
+import { Footer } from '../../shared/components/footer/footer';
+import { SteppedFrame } from '../../shared/kit/stepped-frame/stepped-frame';
 import { BankTransfer } from '../../shared/components/bank-transfer/bank-transfer';
 import { formatMessage } from './format-message';
 
@@ -33,7 +35,7 @@ const STICK_DISTANCE = 80;
 
 @Component({
   selector: 'app-chat-page',
-  imports: [RouterLink, DecimalPipe, ChatInput, Icon, Header, BankTransfer, ActionCard],
+  imports: [RouterLink, DecimalPipe, ChatInput, Icon, Header, Footer, BankTransfer, ActionCard, SteppedFrame],
   templateUrl: './chat-page.html',
   styleUrl: './chat-page.scss',
   host: {
@@ -95,6 +97,11 @@ export class ChatPage {
   // An open conversation (even one still loading) replaces the start screen
   protected readonly chatting = computed(() => !!this.chat.active() || this.messages().length > 0);
   protected readonly hasHistory = computed(() => this.chat.conversations().length > 0);
+
+  // Wide screens: the history panel sits beside the chat panel and their
+  // frames interlock; narrower, the history is a slide-in drawer
+  private readonly wide = signal(true);
+  protected readonly sideBySide = computed(() => this.hasHistory() && this.wide());
 
   protected readonly draft = signal('');
   protected readonly editingId = signal<string | null>(null);
@@ -242,6 +249,12 @@ export class ChatPage {
       const el = this.scroller()?.nativeElement;
       if (!this.isBrowser || !el || !this.stickToBottom) return;
       requestAnimationFrame(() => (el.scrollTop = el.scrollHeight));
+    });
+
+    afterNextRender(() => {
+      const wide = window.matchMedia('(min-width: 1024px)');
+      this.wide.set(wide.matches);
+      wide.addEventListener('change', (e) => this.wide.set(e.matches));
     });
 
     // A question sent from the home page arrives as ?q=…
