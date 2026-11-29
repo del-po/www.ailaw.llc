@@ -18,6 +18,9 @@ import { Assignment, CaseView, Earnings, LawyerProfile, StaffMe } from '../../co
 import { ChatInput, ChatSubmit } from '../../shared/components/chat-input/chat-input';
 import { ActionCard } from '../../shared/components/action-card/action-card';
 import { Shape } from '../../shared/kit/shapes/shape';
+import { Header } from '../../shared/components/header/header';
+import { Footer } from '../../shared/components/footer/footer';
+import { SteppedFrame } from '../../shared/kit/stepped-frame/stepped-frame';
 import { formatMessage } from '../chat-page/format-message';
 
 // The lawyer's Workspace: assignments on the left (open first, then done),
@@ -25,7 +28,7 @@ import { formatMessage } from '../chat-page/format-message';
 // chat, delivery) or the lawyer's own profile and earnings.
 @Component({
   selector: 'app-workspace-page',
-  imports: [DatePipe, DecimalPipe, Shape, ChatInput, ActionCard, RouterLink],
+  imports: [DatePipe, DecimalPipe, Shape, ChatInput, ActionCard, RouterLink, Header, Footer, SteppedFrame],
   templateUrl: './workspace-page.html',
   styleUrl: './workspace-page.scss',
 })
@@ -74,8 +77,16 @@ export class WorkspacePage {
 
   protected readonly format = formatMessage;
 
+  // Phones: the sidebar sits above the work area, so their frames join top to bottom
+  protected readonly narrow = signal(false);
+
   constructor() {
-    afterNextRender(() => this.load());
+    afterNextRender(() => {
+      const phone = window.matchMedia('(max-width: 767.98px)');
+      this.narrow.set(phone.matches);
+      phone.addEventListener('change', (e) => this.narrow.set(e.matches));
+      this.load();
+    });
   }
 
   private async load(): Promise<void> {

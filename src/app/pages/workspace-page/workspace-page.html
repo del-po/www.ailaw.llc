@@ -1,5 +1,18 @@
+<!-- Header, the Workspace (sidebar + work area) and footer as interlocking
+     framed panels, like every page -->
+<div class="ws-page">
+<app-header />
+
 <div class="workspace">
   <aside class="side" aria-label="Workspace">
+    <!-- Beside the work area its edges interlock with it; stacked on phones -->
+    <app-stepped-frame
+      class="side-frame"
+      [top]="narrow() ? 'dent' : 'dent-start'"
+      [right]="narrow() ? 'deco' : 'bump-start'"
+      [bottom]="narrow() ? 'bump' : 'bump-start'"
+      left="deco"
+    />
     <div class="brand">
       <span class="brand-tag">AI Law</span>
       <span class="brand-name">Workspace</span>
@@ -70,6 +83,13 @@
   </aside>
 
   <main class="main">
+    <app-stepped-frame
+      class="main-frame"
+      [top]="narrow() ? 'dent' : 'dent-end'"
+      right="deco"
+      [bottom]="narrow() ? 'bump' : 'bump-end'"
+      [left]="narrow() ? 'deco' : 'dent-start'"
+    />
     @if (error()) {
       <p class="message" role="alert">{{ error() }}</p>
     }
@@ -397,4 +417,7 @@
       </div>
     }
   </main>
+</div>
+
+<app-footer />
 </div>

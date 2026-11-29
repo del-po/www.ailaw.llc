@@ -2,21 +2,49 @@
 @use 'page' as *;
 
 // ==========================================================
-// Workspace: sidebar (assignments + profile menu) and the work area,
-// laid out like the chat page
+// Workspace: the site's header and footer around two interlocking framed
+// panels, the sidebar (assignments + profile menu) and the work area,
+// laid out like the admin panel
 // ==========================================================
 
 @include page-theme;
 @include form-controls;
 
+.ws-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--frame-edge-y) var(--frame-edge-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--frame-gap);
+}
+
 .workspace {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100dvh;
+  // The sidebar and work area frames interlock across this gap
+  gap: var(--frame-gap);
+  min-height: 70vh;
 
   @include below(tablet) {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Both panels: the frame behind, colours from the site's panels
+.side,
+.main {
+  --frame-fill: var(--panel-fill);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
+  position: relative;
+  isolation: isolate;
+}
+
+:host-context(body.dark) {
+  .side,
+  .main {
+    --frame-stroke: rgb(255 255 255 / 0.18);
   }
 }
 
@@ -26,13 +54,11 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding: 20px 16px;
-  border-right: 1px solid var(--line);
-  background: var(--card-bg);
+  // Room for the recess on top and the tabs on the right and at the bottom
+  padding: 34px 26px 34px 22px;
 
   @include below(tablet) {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
+    padding: 30px 20px;
   }
 }
 
@@ -158,7 +184,8 @@
 .main {
   display: grid;
   place-items: center;
-  padding: clamp(24px, 5vw, 64px);
+  // Room for the recesses on top and on the left, and the tab at the bottom
+  padding: clamp(36px, 5vw, 64px) clamp(24px, 4vw, 56px) clamp(36px, 5vw, 64px) clamp(32px, 4vw, 60px);
 }
 
 .empty {
