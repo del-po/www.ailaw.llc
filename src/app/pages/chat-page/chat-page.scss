@@ -991,8 +991,9 @@
 // ---------- Short chat panel: the lawyer card becomes one row ----------
 @container (max-height: 560px) {
   .card {
-    height: auto;
-    min-height: 64px;
+    // Card height: change these three numbers (smallest, preferred, largest)
+    height: clamp(84px, 24cqh, 124px);
+    min-height: 0;
     grid-template-columns: auto 1fr auto;
     grid-template-rows: auto;
     align-items: center;
