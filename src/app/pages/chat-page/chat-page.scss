@@ -77,18 +77,18 @@
 
   max-width: 1440px;
   margin: 0 auto;
-  padding: 32px clamp(16px, 4vw, 64px);
+  padding: var(--frame-edge-y) var(--frame-edge-x);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--frame-gap);
 }
 
 .body {
   display: flex;
-  gap: 8px;
-  // The first screen: the page padding and the header take the rest
-  height: calc(100vh - 64px - var(--logo-h) - 48px);
-  height: calc(100dvh - 64px - var(--logo-h) - 48px);
+  gap: var(--frame-gap);
+  // The first screen: the page padding, the header (logo + 40px) and the gap take the rest
+  height: calc(100vh - 2 * var(--frame-edge-y) - var(--logo-h) - 40px - var(--frame-gap));
+  height: calc(100dvh - 2 * var(--frame-edge-y) - var(--logo-h) - 40px - var(--frame-gap));
   min-height: 520px;
 }
 

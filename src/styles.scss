@@ -285,9 +285,23 @@ textarea {
 // edges interlock (app-stepped-frame). Every page but home and chat.
 // ==========================================================
 
-// The panels sit close; the frames' tabs and recesses keep an even gap
+// One place for the spacing of every framed page (also used by the admin
+// panel and the chat): the gap between panels (the tabs and recesses add
+// 12px on top of it) and the room to the window's edges
+:root {
+  --frame-gap: 2px;
+  --frame-edge-y: 12px;
+  --frame-edge-x: clamp(10px, 1.5vw, 20px);
+}
+
 div.page:has(> main.page-framed) {
-  gap: 8px;
+  gap: var(--frame-gap);
+  padding: var(--frame-edge-y) var(--frame-edge-x);
+}
+
+// No grey bounce area past the page on Mac trackpads
+html {
+  overscroll-behavior-y: none;
 }
 
 main.page-framed {
