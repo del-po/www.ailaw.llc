@@ -95,9 +95,12 @@
 }
 
 .sr-only {
+  // display: block, or the table keeps its full height and stretches the page
   position: absolute;
+  display: block;
   width: 1px;
   height: 1px;
+  margin: -1px;
   overflow: hidden;
   clip-path: inset(50%);
 }

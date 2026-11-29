@@ -271,10 +271,17 @@ textarea {
 }
 
 /* ---------- Helpers ---------- */
+// display: block matters for tables: a table ignores height and overflow, so
+// a hidden data table kept its full height and stretched the page below the
+// footer (the admin charts' tables for screen readers)
 .visually-hidden {
   position: absolute;
+  display: block;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
