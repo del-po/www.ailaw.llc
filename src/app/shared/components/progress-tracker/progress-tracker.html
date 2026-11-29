@@ -22,7 +22,13 @@
 
   <!-- ---------- Overall ---------- -->
   <div class="overall">
-    <span class="overall-label">Overall progress</span>
+    <span class="overall-label">
+      @if (p.cycle) {
+        {{ p.cycle + '-01' | date: 'MMMM y' }}
+      } @else {
+        Overall progress
+      }
+    </span>
     <span class="overall-value">{{ p.percent }}%</span>
   </div>
   <div class="bar" [class.is-blocked]="p.blocked" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.percent">
@@ -41,6 +47,9 @@
       · the estimate is not a guaranteed date
     }
   </p>
+  @if (p.awaitingPayment) {
+    <p class="notice">All steps are done. The order closes once it is paid.</p>
+  }
 
   <!-- ---------- Checklist ---------- -->
   @if (p.steps.length) {
@@ -142,5 +151,23 @@
         </li>
       }
     </ol>
+  }
+
+  <!-- ---------- Earlier months (ongoing services) ---------- -->
+  @if (p.cycles.length) {
+    <h3 class="title">Earlier months</h3>
+    <ul class="months">
+      @for (c of p.cycles; track c.cycle) {
+        <li>
+          <span class="label">{{ c.cycle + '-01' | date: 'MMMM y' }}</span>
+          <span class="meta">
+            {{ c.done }} of {{ c.total }} steps
+            @if (c.completedAt) {
+              · completed {{ c.completedAt | date: 'MMM d' }}
+            }
+          </span>
+        </li>
+      }
+    </ul>
   }
 </section>

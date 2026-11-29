@@ -18,6 +18,7 @@ import { publicUrl, savePicture } from '../../core/files.js';
 import { CHECKOUT_FIELDS, FIELD_RULES } from '../../core/orders.js';
 import { pluginRecords } from '../../core/loader.js';
 import { CAPABILITIES, cleanWorkflow } from '../../core/workflow.js';
+import { eventList } from '../../core/events.js';
 import { clientByUid, forget, priceOf, recordPrice, serviceBySlug, services, setting } from '../../core/records.js';
 
 const STATUSES = { active: 'Active', inactive: 'Inactive', draft: 'Draft' };
@@ -230,14 +231,20 @@ async function getWorkflow(slug) {
     workflow: Array.isArray(s.workflow) ? s.workflow : [],
     pluginSteps: plugin?.steps || [],
     capabilities: CAPABILITIES,
+    // What steps can wait for (core/events.js), and whether the steps repeat monthly
+    events: eventList(),
+    cycle: s.cycle === 'monthly' ? 'monthly' : '',
   };
 }
 
 // Orders already placed keep their own copy of the steps they started with
-async function setWorkflow(slug, steps) {
+// cycle: 'monthly' for an ongoing service (its steps repeat every month), or ''
+async function setWorkflow(slug, steps, cycle) {
   const s = (await allServices()).find((x) => x.serviceId === String(slug || ''));
   if (!s) throw new ApiError('SERVICE_NOT_FOUND');
-  await db.doc('Services/' + s.id).update({ workflow: cleanWorkflow(steps), updatedAt: now() });
+  const changes = { workflow: cleanWorkflow(steps), updatedAt: now() };
+  if (cycle !== undefined) changes.cycle = cycle === 'monthly' ? 'monthly' : '';
+  await db.doc('Services/' + s.id).update(changes);
   forget('services');
   return getWorkflow(s.serviceId);
 }
@@ -407,7 +414,7 @@ export default {
       'services:delete': (caller, data) => archiveService(data.id),
       'services:image': (caller, data) => uploadImage(data.id, data.file),
       'workflow:get': (caller, data) => getWorkflow(data.slug),
-      'workflow:set': (caller, data) => setWorkflow(data.slug, data.steps),
+      'workflow:set': (caller, data) => setWorkflow(data.slug, data.steps, data.cycle),
       'categories:list': async () => (await categoryList()).map(toAdminCategory),
       'categories:create': (caller, data) => createCategory(data.data || data),
       'categories:update': (caller, data) => updateCategory(data.id, data.data || {}),

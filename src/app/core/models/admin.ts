@@ -334,12 +334,21 @@ export interface WorkflowStep {
   config: StepConfig;
 }
 
+// Something a step can wait for, so it ticks itself (functions/core/events.js)
+export interface WorkflowEvent {
+  key: string;
+  label: string;
+  service: string; // the plugin it belongs to, '' = any service
+}
+
 export interface ServiceWorkflow {
   slug: string;
   name: string;
   plugin: string;
   workflow: WorkflowStep[];
   pluginSteps: WorkflowStep[];
+  events: WorkflowEvent[];
+  cycle: '' | 'monthly'; // monthly: an ongoing service, its steps repeat every month
   capabilities: string[];
 }
 

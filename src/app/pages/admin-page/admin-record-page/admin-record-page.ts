@@ -11,7 +11,7 @@ import { AdminFileBrowser } from '../admin-file-browser/admin-file-browser';
 import { AdminRecordForm } from '../admin-record-form/admin-record-form';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 
-type Tab = 'details' | 'files' | 'orders' | 'work' | 'prices' | 'assignments' | 'tool';
+type Tab = 'details' | 'files' | 'orders' | 'work' | 'prices' | 'assignments' | 'tool' | 'steps';
 
 // The service tool shown inside a service's page, by the service's plugin
 const TOOLS: Record<string, string> = { 'small-business-declarations': '1% Declarations' };
@@ -21,9 +21,11 @@ const TOOLS: Record<string, string> = { 'small-business-declarations': '1% Decla
 // order's work, a service's price history and tool (1% Declarations), a
 // lawyer's assignments. "new" as the id makes a new record; a new order is
 // placed with the order form (prices, agreement, emails), not the editor.
+import { AdminWorkflowEditor } from '../admin-workflow-editor/admin-workflow-editor';
+
 @Component({
   selector: 'app-admin-record-page',
-  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser, AdminDeclarationsPage],
+  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser, AdminDeclarationsPage, AdminWorkflowEditor],
   templateUrl: './admin-record-page.html',
   styleUrl: './admin-record-page.scss',
 })
@@ -56,6 +58,8 @@ export class AdminRecordPage {
   protected readonly record = computed(() => this.detail()?.record ?? null);
   protected readonly values = computed<Record<string, FieldValue>>(() => this.record()?.values ?? {});
   protected readonly related = computed(() => this.detail()?.related ?? {});
+  // The service's slug, which its workflow is kept under
+  protected readonly slug = computed(() => String(this.values()['serviceId'] ?? ''));
   protected readonly tool = computed(() => TOOLS[String(this.values()['plugin'] ?? '')] ?? '');
 
   // The tabs this record has
@@ -63,6 +67,8 @@ export class AdminRecordPage {
     const list: { key: Tab; label: string }[] = [{ key: 'details', label: 'Details' }];
     if (this.creating()) return list;
     const r = this.related();
+    // A service's steps: what every new order of it runs, and how each completes
+    if (this.kind === 'services') list.push({ key: 'steps', label: 'Steps' });
     if (this.kind === 'services' && this.tool()) list.push({ key: 'tool', label: this.tool() });
     if (r.folder !== undefined && this.kind !== 'services') list.push({ key: 'files', label: 'Files' });
     if (r.orders) list.push({ key: 'orders', label: `Orders (${r.orders.length})` });

@@ -133,6 +133,14 @@
   }
 
   @switch (tab()) {
+    @case ('steps') {
+      @if (slug()) {
+        <app-admin-workflow-editor [slug]="slug()" (closed)="pick('details')" />
+      } @else {
+        <p class="empty">Save the service first.</p>
+      }
+    }
+
     @case ('files') {
       @if (related().folder) {
         <app-admin-file-browser [root]="related().folder!" />

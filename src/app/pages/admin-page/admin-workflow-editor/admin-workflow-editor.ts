@@ -7,7 +7,7 @@ import { adminErrorMessage } from '../admin-links';
 
 // Settings the editor has its own controls for; anything else a step carries
 // (e.g. calculate's base, rate, output) is edited as JSON
-const KNOWN = ['needsFile', 'needsApproval', 'dueDays', 'email', 'weight', 'estimateDays', 'optional'];
+const KNOWN = ['needsFile', 'needsApproval', 'dueDays', 'email', 'weight', 'estimateDays', 'optional', 'event'];
 
 // A row being edited: the step, plus its extra settings as text
 interface Draft extends WorkflowStep {
@@ -15,8 +15,13 @@ interface Draft extends WorkflowStep {
 }
 
 // The workflow of one service: the steps every new order of it runs, in
-// order. AI Law's own steps (chat) do a kind of work; a lawyer's step waits
-// for a lawyer, optionally with a deadline and AI Law's approval.
+// order. Each step says when it is done ("Completes when"):
+//   lawyer       a lawyer (or admin) marks it done
+//   lawyer:file  a lawyer uploads the result, which goes to the client
+//   event:<key>  it ticks itself when that happens in the system, e.g. the
+//                month's income is reported (functions/core/events.js)
+//   run:<kind>   AI Law's own built-in action (collect, payment, calculate, deliver)
+// An ongoing service's steps repeat every month (cycle).
 @Component({
   selector: 'app-admin-workflow-editor',
   imports: [Shape],
@@ -35,6 +40,7 @@ export class AdminWorkflowEditor {
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
+  protected readonly monthly = signal(false);
 
   constructor() {
     queueMicrotask(() => this.load());
@@ -44,10 +50,36 @@ export class AdminWorkflowEditor {
     try {
       const data = await this.admin.getWorkflow(this.slug());
       this.data.set(data);
+      this.monthly.set(data.cycle === 'monthly');
       this.steps.set(data.workflow.map((s) => this.draft(s)));
     } catch (error) {
       this.error.set(adminErrorMessage(error));
     }
+  }
+
+  // ---------- "Completes when" ----------
+
+  protected completes(step: Draft): string {
+    if (step.owner === 'lawyer') return step.config.needsFile ? 'lawyer:file' : 'lawyer';
+    if (step.capability === 'event') return 'event:' + String(step.config['event'] ?? '');
+    return 'run:' + step.capability;
+  }
+
+  protected setCompletes(i: number, value: string): void {
+    this.steps.update((list) =>
+      list.map((s, n) => {
+        if (n !== i) return s;
+        const config = { ...s.config };
+        delete config['event'];
+        if (value === 'lawyer' || value === 'lawyer:file') {
+          return { ...s, owner: 'lawyer', capability: 'task', config: { ...config, needsFile: value === 'lawyer:file' } };
+        }
+        if (value.startsWith('event:')) {
+          return { ...s, owner: 'chat', capability: 'event', config: { ...config, event: value.slice(6), needsFile: false, needsApproval: false } };
+        }
+        return { ...s, owner: 'chat', capability: value.slice(4), config: { ...config, needsFile: false, needsApproval: false } };
+      }),
+    );
   }
 
   private draft(step: WorkflowStep): Draft {
@@ -63,6 +95,7 @@ export class AdminWorkflowEditor {
         needsApproval: config.needsApproval === true,
         dueDays: Number(config.dueDays) || 0,
         email: config.email !== false,
+        ...(step.capability === 'event' ? { event: String(config['event'] ?? '') } : {}),
         weight: Number(config.weight) > 0 ? Number(config.weight) : 1,
         estimateDays: Number(config.estimateDays) || 0,
         optional: config.optional === true,
@@ -135,7 +168,7 @@ export class AdminWorkflowEditor {
     this.error.set(null);
     this.notice.set(null);
     try {
-      const data = await this.admin.setWorkflow(this.slug(), steps);
+      const data = await this.admin.setWorkflow(this.slug(), steps, this.monthly() ? 'monthly' : '');
       this.data.set(data);
       this.steps.set(data.workflow.map((s) => this.draft(s)));
       this.notice.set(

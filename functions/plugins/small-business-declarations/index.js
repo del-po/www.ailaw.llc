@@ -62,6 +62,8 @@ import {
 import { deliver, methodOf, monthName } from './delivery.js';
 import { CURRENCIES, gelRate } from './rates.js';
 import { sendMessage } from './telegram-api.js';
+// The steps of the service's workflow that tick themselves
+import './events.js';
 
 export { handleUpdate } from './telegram.js';
 

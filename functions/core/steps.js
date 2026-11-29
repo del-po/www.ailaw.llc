@@ -1,11 +1,19 @@
 // ==========================================================
 // Core: the step runner
-// An order made from a plugin gets its own copy of the plugin's steps
-// (Orders/{AIL-…}/Steps), so later edits to the plugin don't change orders
-// already running. advance() runs the steps in order until one has to wait:
+// An order gets its own copy of its service's steps (Orders/{AIL-…}/Steps),
+// so later edits to the service don't change orders already running.
+// advance() runs the steps in order until one has to wait:
 //   - for the payment (await_payment)
 //   - for a lawyer (owner "lawyer": it waits in the admin's task desk)
-// or until the last step is done, which completes the order.
+//   - for something to happen (capability "event": core/events.js)
+// When the last step is done:
+//   - a one-off order is completed once it is also paid (until then it
+//     waits, finished, for the payment: the on-paid job completes it)
+//   - an ongoing order (its service repeats monthly: Services.cycle =
+//     'monthly') starts the next month's copy of the same steps, once that
+//     month has come; it never completes by itself
+// An ongoing order keeps its steps template (order.workflow) and gets one
+// set of steps per month (step.cycle = 'yyyy-MM', ids 'yyyy-MM-01' …).
 //
 // Step statuses: waiting → active → done; also
 //   review   a lawyer's result waiting for AI Law's approval (config.needsApproval)
@@ -25,8 +33,8 @@
 // Plugins may add their own with registerCapabilities().
 // ==========================================================
 
-import { ApiError, db, log, now, parseJson } from './app.js';
-import { orderByNumber, orderSteps, setting } from './records.js';
+import { ApiError, db, formatDate, log, now, parseJson } from './app.js';
+import { orderByNumber, orderSteps, serviceBySlug, setting } from './records.js';
 import { readFile } from './files.js';
 import { sendMail } from './send.js';
 import { refreshProgress } from './progress.js';
@@ -42,29 +50,62 @@ const isUrl = (v) => /^https?:\/\/\S+$/.test(String(v || ''));
 const isFile = (v) => String(v || '').startsWith('file:');
 const pad = (n) => String(n).padStart(2, '0');
 
-// Copies the plugin's steps into the order, then runs them
-export async function startSteps(orderNumber, steps, env) {
+// ---------- Months (ongoing services) ----------
+
+const monthOf = (date) => formatDate(date, 'yyyy-MM');
+
+function nextMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+// The first month an ongoing order works on: the month it was placed, or
+// last month for an order placed earlier (its steps were added later)
+function firstMonth(order) {
+  const placed = monthOf(order.createdAt?.toDate?.() || order.createdAt || now());
+  const [y, m] = monthOf(now()).split('-').map(Number);
+  const last = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  return placed > last ? placed : last;
+}
+
+// Copies the service's steps into the order, then runs them. cycle: the
+// month, for the next month of an ongoing order.
+export async function startSteps(orderNumber, steps, env, cycle = '') {
   if (!steps?.length) return;
-  const batch = db.batch();
-  steps
+  const order = await orderByNumber(orderNumber);
+  if (!order) return;
+  const service = order.serviceId ? await serviceBySlug(order.serviceId) : null;
+  const monthly = order.cycle === 'monthly' || service?.cycle === 'monthly';
+  const month = monthly ? cycle || firstMonth(order) : '';
+  const template = steps
     .slice()
     .sort((a, b) => a.stepNo - b.stepNo)
-    .forEach((s) => {
-      batch.set(db.doc(`Orders/${orderNumber}/Steps/${pad(s.stepNo)}`), {
-        stepNo: Number(s.stepNo),
-        stepId: s.stepId || '',
-        owner: s.owner || 'chat',
-        capability: s.capability || '',
-        clientLabel: s.clientLabel || '',
-        lawyerTask: s.lawyerTask || '',
-        config: parseJson(s.config, {}),
-        status: 'waiting',
-        result: '',
-        note: '',
-        dueAt: null,
-        updatedAt: now(),
-      });
+    .map((s) => ({
+      stepNo: Number(s.stepNo),
+      stepId: s.stepId || '',
+      owner: s.owner || 'chat',
+      capability: s.capability || '',
+      clientLabel: s.clientLabel || '',
+      lawyerTask: s.lawyerTask || '',
+      config: parseJson(s.config, {}),
+    }));
+  if (monthly) {
+    if ((await orderSteps(orderNumber, { allCycles: true })).some((s) => s.cycle === month)) return;
+    if (order.cycle !== 'monthly') await db.doc('Orders/' + orderNumber).update({ cycle: 'monthly', workflow: template });
+  }
+  const batch = db.batch();
+  template.forEach((s) => {
+    const id = (month ? month + '-' : '') + pad(s.stepNo);
+    batch.set(db.doc(`Orders/${orderNumber}/Steps/${id}`), {
+      ...s,
+      ...(month ? { cycle: month } : {}),
+      status: 'waiting',
+      result: '',
+      note: '',
+      dueAt: null,
+      updatedAt: now(),
     });
+  });
   await batch.commit();
   await advance(orderNumber, env);
 }

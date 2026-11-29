@@ -83,8 +83,8 @@ export class AdminService {
     return this.call('workflow:get', { slug });
   }
 
-  setWorkflow(slug: string, steps: WorkflowStep[]): Promise<ServiceWorkflow> {
-    return this.call('workflow:set', { slug, steps });
+  setWorkflow(slug: string, steps: WorkflowStep[], cycle?: '' | 'monthly'): Promise<ServiceWorkflow> {
+    return this.call('workflow:set', { slug, steps, cycle });
   }
 
   // ---------- Categories ----------

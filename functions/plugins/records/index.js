@@ -58,7 +58,7 @@ const KINDS = {
     title: (r) => r.name || r.id,
     remove: 'hard',
     columns: ['name', 'category', 'price', 'status'],
-    system: ['serviceId', 'number', 'createdAt', 'updatedAt'],
+    system: ['serviceId', 'number', 'createdAt', 'updatedAt', 'workflow', 'cycle'],
     own: { image: 'Uploaded with the picture button' },
   },
   clients: {

@@ -11,6 +11,8 @@
 //   daily        retries what failed (folders, agreements, emails), moves
 //                paid orders on, and reminds lawyers of deadlines due
 //                within a day
+//   declarationsMonthChanged  a 1% declarations month changed (income,
+//                tax, delivery): the client's waiting steps tick
 //   declarationsBot  the 1% declarations Telegram bot: Telegram sends every
 //                message here (webhook); /setup connects the bot to it
 // Each door lists the plugin code it may load; switching a plugin off or on
@@ -18,7 +20,7 @@
 // ==========================================================
 
 import { createHash } from 'node:crypto';
-import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { db, log } from '../core/app.js';
@@ -28,6 +30,7 @@ import { docs, refreshCompany } from '../core/records.js';
 import { advance, resumePaid } from '../core/steps.js';
 import { OPEN_STATUSES } from '../core/assignment.js';
 import { notify } from '../core/notify.js';
+import { nudge, nudgeAll } from '../core/events.js';
 import accounts from '../plugins/accounts/index.js';
 import adminAssistant from '../plugins/admin-assistant/index.js';
 import admins from '../plugins/admins/index.js';
@@ -129,6 +132,30 @@ export const onOrderPaid = onDocumentUpdated(
   },
 );
 
+// ---------- 1% declarations: a month changed ----------
+
+// Income reported, tax entered, declaration sent — however it happened:
+// the client's orders whose steps wait for it tick (core/events.js)
+export const declarationsMonthChanged = onDocumentWritten(
+  {
+    document: 'ServiceTools/SmallBusinessDeclarations/Clients/{key}/Months/{month}',
+    database: 'ailaw',
+    region: 'europe-west1',
+    secrets: Object.values(SECRETS),
+  },
+  async (event) => {
+    try {
+      const client = (await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()).data();
+      if (!client?.clientId) return;
+      await refreshCompany();
+      await loadPlugins('client', CLIENT);
+      await nudge({ clientId: client.clientId }, jobEnvironment());
+    } catch (err) {
+      await log('declarationsMonthChanged', err);
+    }
+  },
+);
+
 // ---------- Daily ----------
 
 export const daily = onSchedule(
@@ -154,6 +181,8 @@ export const daily = onSchedule(
       }
     }
     await resumePaid(env);
+    // Steps waiting for events, and ongoing orders whose next month has come
+    await nudgeAll(env);
     await remindDeadlines(open, env);
   },
 );

@@ -41,6 +41,11 @@ export interface ProgressView {
   estimatedCompletion: string; // expected, never a promise; '' = unknown
   updatedAt: string;
   steps: ProgressStep[];
+  // An ongoing service: the month these steps are for ('yyyy-MM'), and earlier months
+  cycle: string;
+  cycles: { cycle: string; done: number; total: number; completedAt: string }[];
+  // Every step is done; the order closes once it is paid
+  awaitingPayment: boolean;
 }
 
 // The short form kept on the order, for lists

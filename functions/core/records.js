@@ -140,9 +140,15 @@ export async function orderById(orderId) {
   return snap.empty ? null : data(snap.docs[0]);
 }
 
-export async function orderSteps(orderNumber) {
+// The order's steps. An ongoing (monthly) order keeps a set of steps per
+// month (each step has cycle: 'yyyy-MM'): only the latest month's are
+// returned, unless allCycles.
+export async function orderSteps(orderNumber, { allCycles = false } = {}) {
   const snap = await db.collection(`Orders/${orderNumber}/Steps`).orderBy('stepNo').get();
-  return all(snap);
+  const list = all(snap);
+  if (allCycles) return list;
+  const cycles = list.map((s) => s.cycle).filter(Boolean).sort();
+  return cycles.length ? list.filter((s) => s.cycle === cycles.at(-1)) : list;
 }
 
 export async function orderItems(orderNumber) {

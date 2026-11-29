@@ -1,8 +1,9 @@
 <div class="editor">
   <h2 class="block-title">Workflow · {{ data()?.name || slug() }}</h2>
   <p class="small">
-    The steps every new order of this service runs, in order. AI Law’s steps run by themselves; a
-    lawyer’s step waits in Review until it is done. Orders already placed keep their own steps.
+    The steps every new order of this service runs, in order. Each step completes by itself when
+    its event happens, or when a lawyer marks it done or uploads the result. The order closes when
+    every step is done and it is paid. Orders already placed keep their own steps.
   </p>
 
   @if (error()) {
@@ -13,6 +14,10 @@
   }
 
   @if (data(); as d) {
+    <label class="check monthly">
+      <input type="checkbox" [checked]="monthly()" (change)="monthly.set($any($event.target).checked)" />
+      <span>Ongoing service: the steps repeat every month (e.g. 1% declarations)</span>
+    </label>
     @if (!steps().length && d.pluginSteps.length) {
       <p class="small">
         No workflow yet: chat orders run the {{ d.plugin }} plugin’s
@@ -37,34 +42,32 @@
                 />
               </app-shape>
             </label>
-            <label class="field">
-              <span class="field-label">Who does it</span>
+            <label class="field grow">
+              <span class="field-label">Completes when</span>
               <app-shape class="field-box" name="field">
-                <select #owner (change)="set(i, 'owner', $any(owner.value))">
-                  <option value="chat" [selected]="step.owner === 'chat'">AI Law</option>
-                  <option value="lawyer" [selected]="step.owner === 'lawyer'">A lawyer</option>
+                <select #done (change)="setCompletes(i, done.value)">
+                  <optgroup label="A lawyer">
+                    <option value="lawyer" [selected]="completes(step) === 'lawyer'">A lawyer (or admin) marks it done</option>
+                    <option value="lawyer:file" [selected]="completes(step) === 'lawyer:file'">A lawyer uploads the result · it goes to the client</option>
+                  </optgroup>
+                  <optgroup label="By itself, when this happens">
+                    @for (e of d.events; track e.key) {
+                      <option [value]="'event:' + e.key" [selected]="completes(step) === 'event:' + e.key">{{ e.label }}</option>
+                    }
+                  </optgroup>
+                  <optgroup label="AI Law does it">
+                    @for (c of d.capabilities; track c) {
+                      @if (c !== 'task' && c !== 'event') {
+                        <option [value]="'run:' + c" [selected]="completes(step) === 'run:' + c">{{ labels[c] || c }}</option>
+                      }
+                    }
+                    @if (step.owner === 'chat' && step.capability !== 'event' && !d.capabilities.includes(step.capability)) {
+                      <option [value]="'run:' + step.capability" selected>{{ step.capability }}</option>
+                    }
+                  </optgroup>
                 </select>
               </app-shape>
             </label>
-            @if (step.owner === 'chat') {
-              <label class="field">
-                <span class="field-label">What it does</span>
-                <app-shape class="field-box" name="field">
-                  <select #kind (change)="set(i, 'capability', kind.value)">
-                    @for (c of d.capabilities; track c) {
-                      @if (c !== 'task') {
-                        <option [value]="c" [selected]="step.capability === c">
-                          {{ labels[c] || c }}
-                        </option>
-                      }
-                    }
-                    @if (!d.capabilities.includes(step.capability)) {
-                      <option [value]="step.capability" selected>{{ step.capability }}</option>
-                    }
-                  </select>
-                </app-shape>
-              </label>
-            }
             <span class="step-tools">
               <button
                 type="button"
@@ -149,15 +152,6 @@
               />
             </label>
             @if (step.owner === 'lawyer') {
-              <label class="check">
-                <input
-                  #file
-                  type="checkbox"
-                  [checked]="step.config.needsFile"
-                  (change)="setConfig(i, 'needsFile', file.checked)"
-                />
-                <span>Needs a file</span>
-              </label>
               <label class="check">
                 <input
                   #approval

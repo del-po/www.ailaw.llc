@@ -134,8 +134,21 @@ const STATUS = {
 export async function progressView(order, steps, audience) {
   const summary = calculate(order, steps);
   const last = steps.reduce((t, s) => Math.max(t, toDate(s.updatedAt)?.getTime() || 0), 0);
+  // An ongoing order: this month's steps, and how earlier months went
+  const monthly = order.cycle === 'monthly';
+  const earlier = monthly ? await pastCycles(order.orderNumber, steps[0]?.cycle || '') : [];
   return {
     ...summary,
+    cycle: monthly ? steps[0]?.cycle || '' : '',
+    cycles: earlier,
+    // The work is done, the order waits for its payment to close
+    awaitingPayment:
+      !monthly &&
+      summary.total > 0 &&
+      summary.done === summary.total &&
+      order.orderStatus !== 'completed' &&
+      order.paymentStatus !== 'paid' &&
+      Number(order.total) > 0,
     deadline: iso(order.dueAt),
     estimatedCompletion: iso(await estimate(order, steps)),
     updatedAt: last ? new Date(last).toISOString() : iso(order.updatedAt),
@@ -164,6 +177,23 @@ export async function progressView(order, steps, audience) {
           })),
       })),
   };
+}
+
+// Earlier months of an ongoing order, newest first: { cycle, done, total, completedAt }
+async function pastCycles(orderNumber, current) {
+  const all = await orderSteps(orderNumber, { allCycles: true });
+  const months = [...new Set(all.map((s) => s.cycle).filter((c) => c && c !== current))].sort().reverse();
+  return months.map((cycle) => {
+    const list = counted(all.filter((s) => s.cycle === cycle));
+    const done = list.filter((s) => s.status === 'done');
+    const finished = done.reduce((t, s) => Math.max(t, toDate(s.completedAt)?.getTime() || 0), 0);
+    return {
+      cycle,
+      done: done.length,
+      total: list.length,
+      completedAt: done.length === list.length && finished ? new Date(finished).toISOString() : '',
+    };
+  });
 }
 
 // ---------- Changes by a lawyer or an admin ----------
