@@ -38,8 +38,10 @@ export class LoginPage {
 
     try {
       await signIn();
-      // Staff always start in their Workspace
-      const next = this.auth.isStaff()
+      // Lawyers start in their Workspace, admins (even if also lawyers) in the panel
+      const next = this.auth.isAdmin()
+        ? '/admin'
+        : this.auth.lawyerOnly()
         ? '/workspace'
         : this.auth.needsVerification()
           ? '/verify-email'

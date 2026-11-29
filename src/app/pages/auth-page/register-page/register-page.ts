@@ -39,7 +39,9 @@ export class RegisterPage {
     try {
       await action();
       // "Continue with Google" by an approved lawyer goes to their Workspace
-      const next = this.auth.isStaff()
+      const next = this.auth.isAdmin()
+        ? '/admin'
+        : this.auth.lawyerOnly()
         ? '/workspace'
         : this.auth.needsVerification()
           ? '/verify-email'

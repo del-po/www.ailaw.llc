@@ -62,6 +62,9 @@
           <span class="me-code">{{ me()?.lawyerId }} · Profile</span>
         </span>
       </button>
+      @if (isAdmin()) {
+        <a class="sign-out" routerLink="/admin">Admin panel</a>
+      }
       <button type="button" class="sign-out" (click)="signOut()">Log out</button>
     </div>
   </aside>

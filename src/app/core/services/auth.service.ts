@@ -9,8 +9,10 @@ import { ProfileApiError, ProfileService } from './profile.service';
 type FirebaseSdk = typeof import('./firebase-sdk');
 
 // Firebase signs people in; the Profiles API keeps their row in the Clients sheet.
-// Staff (lawyers) carry { staff: true, lawyerId } on their login instead and get
-// no client row: they work in the Workspace.
+// Staff (lawyers) carry { staff: true, lawyerId } on their login. A lawyer-only
+// login gets no client record and works only in the Workspace; a login that
+// also has a client record (e.g. an admin who is also a lawyer) keeps every
+// role: lawyerOnly() tells the two apart.
 // Firebase runs in the browser only: on the server nobody is signed in.
 @Service()
 export class AuthService {
@@ -26,6 +28,9 @@ export class AuthService {
 
   // Set when an admin approves their lawyer application
   readonly isStaff = signal(false);
+  // Staff with no client record: the Workspace is their whole site
+  readonly lawyerOnly = computed(() => this.isStaff() && !this.profile());
+  readonly isAdmin = computed(() => this.profile()?.Role === 'admin');
   readonly lawyerId = signal<string | null>(null);
 
   // False until Firebase has said whether someone is signed in
@@ -60,6 +65,9 @@ export class AuthService {
           if (!user) this.profile.set(null);
           // Known before the guards run, so staff land in the Workspace
           await this.loadStaff().catch(() => undefined);
+          // Staff skip the profile sync; one that is also a client or admin
+          // still has a record, and that keeps their other roles open
+          if (user && this.isStaff()) await this.loadProfile().catch(() => undefined);
           this.ready.set(true);
           resolve();
         }),
@@ -96,7 +104,7 @@ export class AuthService {
 
   // Where someone goes right after signing in
   homeUrl(): string {
-    return this.isStaff() ? '/workspace' : '/profile';
+    return this.lawyerOnly() ? '/workspace' : this.isAdmin() ? '/admin' : '/profile';
   }
 
   async register(name: string, email: string, password: string): Promise<void> {
@@ -249,7 +257,11 @@ export class AuthService {
   // failure doesn't block the sign-in and is retried at the next one.
   // Staff have no client row.
   private async syncProfile(data = {}): Promise<void> {
-    if (this.isStaff()) return;
+    if (this.isStaff()) {
+      // No record is made for a lawyer; an existing one (client, admin) is read
+      await this.loadProfile(true).catch(() => undefined);
+      return;
+    }
     try {
       // The first visit's source goes along; only a new client record keeps it
       const profile = await firstValueFrom(

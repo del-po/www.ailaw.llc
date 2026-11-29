@@ -26,12 +26,13 @@ export class App {
     // Where this visitor first came from, for Analytics (core/services/first-visit.ts)
     afterNextRender(() => rememberFirstVisit());
 
-    // A lawyer login works only in the Workspace: any other page sends them back there
+    // A lawyer-only login works only in the Workspace: any other page sends
+    // them back there. Lawyers who are also clients or admins go anywhere.
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(async (e) => {
         await this.auth.whenReady();
-        if (this.auth.isStaff() && !STAFF_PAGES.test(e.urlAfterRedirects)) {
+        if (this.auth.lawyerOnly() && !STAFF_PAGES.test(e.urlAfterRedirects)) {
           await this.router.navigateByUrl('/workspace', { replaceUrl: true });
         }
       });

@@ -8,7 +8,7 @@ import {
   ElementRef,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { authErrorMessage } from '../../core/services/auth-errors';
 import { readUpload } from '../../core/services/read-upload';
@@ -25,12 +25,14 @@ import { formatMessage } from '../chat-page/format-message';
 // chat, delivery) or the lawyer's own profile and earnings.
 @Component({
   selector: 'app-workspace-page',
-  imports: [DatePipe, DecimalPipe, Shape, ChatInput, ActionCard],
+  imports: [DatePipe, DecimalPipe, Shape, ChatInput, ActionCard, RouterLink],
   templateUrl: './workspace-page.html',
   styleUrl: './workspace-page.scss',
 })
 export class WorkspacePage {
   private readonly auth = inject(AuthService);
+  // An admin who is also a lawyer gets a way back to the panel
+  protected readonly isAdmin = this.auth.isAdmin;
   protected readonly workspace = inject(WorkspaceService);
   private readonly router = inject(Router);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
