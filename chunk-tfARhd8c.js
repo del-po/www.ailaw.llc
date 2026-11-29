@@ -1,1 +1,0 @@
-import{n as Dt,r as ye,t as Bt}from"./chunk-Qdw-hoCR.js";import"./chunk-Dv16rZs-.js";import"./chunk-DSC541i2.js";import"./chunk-B5-uFTgV.js";import"./chunk-4_gBoSkm.js";import"./chunk-CJtOKSlT.js";import"./main-L2B7AGZA.js";export{ye as AdminOrderPage};
