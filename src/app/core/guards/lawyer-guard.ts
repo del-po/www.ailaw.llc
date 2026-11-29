@@ -6,7 +6,9 @@ import { AuthService } from '../services/auth.service';
 // to its own Home instead. The Workspace is the lawyer's whole site; only
 // the legal pages and sign-in pages stay open to them.
 export const notLawyerGuard: CanActivateFn = async () => {
+  // inject() works only before the first await
   const auth = inject(AuthService);
+  const router = inject(Router);
   await auth.whenReady();
-  return auth.isStaff() ? inject(Router).createUrlTree(['/workspace']) : true;
+  return auth.isStaff() ? router.createUrlTree(['/workspace']) : true;
 };
