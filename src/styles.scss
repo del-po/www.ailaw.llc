@@ -322,6 +322,17 @@ div.page:has(> main.page-framed) {
   padding: var(--frame-edge-y) var(--frame-edge-x);
 }
 
+// A page made of the panel layout (admin, client profile, lawyer profile):
+// its parts (header if any, the panel, footer) stacked with the frame gap
+.panel-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--frame-edge-y) var(--frame-edge-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--frame-gap);
+}
+
 // No grey bounce area past the page on Mac trackpads
 html {
   overscroll-behavior-y: none;

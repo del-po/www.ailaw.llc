@@ -2,10 +2,10 @@
 @use 'page' as *;
 
 // ==========================================================
-// Panel layout: the framework of the admin panel, the lawyer's Workspace
-// and the client's profile. Header, the panel, footer as interlocking
-// framed panels; in the panel a black sidebar (brand, who is signed in,
-// the menu, Log Out) and the main area where the open page shows.
+// Panel layout: the framework of the admin panel, the lawyer's profile
+// and the client's profile: a black sidebar (brand, who is signed in, the
+// menu, Log Out) and the main area where the open page shows. Header and
+// footer are their own components, placed around it by each layout.
 // The sidebar is black in both themes; the main area is white (matte
 // black in the dark theme), or always white with `light` (admin).
 // ==========================================================
@@ -30,17 +30,6 @@
   @include below(tablet) {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-// ---------- The page: header, panel, footer as interlocking framed panels ----------
-
-.panel-page {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--frame-edge-y) var(--frame-edge-x);
-  display: flex;
-  flex-direction: column;
-  gap: var(--frame-gap);
 }
 
 // ---------- Sidebar ----------

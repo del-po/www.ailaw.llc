@@ -2,18 +2,20 @@ import { Component, afterNextRender, computed, inject, signal } from '@angular/c
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { WorkspaceService } from '../../../core/services/workspace.service';
+import { Footer } from '../../../shared/components/footer/footer';
 import {
   PanelLayout,
   PanelNavItem,
   PanelPerson,
 } from '../../../shared/components/panel-layout/panel-layout';
 
-// The lawyer's profile pages in the shared panel layout: the lawyer and
-// their menu in the sidebar, the open page in the main area. The Workspace
+// The lawyer's profile pages in the shared panel layout, with no header (the
+// lawyers' site has none) and the footer: the lawyer and their menu in the
+// sidebar, the open page in the main area. The Workspace
 // itself (the chat, /workspace) is not here; the brand leads back to it.
 @Component({
   selector: 'app-workspace-layout',
-  imports: [RouterOutlet, PanelLayout],
+  imports: [RouterOutlet, PanelLayout, Footer],
   templateUrl: './workspace-layout.html',
   styleUrl: './workspace-layout.scss',
 })
@@ -29,13 +31,13 @@ export class WorkspaceLayout {
     { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
+    { label: 'AI Assistant', link: '/workspace', icon: 'chat', exact: true },
     {
       label: 'Notifications',
       link: '/workspace/notifications',
       icon: 'bell',
       count: this.workspace.unread(),
     },
-    { label: 'AI Assistant', link: '/workspace', icon: 'chat', exact: true },
   ]);
 
   protected readonly person = computed<PanelPerson>(() => {

@@ -1,9 +1,13 @@
-<app-panel-layout
-  brandLink="/admin/analytics"
-  [items]="items()"
-  [person]="person()"
-  light
-  (signOut)="signOut()"
->
-  <router-outlet />
-</app-panel-layout>
+<div class="panel-page">
+  <app-header />
+  <app-panel-layout
+    brandLink="/admin/analytics"
+    [items]="items()"
+    [person]="person()"
+    light
+    (signOut)="signOut()"
+  >
+    <router-outlet />
+  </app-panel-layout>
+  <app-footer />
+</div>

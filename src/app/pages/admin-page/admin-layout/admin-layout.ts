@@ -6,6 +6,8 @@ import { AdminRecordsService } from '../../../core/services/admin-records.servic
 import { AdminService } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { OrderService } from '../../../core/services/order.service';
+import { Header } from '../../../shared/components/header/header';
+import { Footer } from '../../../shared/components/footer/footer';
 import {
   PanelLayout,
   PanelNavItem,
@@ -20,7 +22,7 @@ import { ADMIN_NAV, NavCount } from '../admin-links';
 // every request.
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, PanelLayout],
+  imports: [RouterOutlet, PanelLayout, Header, Footer],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })

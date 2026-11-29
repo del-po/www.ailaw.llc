@@ -2,6 +2,8 @@ import { Component, afterNextRender, computed, inject, signal } from '@angular/c
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
+import { Header } from '../../../shared/components/header/header';
+import { Footer } from '../../../shared/components/footer/footer';
 import { PanelLayout, PanelPerson } from '../../../shared/components/panel-layout/panel-layout';
 import { PROFILE_NAV } from '../profile-links';
 
@@ -10,7 +12,7 @@ import { PROFILE_NAV } from '../profile-links';
 // client's record once, for every page.
 @Component({
   selector: 'app-profile-layout',
-  imports: [RouterOutlet, PanelLayout],
+  imports: [RouterOutlet, PanelLayout, Header, Footer],
   templateUrl: './profile-layout.html',
   styleUrl: './profile-layout.scss',
 })

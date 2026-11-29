@@ -1,9 +1,13 @@
-<app-panel-layout brandLink="/" [items]="items" [person]="person()" (signOut)="signOut()">
-  @if (loadError()) {
-    <div class="message" role="alert">
-      {{ loadError() }}
-      <button type="button" class="retry" (click)="load()">Try again</button>
-    </div>
-  }
-  <router-outlet />
-</app-panel-layout>
+<div class="panel-page">
+  <app-header />
+  <app-panel-layout brandLink="/" [items]="items" [person]="person()" (signOut)="signOut()">
+    @if (loadError()) {
+      <div class="message" role="alert">
+        {{ loadError() }}
+        <button type="button" class="retry" (click)="load()">Try again</button>
+      </div>
+    }
+    <router-outlet />
+  </app-panel-layout>
+  <app-footer />
+</div>

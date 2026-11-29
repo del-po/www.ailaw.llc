@@ -1,7 +1,5 @@
 import { Component, afterNextRender, booleanAttribute, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { Footer } from '../footer/footer';
-import { Header } from '../header/header';
 import { Icon } from '../../kit/icon/icon';
 import { IconName } from '../../kit/icon/icons';
 import { SteppedFrame } from '../../kit/stepped-frame/stepped-frame';
@@ -27,19 +25,26 @@ export interface PanelPerson {
 }
 
 // ==========================================================
-// The panel framework shared by the admin panel, the lawyer's Workspace and
-// the client's profile: the site's header, a framed black sidebar (brand,
-// the signed-in person, the menu, Log Out) interlocking with the framed
-// main area, and the footer. Each layout gives its own menu and person and
-// puts its page (a <router-outlet />) inside:
+// The panel framework shared by the admin panel, the lawyer's profile and
+// the client's profile: a framed black sidebar (brand, the signed-in
+// person, the menu, Log Out) interlocking with the framed main area. Each
+// layout gives its own menu and person, puts its page (a <router-outlet />)
+// inside, and places the header and footer around it if it has them:
 //
-//   <app-panel-layout [items]="items()" [person]="person()" (signOut)="signOut()">
-//     <router-outlet />
-//   </app-panel-layout>
+//   <div class="panel-page">
+//     <app-header />
+//     <app-panel-layout [items]="items()" [person]="person()" (signOut)="signOut()">
+//       <router-outlet />
+//     </app-panel-layout>
+//     <app-footer />
+//   </div>
+//
+// Without a header above it, set belowHeader to false: the top edges are
+// then outer edges instead of joints.
 // ==========================================================
 @Component({
   selector: 'app-panel-layout',
-  imports: [RouterLink, RouterLinkActive, Header, Footer, Icon, SteppedFrame, Shape],
+  imports: [RouterLink, RouterLinkActive, Icon, SteppedFrame, Shape],
   templateUrl: './panel-layout.html',
   styleUrl: './panel-layout.scss',
 })
@@ -50,6 +55,8 @@ export class PanelLayout {
   readonly brandLink = input('/');
   // The main area stays white whatever the site's theme (admin)
   readonly light = input(false, { transform: booleanAttribute });
+  // A header sits right above: the top edges interlock with it
+  readonly belowHeader = input(true, { transform: booleanAttribute });
   readonly signOut = output<void>();
 
   // Phones: the sidebar sits above the main area, so their frames join top to bottom
