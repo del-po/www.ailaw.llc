@@ -47,6 +47,26 @@ export const SHAPES = {
     paths: ['M 25,31 H 233 L 248,46 V 145 L 233,160 H 25 L 10,145 V 46 Z'],
   },
 
+  // Wide panel with stepped top and bottom edges, a small notch on the right
+  // side and an inset on the left (roughly 16:9)
+  'panel-stepped': {
+    viewBox: '8 60.5 240 135',
+    paths: [
+      'M 38.0 60.5 L 49.0 60.5 L 54.5 66.0 L 73.0 66.0 L 78.5 71.5 L 153.0 71.5 L 158.5 66.0 L 196.0 66.0 L 201.5 71.5 L 216.0 71.5 L 216.0 66.0 L 227.0 66.0 L 232.5 71.5 L 242.5 71.5 L 248.0 77.0 L 248.0 98.25 L 245.25 101.0 L 245.25 106.5 L 248.0 109.25 L 248.0 184.5 L 242.5 190.0 L 221.0 190.0 L 215.5 195.5 L 124.0 195.5 L 118.5 190.0 L 99.0 190.0 L 93.5 195.5 L 19.0 195.5 L 13.5 190.0 L 13.5 151.5 L 8.0 146.0 L 8.0 112.0 L 13.5 106.5 L 13.5 71.5 L 19.0 66.0 L 32.5 66.0 L 38.0 60.5 Z',
+    ],
+    join: 'miter',
+  },
+
+  // Tall card (about 1:2) with a cut top-left, a raised tab top-right and a
+  // stepped right edge
+  'card-tall-stepped': {
+    viewBox: '40.7 18.5 109.1 219.5',
+    paths: [
+      'M 40.7 226.1 L 41.3 34.9 L 54.8 18.5 L 124.9 18.5 L 135.3 34.9 L 149.8 34.9 L 149.8 78.4 L 146.2 80.9 L 146.2 166.8 L 139.0 170.5 L 139.0 192.1 L 146.2 198.3 L 146.2 222.8 L 129.9 238.0 L 51.9 238.0 Z',
+    ],
+    join: 'miter',
+  },
+
   // ---------- Bars ----------
   'bar-slant': {
     viewBox: '48 40 132 49',
