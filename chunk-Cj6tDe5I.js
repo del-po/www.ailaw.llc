@@ -1,0 +1,1 @@
+function r(t,n=`/profile`){return t&&t.startsWith(`/`)&&!t.startsWith(`//`)?t:n}export{r as t};
