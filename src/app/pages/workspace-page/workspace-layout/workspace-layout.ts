@@ -8,8 +8,10 @@ import {
   PanelPerson,
 } from '../../../shared/components/panel-layout/panel-layout';
 
-// The lawyer's Workspace in the shared panel layout: the lawyer and their
-// menu in the sidebar, the open page in the main area
+// The lawyer's Workspace pages in the shared panel layout: the lawyer and
+// their menu in the sidebar, the open page in the main area. Workspace Home
+// is not here: it has its own framed page (workspace-home-layout); the
+// brand leads there.
 @Component({
   selector: 'app-workspace-layout',
   imports: [RouterOutlet, PanelLayout],
@@ -24,7 +26,6 @@ export class WorkspaceLayout {
 
   // The AI Assistant is the chat page in its lawyer mode (/workspace/assistant)
   protected readonly items = computed<PanelNavItem[]>(() => [
-    { label: 'Home', link: '/workspace', icon: 'home', exact: true },
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
     { label: 'AI Assistant', link: '/workspace/assistant', icon: 'chat' },

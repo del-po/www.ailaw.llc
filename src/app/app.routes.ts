@@ -217,52 +217,69 @@ export const routes: Routes = [
   {
     path: 'workspace',
     canMatch: [staffGuard],
-    loadComponent: () =>
-      import('./pages/workspace-page/workspace-layout/workspace-layout').then(
-        (m) => m.WorkspaceLayout,
-      ),
     children: [
+      // Workspace Home, the lawyer's landing page: its own framed page
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-home-layout/workspace-home-layout').then(
+            (m) => m.WorkspaceHomeLayout,
+          ),
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-home-page/workspace-home-page').then(
+                (m) => m.WorkspaceHomePage,
+              ),
+          },
+        ],
+      },
+      // Every other Workspace page: in the panel layout
       {
         path: '',
         loadComponent: () =>
-          import('./pages/workspace-page/workspace-home-page/workspace-home-page').then(
-            (m) => m.WorkspaceHomePage,
+          import('./pages/workspace-page/workspace-layout/workspace-layout').then(
+            (m) => m.WorkspaceLayout,
           ),
-      },
-      {
-        path: 'assignments',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-assignments-page/workspace-assignments-page').then(
-            (m) => m.WorkspaceAssignmentsPage,
-          ),
-      },
-      {
-        path: 'assignments/:id',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-assignment-page/workspace-assignment-page').then(
-            (m) => m.WorkspaceAssignmentPage,
-          ),
-      },
-      {
-        path: 'performance',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-performance-page/workspace-performance-page').then(
-            (m) => m.WorkspacePerformancePage,
-          ),
-      },
-      {
-        path: 'profile',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-profile-page/workspace-profile-page').then(
-            (m) => m.WorkspaceProfilePage,
-          ),
-      },
-      {
-        path: 'notifications',
-        loadComponent: () =>
-          import('./pages/workspace-page/workspace-notifications-page/workspace-notifications-page').then(
-            (m) => m.WorkspaceNotificationsPage,
-          ),
+        children: [
+          {
+            path: 'assignments',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-assignments-page/workspace-assignments-page').then(
+                (m) => m.WorkspaceAssignmentsPage,
+              ),
+          },
+          {
+            path: 'assignments/:id',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-assignment-page/workspace-assignment-page').then(
+                (m) => m.WorkspaceAssignmentPage,
+              ),
+          },
+          {
+            path: 'performance',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-performance-page/workspace-performance-page').then(
+                (m) => m.WorkspacePerformancePage,
+              ),
+          },
+          {
+            path: 'profile',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-profile-page/workspace-profile-page').then(
+                (m) => m.WorkspaceProfilePage,
+              ),
+          },
+          {
+            path: 'notifications',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-notifications-page/workspace-notifications-page').then(
+                (m) => m.WorkspaceNotificationsPage,
+              ),
+          },
+        ],
       },
     ],
   },

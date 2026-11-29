@@ -1,0 +1,28 @@
+@use 'mixins' as *;
+@use 'page' as *;
+
+// ==========================================================
+// Workspace Home: the lawyer's landing page, on its own framed page
+// (header, the framed page, footer); the other Workspace pages are in the
+// panel layout (workspace-layout)
+// ==========================================================
+
+@include page-theme;
+
+.page {
+  @include page-shell;
+}
+
+.ws-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 60vh;
+}
+
+.message {
+  @include notice;
+  padding: 12px 16px;
+  border: 1px solid var(--card-border);
+  text-align: left;
+}
