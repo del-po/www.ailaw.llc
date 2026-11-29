@@ -2,22 +2,39 @@
   @if (framed()) {
     <app-stepped-frame class="header-frame" top="deco" bottom="bump" />
   }
-  <a class="logo-link" routerLink="/" aria-label="AI Law home">
+  <a class="logo-link" [routerLink]="auth.isStaff() ? '/workspace' : '/'" aria-label="AI Law home">
     <app-logo class="logo" />
   </a>
 
   <div class="nav">
     <nav class="nav-links" aria-label="Site">
-      @for (item of mainLinks; track item.link) {
-        <a class="nav-link" [routerLink]="item.link" routerLinkActive="is-active">{{
+      @for (item of links(); track item.link) {
+        <a
+          class="nav-link"
+          [routerLink]="item.link"
+          routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: item.link === '/workspace' }"
+        >{{
           item.label
         }}</a>
       }
     </nav>
 
     <div class="nav-icons">
-      <!-- The cart only for signed-in visitors -->
-      @if (auth.user()) {
+      <!-- The cart only for signed-in clients; lawyers get the bell -->
+      @if (auth.isStaff()) {
+        <a
+          class="nav-btn nav-cart"
+          routerLink="/workspace/notifications"
+          routerLinkActive="is-active"
+          aria-label="Notifications"
+        >
+          <app-shape name="square-cut"><app-icon name="bell" /></app-shape>
+          @if (workspace.unread()) {
+            <span class="nav-badge">{{ workspace.unread() }}</span>
+          }
+        </a>
+      } @else if (auth.user()) {
         <a class="nav-btn nav-cart" routerLink="/cart" routerLinkActive="is-active" aria-label="Cart">
           <app-shape name="square-cut"><app-icon name="cart" /></app-shape>
           @if (cartCount()) {
@@ -26,17 +43,18 @@
         </a>
       }
       @if (auth.user(); as user) {
-        <!-- The administrator's profile icon opens the Admin Control Panel -->
-        @if (auth.isAdmin()) {
+        <!-- The administrator's profile icon opens the Admin Control Panel,
+             a lawyer's their profile -->
+        @if (auth.isAdmin() || auth.isStaff()) {
           <a
             class="nav-btn nav-profile"
-            routerLink="/admin"
+            [routerLink]="auth.isStaff() ? '/workspace/profile' : '/admin'"
             routerLinkActive="is-active"
-            aria-label="Admin Control Panel"
+            [attr.aria-label]="auth.isStaff() ? 'My Profile' : 'Admin Control Panel'"
           >
-            <app-shape name="square-cut" [front]="!!user.photoURL">
-              @if (user.photoURL) {
-                <img class="avatar-img" [src]="user.photoURL" alt="" referrerpolicy="no-referrer" />
+            <app-shape name="square-cut" [front]="!!photo()">
+              @if (photo()) {
+                <img class="avatar-img" [src]="photo()" alt="" referrerpolicy="no-referrer" />
               } @else {
                 <span class="avatar-initials">{{ initials() }}</span>
               }
@@ -108,7 +126,7 @@
     </nav>
 
     <nav #dropdown class="dropdown" [class.is-open]="menuOpen()" aria-label="Site (mobile)">
-      @for (item of [...mainLinks, ...extraLinks]; track item.link) {
+      @for (item of [...links(), ...moreLinks()]; track item.link) {
         <a
           class="nav-link"
           [routerLink]="item.link"

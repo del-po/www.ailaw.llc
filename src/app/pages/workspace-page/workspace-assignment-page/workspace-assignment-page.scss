@@ -1,0 +1,87 @@
+@use '../workspace-shared' as *;
+
+@include ws-content;
+
+.back {
+  align-self: flex-start;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.revision {
+  border-color: rgb(var(--yellow));
+  border-left: 3px solid rgb(var(--yellow));
+}
+
+.list {
+  list-style: decimal;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.55;
+}
+
+.steps {
+  font-size: 14px;
+  color: var(--text-muted);
+
+  .is-done {
+    color: var(--text);
+    text-decoration: line-through;
+    text-decoration-color: var(--text-muted);
+  }
+
+  .is-current {
+    color: var(--text);
+    font-weight: 700;
+  }
+}
+
+// ---------- Case chat ----------
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.msg {
+  align-self: flex-start;
+  max-width: 90%;
+  font-size: 15px;
+  line-height: 1.6;
+
+  &--user {
+    align-self: flex-end;
+    padding: 8px 12px;
+    background: var(--ink-bg);
+    color: var(--ink-text);
+  }
+
+  &--failed {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+}
+
+.msg-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  :is(p, ul) {
+    margin: 0 0 8px;
+  }
+
+  :last-child {
+    margin-bottom: 0;
+  }
+}

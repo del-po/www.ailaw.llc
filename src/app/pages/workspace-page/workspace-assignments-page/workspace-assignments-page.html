@@ -1,0 +1,77 @@
+<section class="ws">
+  <header class="head">
+    <div class="head-text">
+      <div class="code" aria-hidden="true"><span class="code-tag">Workspace</span></div>
+      <h1 class="title">Assignments</h1>
+    </div>
+    <button type="button" class="action" (click)="load()">Refresh</button>
+  </header>
+
+  <div class="tools">
+    <label class="field search">
+      <span class="field-label">Search</span>
+      <app-shape class="field-box" name="field">
+        <input
+          type="search"
+          placeholder="Service, client or order number"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+      </app-shape>
+    </label>
+    <div class="chips" role="group" aria-label="Filter">
+      @for (f of filters; track f.key) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-active]="filter() === f.key"
+          [attr.aria-pressed]="filter() === f.key"
+          (click)="choose(f.key)"
+        >
+          {{ f.label }}<span class="chip-count">{{ counts()[f.key] }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="message" role="alert">Your assignments could not be loaded. Try Refresh.</p>
+  } @else if (!assignments()) {
+    <p class="empty">Loading…</p>
+  } @else if (!shown().length) {
+    <p class="empty">
+      {{ assignments()!.length ? 'No assignments match.' : 'No assignments yet. When AI Law gives you one, it appears here and you get a notification.' }}
+    </p>
+  } @else {
+    <div class="cards">
+      @for (a of shown(); track a.assignmentId) {
+        <a
+          class="card"
+          [class.card--done]="a.status === 'done'"
+          [routerLink]="['/workspace/assignments', a.assignmentId]"
+        >
+          <span class="card-title">{{ a.service }}</span>
+          <span class="card-sub">{{ a.client || '—' }} · {{ a.orderNumber }}</span>
+          <span class="card-foot">
+            <span [class.is-late]="isLate(a)">
+              {{ a.dueAt ? 'Due ' + (a.dueAt | date: 'MMM d, y') : 'No deadline' }}
+            </span>
+            <span>{{ a.fee !== null ? (a.fee | number: '1.0-2') + ' ' + a.currency : '—' }}</span>
+          </span>
+          <span class="card-meta">
+            <span class="pill" [class.pill--live]="a.status !== 'done'">{{ statusLabel(a.status) }}</span>
+            @if (a.priority !== 'normal') {
+              <span class="pill pill--hot">{{ a.priority }}</span>
+            }
+            @if (isLate(a)) {
+              <span class="pill pill--late">Late</span>
+            }
+            @if (a.role !== 'lead') {
+              <span class="pill">{{ a.role }}</span>
+            }
+          </span>
+        </a>
+      }
+    </div>
+  }
+</section>

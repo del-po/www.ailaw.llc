@@ -8,9 +8,10 @@
 //   admin:tasks         lawyer steps waiting to be done, and results waiting
 //                       for approval (status review), oldest first
 //   admin:completeStep  marks one done (with its file link) and moves on
-//   admin:assign        gives an order to a lawyer: an Assignments record,
-//                       their own folder under the order's "Internal"
-//                       folder (never shown to the client), and an email
+//   admin:assign        gives an order to a lawyer: an Assignments record
+//                       (with deadline dueAt and priority, if given), their
+//                       own folder under the order's "Internal" folder
+//                       (never shown to the client), and a notification
 // ==========================================================
 
 import { ApiError, cleanKey, cleanText, db, iso, now, toDate, uuid } from '../../core/app.js';
@@ -18,7 +19,9 @@ import { join, makeFolder } from '../../core/files.js';
 import { pluginRecords } from '../../core/loader.js';
 import { toOrder } from '../../core/orders.js';
 import { docs, lawyerById, orderById, orderByNumber, orderItems, serviceBySlug } from '../../core/records.js';
-import { completeStep, mail, resumePaid } from '../../core/steps.js';
+import { completeStep, resumePaid } from '../../core/steps.js';
+import { dueDate, priorityOf } from '../../core/assignment.js';
+import { notify } from '../../core/notify.js';
 
 const ORDER_STATUSES = ['placed', 'in_progress', 'completed', 'cancelled'];
 const PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'];
@@ -145,30 +148,44 @@ async function assign(caller, data, env) {
     notifiedAt: null,
     internalFolder: own,
     notes: '',
+    dueAt: dueDate(data.dueAt),
+    priority: priorityOf(data.priority),
+    payout: { status: 'unpaid', paidAt: null, reference: '' },
+    history: [{ at: now(), event: 'assigned', note: '', by: caller.email || '' }],
   };
   await db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).set(record);
   await db.doc('Orders/' + order.orderNumber).update({ internalFolder: internal, updatedAt: now() });
 
-  const sent = await mail(env, {
-    to: lawyer.email,
-    subject: `New assignment — ${order.orderNumber}`,
-    text: [
-      `Dear ${lawyer.firstName},`,
-      '',
-      `You have a new assignment${role === 'lead' ? '' : ' as ' + role}:`,
-      '',
-      `• ${order.serviceName} — order ${order.orderNumber}`,
-      list.length ? '• Your tasks: ' + list.join('; ') : '',
-      '',
-      'Open it in your Workspace: https://www.ailaw.llc/workspace',
-      '',
-      'AI Law LLC · www.ailaw.llc',
-    ]
-      .filter((line, i, all) => line !== '' || all[i - 1] !== '')
-      .join('\n'),
-  });
+  const link = `${env.origin}/workspace/assignments/${assignmentId}`;
+  const sent = await notify(
+    {
+      audience: 'lawyer',
+      to: lawyer.id,
+      type: 'assignment.new',
+      title: `New assignment: ${order.serviceName}`,
+      body: `Order ${order.orderNumber}${role === 'lead' ? '' : ' · as ' + role}${record.dueAt ? ' · due ' + record.dueAt.toISOString().slice(0, 10) : ''}`,
+      link,
+      emailSubject: `New assignment — ${order.orderNumber}`,
+      emailText: [
+        `Dear ${lawyer.firstName},`,
+        '',
+        `You have a new assignment${role === 'lead' ? '' : ' as ' + role}:`,
+        '',
+        `• ${order.serviceName} — order ${order.orderNumber}`,
+        list.length ? '• Your tasks: ' + list.join('; ') : '',
+        record.dueAt ? '• Deadline: ' + record.dueAt.toISOString().slice(0, 10) : '',
+        '',
+        `Open it in your Workspace: ${link}`,
+        '',
+        'AI Law LLC · www.ailaw.llc',
+      ]
+        .filter((line, i, all) => line !== '' || all[i - 1] !== '')
+        .join('\n'),
+    },
+    env,
+  );
   if (sent) await db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).update({ notifiedAt: now() });
-  return { assignmentId, ...record, assignedAt: iso(record.assignedAt) };
+  return { assignmentId, ...record, assignedAt: iso(record.assignedAt), dueAt: iso(record.dueAt), history: undefined };
 }
 
 export default {

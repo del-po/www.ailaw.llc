@@ -1,17 +1,26 @@
 // ==========================================================
 // Plugin: lawyer profile (lawyer)
-//   staff:profile        the lawyer's own record and earnings: fees of
-//                        finished assignments (earned) and open ones (pending)
-//   staff:updateProfile  what a lawyer may change themselves: phone,
-//                        address, languages, specializations, availability,
-//                        bio, IBAN. Name, bar licence and personal ID are
-//                        changed by AI Law only.
+//   staff:profile        the lawyer's own record, earnings and notification
+//                        settings
+//   staff:updateProfile  what a lawyer may change themselves: photo, phone,
+//                        address, languages, specializations, experience,
+//                        education, qualifications, availability, bio, IBAN,
+//                        notification settings. Name, bar licence and
+//                        personal ID are changed by AI Law only.
+//   staff:performance    workload, ratings and reviews, ranking among
+//                        AI Law's lawyers, revenue for AI Law, earnings
+//                        (paid, awaiting payment, in progress) and their history
+// Earnings: a finished assignment's fee is "awaiting payment" until AI Law
+// marks it paid (order:assignment); open ones are "in progress".
 // Chat tools: my_lawyer_profile (answers), update_my_lawyer_profile
 // (proposes; staff:updateProfile runs on Confirm).
 // ==========================================================
 
-import { ApiError, cleanText, db, iso, now } from '../../core/app.js';
+import { ApiError, cleanText, db, iso, now, toDate } from '../../core/app.js';
+import { publicUrl, savePicture } from '../../core/files.js';
 import { lawyerById, orderByNumber } from '../../core/records.js';
+import { OPEN_STATUSES, payoutOf } from '../../core/assignment.js';
+import { cleanSettings, settingsView } from '../../core/notify.js';
 import { proposeAction } from '../../core/chat-actions.js';
 
 const list = (text) =>
@@ -26,30 +35,51 @@ async function own(caller) {
   return s;
 }
 
-async function earnings(lawyerId) {
+// Every assignment of one lawyer (cancelled ones left out), with its order
+async function ownAssignments(lawyerId) {
   const snap = await db.collectionGroup('Assignments').where('lawyerId', '==', lawyerId).get();
   const rows = [];
   for (const doc of snap.docs) {
     const a = doc.data();
     if (a.status === 'cancelled') continue;
     const order = (await orderByNumber(doc.ref.parent.parent.id)) || {};
-    rows.push({
-      assignmentId: doc.id,
-      orderNumber: order.orderNumber || doc.ref.parent.parent.id,
+    rows.push({ id: doc.id, a, order: { orderNumber: doc.ref.parent.parent.id, ...order } });
+  }
+  return rows;
+}
+
+function earningsOf(rows) {
+  const list = rows.map(({ id, a, order }) => {
+    const payout = payoutOf(a);
+    const state = a.status !== 'done' ? 'in_progress' : payout.status === 'paid' ? 'paid' : 'awaiting';
+    return {
+      assignmentId: id,
+      orderNumber: order.orderNumber,
       service: order.serviceName || '',
       fee: Number(a.fee) || 0,
       currency: order.currency || 'GEL',
       status: a.status,
+      state,
       completedAt: iso(a.completedAt),
-    });
-  }
-  const sum = (filter) => rows.filter(filter).reduce((total, r) => total + r.fee, 0);
+      paidAt: payout.paidAt,
+      reference: payout.reference,
+    };
+  });
+  const sum = (state) => list.filter((r) => r.state === state).reduce((total, r) => total + r.fee, 0);
   return {
-    earned: sum((r) => r.status === 'done'),
-    pending: sum((r) => r.status !== 'done'),
+    paid: sum('paid'),
+    awaiting: sum('awaiting'),
+    inProgress: sum('in_progress'),
+    // Kept for the older Workspace: everything finished, and everything open
+    earned: sum('paid') + sum('awaiting'),
+    pending: sum('in_progress'),
     currency: 'GEL',
-    rows: rows.sort((x, y) => String(y.completedAt).localeCompare(String(x.completedAt))),
+    rows: list.sort((x, y) => String(y.paidAt || y.completedAt).localeCompare(String(x.paidAt || x.completedAt))),
   };
+}
+
+async function earnings(lawyerId) {
+  return earningsOf(await ownAssignments(lawyerId));
 }
 
 function toProfile(s) {
@@ -60,11 +90,17 @@ function toProfile(s) {
     email: s.email,
     phone: String(s.phone || ''),
     address: s.address || '',
+    photoUrl: s.photoUrl || '',
     barLicenseNumber: String(s.barLicenseNumber || ''),
+    licensedSince: String(s.licensedSince || ''),
     specializations: (s.specializations || []).join(', '),
     languages: (s.languages || []).join(', '),
+    experience: s.experience || '',
+    education: s.education || '',
+    qualifications: s.qualifications || '',
     availability: s.availability || '',
     bio: s.bio || '',
+    telegramConnected: !!(s.telegramChatId || s.telegramId),
     // Only the last four characters are ever shown back
     iban: s.iban ? '•••• ' + String(s.iban).slice(-4) : '',
     status: s.status,
@@ -74,7 +110,11 @@ function toProfile(s) {
 
 async function profile(caller) {
   const s = await own(caller);
-  return { profile: toProfile(s), earnings: await earnings(s.id) };
+  return {
+    profile: toProfile(s),
+    earnings: await earnings(s.id),
+    notifications: settingsView('lawyer', s.notificationSettings || {}),
+  };
 }
 
 async function updateProfile(caller, data) {
@@ -84,6 +124,15 @@ async function updateProfile(caller, data) {
   if (data.address !== undefined) changes.address = cleanText(data.address, 300);
   if (data.availability !== undefined) changes.availability = cleanText(data.availability, 300);
   if (data.bio !== undefined) changes.bio = cleanText(data.bio, 2000);
+  if (data.experience !== undefined) changes.experience = cleanText(data.experience, 2000);
+  if (data.education !== undefined) changes.education = cleanText(data.education, 2000);
+  if (data.qualifications !== undefined) changes.qualifications = cleanText(data.qualifications, 2000);
+  if (data.notifications !== undefined) {
+    changes.notificationSettings = { ...(s.notificationSettings || {}), ...cleanSettings('lawyer', data.notifications) };
+  }
+  // A new photo: saved in Storage, the record keeps its public link
+  if (data.photo) changes.photoUrl = await publicUrl(await savePicture('staff/' + s.id, data.photo));
+  if (data.removePhoto === true) changes.photoUrl = '';
   if (data.languages !== undefined) changes.languages = list(cleanText(data.languages, 200));
   if (data.specializations !== undefined) changes.specializations = list(cleanText(data.specializations, 500));
   // An empty IBAN field leaves the saved one as it is
@@ -94,6 +143,73 @@ async function updateProfile(caller, data) {
   }
   await db.doc('Staff/' + s.id).update(changes);
   return profile(caller);
+}
+
+// ---------- Performance ----------
+
+const average = (list) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 100) / 100 : 0);
+
+async function performance(caller) {
+  const s = await own(caller);
+  const rows = await ownAssignments(s.id);
+  const done = rows.filter((r) => r.a.status === 'done');
+  const open = rows.filter((r) => OPEN_STATUSES.includes(r.a.status));
+  const onTime = done.filter((r) => r.a.dueAt && r.a.completedAt);
+  const ratings = done.map((r) => Number(r.a.rating)).filter((x) => x >= 1 && x <= 5);
+
+  // Finished work by month, the last 12 months
+  const months = [];
+  const start = new Date();
+  start.setDate(1);
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(start.getFullYear(), start.getMonth() - i, 1);
+    months.push({ month: d.toISOString().slice(0, 7), completed: 0 });
+  }
+  done.forEach((r) => {
+    const m = months.find((x) => x.month === iso(r.a.completedAt).slice(0, 7));
+    if (m) m.completed++;
+  });
+
+  // Ranking among active lawyers: by average rating, then finished work
+  const staff = (await db.collection('Staff').where('status', 'in', ['approved', 'active']).get()).docs;
+  const finished = {};
+  (await db.collectionGroup('Assignments').get()).docs.forEach((d) => {
+    const a = d.data();
+    if (a.status === 'done') finished[a.lawyerId] = (finished[a.lawyerId] || 0) + 1;
+  });
+  const table = staff
+    .map((d) => ({ id: d.id, rating: Number(d.data().rating) || 0, done: finished[d.id] || 0 }))
+    .sort((x, y) => y.rating - x.rating || y.done - x.done);
+  const position = table.findIndex((t) => t.id === s.id) + 1;
+
+  return {
+    workload: {
+      total: rows.length,
+      completed: done.length,
+      open: open.length,
+      revisions: rows.reduce((n, r) => n + (r.a.history || []).filter((h) => h.event === 'revision').length, 0),
+      onTime: onTime.length ? Math.round((onTime.filter((r) => toDate(r.a.completedAt) <= toDate(r.a.dueAt)).length / onTime.length) * 100) : null,
+      months,
+    },
+    rating: { average: average(ratings), count: ratings.length },
+    reviews: done
+      .filter((r) => Number(r.a.rating) >= 1)
+      .map((r) => ({
+        rating: Number(r.a.rating),
+        comment: r.order.ratingComment || '',
+        service: r.order.serviceName || '',
+        orderNumber: r.order.orderNumber,
+        ratedAt: iso(r.order.ratedAt),
+      }))
+      .sort((x, y) => y.ratedAt.localeCompare(x.ratedAt)),
+    ranking: { position: position || null, of: table.length },
+    // What the orders this lawyer led and finished brought AI Law
+    revenue: {
+      total: done.filter((r) => r.a.role === 'lead').reduce((n, r) => n + (Number(r.order.total) || 0), 0),
+      currency: 'GEL',
+    },
+    earnings: earningsOf(rows),
+  };
 }
 
 // ---------- Chat tools ----------
@@ -140,6 +256,7 @@ export default {
     lawyer: {
       'staff:profile': (caller) => profile(caller),
       'staff:updateProfile': (caller, data) => updateProfile(caller, data),
+      'staff:performance': (caller) => performance(caller),
     },
   },
   tools,

@@ -1,0 +1,26 @@
+@use 'mixins' as *;
+@use 'page' as *;
+
+// ==========================================================
+// Workspace layout: header, the framed page, footer
+// ==========================================================
+
+@include page-theme;
+
+.page {
+  @include page-shell;
+}
+
+.ws-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 60vh;
+}
+
+.message {
+  @include notice;
+  padding: 12px 16px;
+  border: 1px solid var(--card-border);
+  text-align: left;
+}

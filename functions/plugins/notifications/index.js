@@ -1,0 +1,32 @@
+// ==========================================================
+// Plugin: notifications (client, lawyer, admin)
+// Each side reads its own part of the Notifications collection
+// (core/notify.js): a lawyer by their lawyer code, a client or admin by
+// their client code.
+//   notifications:list  the newest first, and how many are unread
+//   notifications:read  marks some (ids) or all of them as read
+// ==========================================================
+
+import { ApiError } from '../../core/app.js';
+import { listFor, markRead } from '../../core/notify.js';
+
+function recipient(caller, side) {
+  const id = side === 'lawyer' ? caller.lawyerId : caller.client?.id;
+  if (!id) throw new ApiError('FORBIDDEN');
+  return id;
+}
+
+const actions = (side) => ({
+  'notifications:list': (caller, data) => listFor(side, recipient(caller, side), Math.min(Number(data.limit) || 100, 300)),
+  'notifications:read': (caller, data) => markRead(side, recipient(caller, side), data.ids),
+});
+
+export default {
+  id: 'notifications',
+  sides: ['client', 'lawyer', 'admin'],
+  actions: {
+    client: actions('client'),
+    lawyer: actions('lawyer'),
+    admin: actions('admin'),
+  },
+};

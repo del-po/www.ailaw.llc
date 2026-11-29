@@ -227,6 +227,19 @@ export interface WorkspaceAssignment {
   fee: number;
   assignedAt: string;
   completedAt: string;
+  dueAt: string; // '' = no deadline
+  priority: 'normal' | 'high' | 'urgent';
+  payout: { status: 'unpaid' | 'paid'; paidAt: string; reference: string };
+  history: { at: string; event: string; note: string; by: string }[];
+}
+
+// What the admin can change on one assignment (order:assignment)
+export interface AssignmentChange {
+  dueAt?: string; // yyyy-mm-dd, '' removes it
+  priority?: 'normal' | 'high' | 'urgent';
+  fee?: number;
+  paid?: boolean;
+  reference?: string;
 }
 
 export interface OrderWorkspace {

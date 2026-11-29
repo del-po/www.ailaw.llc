@@ -15,6 +15,7 @@ import { DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChatService } from '../../core/services/chat.service';
 import { AdminChatService } from '../../core/services/admin-chat.service';
+import { LawyerChatService } from '../../core/services/lawyer-chat.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ChatMessage, DeclarationPart, DocumentPart } from '../../core/models/chat';
@@ -62,9 +63,15 @@ export class ChatPage {
     () => this.isAdmin() && !this.clientView() && !!this.adminChat(),
   );
 
-  // The chat this page shows: the admin's or the website's
+  // ---------- AI Legal Assistant ----------
+  // A lawyer session (/workspace/login) gets the lawyer's own chat here,
+  // through the lawyer door; /workspace/assistant opens this page.
+  private readonly lawyerChat = signal<LawyerChatService | null>(null);
+  protected readonly lawyerMode = computed(() => this.auth.isStaff() && !!this.lawyerChat());
+
+  // The chat this page shows: the admin's, the lawyer's or the website's
   protected get chat(): ChatService {
-    return (this.adminMode() && this.adminChat()) || this.clientChat;
+    return (this.adminMode() && this.adminChat()) || (this.lawyerMode() && this.lawyerChat()) || this.clientChat;
   }
 
   private readonly theme = inject(ThemeService);
@@ -231,6 +238,13 @@ export class ChatPage {
   }
 
   constructor() {
+    effect(() => {
+      if (!this.auth.isStaff() || !this.isBrowser) return;
+      untracked(() => {
+        if (!this.lawyerChat()) this.lawyerChat.set(this.injector.get(LawyerChatService));
+      });
+    });
+
     effect(() => {
       if (!this.isAdmin() || !this.isBrowser) return;
       // Outside the reactive context: the service sets up its own effects

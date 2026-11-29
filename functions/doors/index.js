@@ -8,8 +8,9 @@
 //            in AuditLog (core/audit.js). The panel's sections run on the
 //            editing engine (plugins/records) and Analytics (plugins/analytics)
 //   onOrderPaid  an order marked paid: receipt + its next steps
-//   daily        retries what failed (folders, agreements, emails) and
-//                moves paid orders on
+//   daily        retries what failed (folders, agreements, emails), moves
+//                paid orders on, and reminds lawyers of deadlines due
+//                within a day
 //   declarationsBot  the 1% declarations Telegram bot: Telegram sends every
 //                message here (webhook); /setup connects the bot to it
 // Each door lists the plugin code it may load; switching a plugin off or on
@@ -25,6 +26,8 @@ import { SECRETS, botToken, door } from '../core/door.js';
 import { loadPlugins } from '../core/loader.js';
 import { docs, refreshCompany } from '../core/records.js';
 import { advance, resumePaid } from '../core/steps.js';
+import { OPEN_STATUSES } from '../core/assignment.js';
+import { notify } from '../core/notify.js';
 import accounts from '../plugins/accounts/index.js';
 import adminAssistant from '../plugins/admin-assistant/index.js';
 import admins from '../plugins/admins/index.js';
@@ -43,14 +46,15 @@ import documents from '../plugins/documents/index.js';
 import lawyerProfile from '../plugins/lawyer-profile/index.js';
 import lawyerVerification from '../plugins/lawyer-verification/index.js';
 import myOrders from '../plugins/my-orders/index.js';
+import notifications from '../plugins/notifications/index.js';
 import records from '../plugins/records/index.js';
 import ordering, { sendReceipt, setupOrder } from '../plugins/ordering/index.js';
 import declarations, { handleUpdate } from '../plugins/small-business-declarations/index.js';
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
 import taskDesk from '../plugins/task-desk/index.js';
 
-const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations];
-const LAWYER = [lawyerVerification, assignments, lawyerProfile];
+const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications];
+const LAWYER = [lawyerVerification, assignments, lawyerProfile, notifications];
 const ADMIN = [
   accounts,
   catalogue,
@@ -70,6 +74,7 @@ const ADMIN = [
   admins,
   records,
   analytics,
+  notifications,
 ];
 
 export const client = door('client', CLIENT);
@@ -149,8 +154,40 @@ export const daily = onSchedule(
       }
     }
     await resumePaid(env);
+    await remindDeadlines(open, env);
   },
 );
+
+// One reminder per deadline: open assignments due within the next day (or
+// already late) whose lawyer hasn't been reminded yet
+async function remindDeadlines(orders, env) {
+  const soon = Date.now() + 24 * 60 * 60 * 1000;
+  for (const order of orders) {
+    try {
+      const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).get();
+      for (const d of snap.docs) {
+        const a = d.data();
+        const due = a.dueAt?.toDate?.();
+        if (!due || a.remindedAt || !OPEN_STATUSES.includes(a.status) || +due > soon) continue;
+        const late = +due < Date.now();
+        await notify(
+          {
+            audience: 'lawyer',
+            to: a.lawyerId,
+            type: 'assignment.deadline',
+            title: `${late ? 'Past deadline' : 'Due tomorrow'}: ${order.serviceName}`,
+            body: `Order ${order.orderNumber} · deadline ${due.toISOString().slice(0, 10)}`,
+            link: `${env.origin}/workspace/assignments/${d.id}`,
+          },
+          env,
+        );
+        await d.ref.update({ remindedAt: new Date() });
+      }
+    } catch (err) {
+      await log('deadline reminders ' + order.orderNumber, err);
+    }
+  }
+}
 
 // ---------- 1% declarations Telegram bot ----------
 

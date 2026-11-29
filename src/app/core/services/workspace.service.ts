@@ -1,14 +1,43 @@
-import { Service, inject } from '@angular/core';
+import { Service, inject, signal } from '@angular/core';
 import { Upload } from '../models/admin';
 import { ActionState, ChatMessage } from '../models/chat';
 import {
+  AppNotification,
   Assignment,
   CaseFolder,
   CaseView,
   Earnings,
   LawyerProfile,
+  NotificationSetting,
+  Performance,
   StaffMe,
 } from '../models/lawyer';
+
+export interface ProfileView {
+  profile: LawyerProfile;
+  earnings: Earnings;
+  notifications: NotificationSetting[];
+}
+
+export type ProfileChanges = Partial<
+  Pick<
+    LawyerProfile,
+    | 'phone'
+    | 'address'
+    | 'languages'
+    | 'specializations'
+    | 'experience'
+    | 'education'
+    | 'qualifications'
+    | 'availability'
+    | 'bio'
+    | 'iban'
+  >
+> & {
+  photo?: Upload;
+  removePhoto?: boolean;
+  notifications?: Record<string, Record<string, boolean>>;
+};
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
 
@@ -24,9 +53,40 @@ export type CaseChatEvent =
 export class WorkspaceService {
   private readonly auth = inject(AuthService);
 
+  // Shared by the header and the Workspace pages
+  readonly current = signal<StaffMe | null>(null);
+  readonly unread = signal(0);
+
   // The signed-in lawyer; the first visit also activates their record
-  me(): Promise<StaffMe> {
-    return this.call('staff:me');
+  async me(): Promise<StaffMe> {
+    const me = await this.call<StaffMe>('staff:me');
+    this.current.set(me);
+    this.unread.set(me.unread);
+    return me;
+  }
+
+  performance(): Promise<Performance> {
+    return this.call('staff:performance');
+  }
+
+  // ---------- Notifications ----------
+
+  async notifications(): Promise<AppNotification[]> {
+    const result = await this.call<{ notifications: AppNotification[]; unread: number }>(
+      'notifications:list',
+    );
+    this.unread.set(result.unread);
+    return result.notifications;
+  }
+
+  // ids: the ones to mark as read; none = all
+  async markRead(ids?: string[]): Promise<AppNotification[]> {
+    const result = await this.call<{ notifications: AppNotification[]; unread: number }>(
+      'notifications:read',
+      { ids },
+    );
+    this.unread.set(result.unread);
+    return result.notifications;
   }
 
   // Assignments given to this lawyer, newest first
@@ -60,14 +120,15 @@ export class WorkspaceService {
 
   // ---------- Profile ----------
 
-  profile(): Promise<{ profile: LawyerProfile; earnings: Earnings }> {
+  profile(): Promise<ProfileView> {
     return this.call('staff:profile');
   }
 
-  updateProfile(
-    changes: Partial<Omit<LawyerProfile, 'lawyerId' | 'email' | 'status'>>,
-  ): Promise<{ profile: LawyerProfile; earnings: Earnings }> {
-    return this.call('staff:updateProfile', changes);
+  async updateProfile(changes: ProfileChanges): Promise<ProfileView> {
+    const view = await this.call<ProfileView>('staff:updateProfile', changes);
+    // The header and home page show the photo
+    this.current.update((me) => (me ? { ...me, photoUrl: view.profile.photoUrl } : me));
+    return view;
   }
 
   // ---------- Case chat ----------

@@ -558,6 +558,42 @@
           } @else {
             <span></span>
           }
+          <!-- What the lawyer sees in their Workspace: deadline, priority, fee paid -->
+          @if (a.status !== 'cancelled') {
+            <span class="assignment-edit">
+              <label class="mini">
+                <span class="field-label">Deadline</span>
+                <input
+                  type="date"
+                  [value]="a.dueAt ? a.dueAt.slice(0, 10) : ''"
+                  [disabled]="busy()"
+                  (change)="editAssignment(a.assignmentId, { dueAt: $any($event.target).value }, 'Deadline saved.')"
+                />
+              </label>
+              <label class="mini">
+                <span class="field-label">Priority</span>
+                <select
+                  [disabled]="busy()"
+                  (change)="editAssignment(a.assignmentId, { priority: $any($event.target).value }, 'Priority saved.')"
+                >
+                  @for (p of ['normal', 'high', 'urgent']; track p) {
+                    <option [value]="p" [selected]="a.priority === p">{{ p }}</option>
+                  }
+                </select>
+              </label>
+              <label class="mini mini--check">
+                <input
+                  type="checkbox"
+                  [checked]="a.payout.status === 'paid'"
+                  [disabled]="busy()"
+                  (change)="markPaid(a.assignmentId, a.lawyerName, $any($event.target).checked)"
+                />
+                <span class="field-label">
+                  Fee paid{{ a.payout.paidAt ? ' · ' + (a.payout.paidAt | date: 'MMM d') : '' }}
+                </span>
+              </label>
+            </span>
+          }
         </div>
       } @empty {
         <p class="small">No lawyer on this order yet.</p>

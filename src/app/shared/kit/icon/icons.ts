@@ -178,6 +178,13 @@ export const ICONS = {
       'M392 160h88v88h-88zM392 296h136v40H392zM488 336h40v168h-40z',
     ],
   },
+  // Notifications (the header's bell)
+  bell: {
+    viewBox: GRID,
+    paths: [
+      'M296 96h48v40h-48zM240 136h160v40H240zM200 176h40v200h-40zM400 176h40v200h-40zM160 376h320v40H160zM120 416h400v40H120zM272 480h96v48h-96z',
+    ],
+  },
   logout: {
     viewBox: GRID,
     paths: ['M120 96h240v40H120zM120 136h40v368h-40zM120 504h240v40H120zM320 136h40v96h-40zM320 408h40v96h-40zM280 300h200v40H280zM440 240h40v40h-40zM480 280h40v80h-40zM440 360h40v40h-40z'],

@@ -205,12 +205,64 @@ export const routes: Routes = [
       import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
   },
 
-  // Workspace (approved lawyers only)
+  // Workspace (approved lawyers, signed in on /workspace/login). The AI
+  // Legal Assistant is the chat page in its lawyer mode.
+  {
+    path: 'workspace/assistant',
+    canMatch: [staffGuard],
+    loadComponent: () => import('./pages/chat-page/chat-page').then((m) => m.ChatPage),
+  },
   {
     path: 'workspace',
     canMatch: [staffGuard],
     loadComponent: () =>
-      import('./pages/workspace-page/workspace-page').then((m) => m.WorkspacePage),
+      import('./pages/workspace-page/workspace-layout/workspace-layout').then(
+        (m) => m.WorkspaceLayout,
+      ),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-home-page/workspace-home-page').then(
+            (m) => m.WorkspaceHomePage,
+          ),
+      },
+      {
+        path: 'assignments',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-assignments-page/workspace-assignments-page').then(
+            (m) => m.WorkspaceAssignmentsPage,
+          ),
+      },
+      {
+        path: 'assignments/:id',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-assignment-page/workspace-assignment-page').then(
+            (m) => m.WorkspaceAssignmentPage,
+          ),
+      },
+      {
+        path: 'performance',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-performance-page/workspace-performance-page').then(
+            (m) => m.WorkspacePerformancePage,
+          ),
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-profile-page/workspace-profile-page').then(
+            (m) => m.WorkspaceProfilePage,
+          ),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-notifications-page/workspace-notifications-page').then(
+            (m) => m.WorkspaceNotificationsPage,
+          ),
+      },
+    ],
   },
 
   // Bio

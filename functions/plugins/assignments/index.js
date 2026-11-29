@@ -1,6 +1,7 @@
 // ==========================================================
 // Plugin: assignments (lawyer)
-//   staff:me           the signed-in lawyer; the first visit turns
+//   staff:me           the signed-in lawyer (name, photo, unread
+//                      notifications); the first visit turns
 //                      "approved" into "active"
 //   staff:assignments  their assignments, newest first; cancelled ones are
 //                      left out, and a lawyer never sees anyone else's
@@ -29,6 +30,8 @@ import { join, listFolder, readFile, saveFile } from '../../core/files.js';
 import { lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug } from '../../core/records.js';
 import { completeStep, mail } from '../../core/steps.js';
 import { proposeAction } from '../../core/chat-actions.js';
+import { addHistory, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
+import { listFor } from '../../core/notify.js';
 
 const INTERNAL = 'Internal';
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -48,7 +51,15 @@ async function me(caller) {
     await db.doc('Staff/' + s.id).update({ status: 'active', updatedAt: now() });
     s.status = 'active';
   }
-  return { lawyerId: s.id, firstName: s.firstName, lastName: s.lastName, email: s.email, status: s.status };
+  return {
+    lawyerId: s.id,
+    firstName: s.firstName,
+    lastName: s.lastName,
+    email: s.email,
+    photoUrl: s.photoUrl || '',
+    status: s.status,
+    unread: (await listFor('lawyer', s.id, 0)).unread,
+  };
 }
 
 function toAssignment(id, a, order) {
@@ -64,6 +75,12 @@ function toAssignment(id, a, order) {
     currency: order.currency || 'GEL',
     assignedAt: iso(a.assignedAt),
     completedAt: iso(a.completedAt),
+    dueAt: iso(a.dueAt),
+    priority: priorityOf(a.priority),
+    payout: payoutOf(a),
+    rating: Number(a.rating) || null,
+    // Why it was sent back, while it is open again
+    revisionNote: a.status === 'revision' ? historyOf(a).filter((h) => h.event === 'revision').at(-1)?.note || '' : '',
     orderStatus: order.orderStatus || '',
     paymentStatus: order.paymentStatus || '',
   };
@@ -154,6 +171,7 @@ async function upload(caller, data) {
   const file = checkUpload(data.file);
   await saveFile(join(ownFolder(order, assignment), file.name), file.content, file.type);
   await started(ref, assignment);
+  await addHistory(ref, 'uploaded', file.name, caller.email);
   return caseDocuments(order);
 }
 
@@ -172,6 +190,7 @@ async function deliver(caller, data, env) {
   const { order, assignment, ref } = await ownAssignment(caller, data.assignmentId);
   if (assignment.role !== 'lead') throw new ApiError('ONLY_LEAD_DELIVERS');
   if (assignment.status === 'done') throw new ApiError('ALREADY_DELIVERED');
+  if (assignment.status === 'submitted') throw new ApiError('WAITING_FOR_APPROVAL');
   if (!order.folder || order.folder.startsWith('drive:')) throw new ApiError('ORDER_HAS_NO_FOLDER');
   const file = data.path ? await caseFile(order, data.path) : checkUpload(data.file);
   const note = cleanText(data.note, 2000);
@@ -183,6 +202,8 @@ async function deliver(caller, data, env) {
   // A result already waiting for AI Law's approval: nothing goes to the client meanwhile
   if (steps.some((s) => s.owner === 'lawyer' && s.status === 'review')) throw new ApiError('WAITING_FOR_APPROVAL');
   const waiting = steps.find((s) => s.owner === 'lawyer' && s.status === 'active');
+  // A step that needs approval: submitted, and done once AI Law approves it
+  const review = waiting?.config?.needsApproval === true;
   if (waiting) {
     await completeStep(order.orderNumber, waiting.stepNo, 'file:' + path, note, env);
   } else {
@@ -206,7 +227,13 @@ async function deliver(caller, data, env) {
       await db.doc('Orders/' + order.orderNumber).update({ orderStatus: 'completed', completedAt: now(), updatedAt: now() });
     }
   }
-  await ref.update({ status: 'done', completedAt: now(), startedAt: assignment.startedAt || now(), notes: note || assignment.notes || '' });
+  await ref.update({
+    status: review ? 'submitted' : 'done',
+    completedAt: review ? null : now(),
+    startedAt: assignment.startedAt || now(),
+    notes: note || assignment.notes || '',
+  });
+  await addHistory(ref, review ? 'submitted' : 'delivered', [file.name, note].filter(Boolean).join(' — '), caller.email);
   return caseOf(caller, { assignmentId: data.assignmentId });
 }
 
@@ -215,6 +242,7 @@ async function deliver(caller, data, env) {
 async function started(ref, assignment) {
   if (assignment.status === 'assigned') {
     await ref.update({ status: 'in_progress', startedAt: now() });
+    await addHistory(ref, 'opened');
     assignment.status = 'in_progress';
   }
 }
@@ -223,8 +251,10 @@ async function caseOf(caller, data) {
   const { order, assignment, ref } = await ownAssignment(caller, data.assignmentId);
   await started(ref, assignment);
   const steps = await orderSteps(order.orderNumber);
+  const fresh = { id: assignment.id, ...(await ref.get()).data() };
   return {
-    assignment: toAssignment(assignment.id, assignment, order),
+    assignment: toAssignment(fresh.id, fresh, order),
+    history: historyOf(fresh),
     details: order.details || {},
     notes: order.customerNotes || '',
     items: (await orderItems(order.orderNumber)).map((i) => ({ name: i.name, quantity: Number(i.quantity) })),

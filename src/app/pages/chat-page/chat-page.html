@@ -108,7 +108,9 @@
           <img class="robot" [src]="robot()" alt="" />
         </div>
 
-        <!-- Only the lawyer card: the chat itself is the AI, the header has the profile -->
+        <!-- Only the lawyer card: the chat itself is the AI, the header has the profile.
+             Lawyers are the lawyers: their assistant has no card. -->
+        @if (!lawyerMode()) {
         <div class="cards cards--single">
           <div class="card-wrap card-wrap--dark">
             <a class="card card--lawyer" href="https://t.me/ailawllc" target="_blank" rel="noopener">
@@ -118,6 +120,9 @@
             </a>
           </div>
         </div>
+        } @else {
+          <p class="lawyer-start">AI Legal Assistant · research, analysis and drafting</p>
+        }
       </section>
     } @else {
       <!-- ---------- Conversation ---------- -->
@@ -316,7 +321,13 @@
 
       <app-chat-input
         [(text)]="draft"
-        [placeholder]="adminMode() ? 'Ask or tell the Admin Assistant…' : 'Ask a legal question…'"
+        [placeholder]="
+          adminMode()
+            ? 'Ask or tell the Admin Assistant…'
+            : lawyerMode()
+              ? 'Ask the AI Legal Assistant…'
+              : 'Ask a legal question…'
+        "
         [disabled]="chat.busy()"
         (submitted)="submit($event)"
       />

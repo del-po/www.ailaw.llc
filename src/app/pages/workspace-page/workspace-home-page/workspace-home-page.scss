@@ -1,0 +1,39 @@
+@use 'mixins' as *;
+@use '../workspace-shared' as *;
+
+@include ws-content;
+
+.hello {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+
+  .avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 34px;
+  }
+
+  @include below(phone) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+a.stat {
+  color: var(--text);
+  transition: background-color var(--ease);
+
+  &:hover {
+    background: var(--card-hover);
+  }
+}
+
+a.row {
+  color: var(--text);
+
+  &:hover .file-name {
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--yellow));
+  }
+}

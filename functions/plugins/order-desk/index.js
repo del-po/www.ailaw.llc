@@ -12,6 +12,10 @@
 //   order:startWorkflow  runs the service's workflow on an order without steps
 //   order:unassign       takes a lawyer off the order (reassigning is this,
 //                        then admin:assign)
+//   order:assignment     one lawyer's assignment: deadline, priority, fee,
+//                        and their fee marked paid (or unpaid again)
+// The lawyer hears of changes through core/notify.js; each assignment keeps
+// its own history (core/assignment.js).
 // The order's files are read and changed through the file desk
 // (files:list, files:upload … on the order's folder): one way for both.
 // Every change is in the audit log (core/audit.js); order:get shows the
@@ -25,6 +29,8 @@ import { toOrder } from '../../core/orders.js';
 import { clientById, docs, lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug } from '../../core/records.js';
 import { advance, approveStep, isResult, mail } from '../../core/steps.js';
 import { workflowOf } from '../../core/workflow.js';
+import { addHistory, dueDate as assignmentDue, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
+import { notify } from '../../core/notify.js';
 import { startWorkflow } from '../ordering/index.js';
 import { upload } from '../file-desk/index.js';
 
@@ -124,6 +130,10 @@ async function workspace(data) {
         fee: Number(a.fee || 0),
         assignedAt: iso(a.assignedAt),
         completedAt: iso(a.completedAt),
+        dueAt: iso(a.dueAt),
+        priority: priorityOf(a.priority),
+        payout: payoutOf(a),
+        history: historyOf(a),
       }))
       .sort((a, b) => a.assignedAt.localeCompare(b.assignedAt)),
     files,
@@ -251,7 +261,8 @@ async function step(caller, data, env) {
     await ref.update({ result, ...(note !== undefined ? { note: by } : {}), updatedAt: now() });
   } else if (op === 'approve' || op === 'sendBack') {
     await approveStep(order.orderNumber, s.stepNo, op === 'approve', note, env);
-    if (op === 'sendBack') await reopenLead(order, s, note, env);
+    if (op === 'sendBack') await reopenLead(order, s, note, env, caller);
+    else await approveLead(order, s, env, caller);
   } else if (op === 'restart') {
     if (s.status === 'waiting') throw new ApiError('STEP_NOT_STARTED');
     await ref.update({ status: 'waiting', result: '', error: '', note: note ?? '', updatedAt: now() });
@@ -279,30 +290,62 @@ async function step(caller, data, env) {
   return workspace({ orderNumber: order.orderNumber });
 }
 
-// A result sent back: the lead lawyer's assignment is open again, and they
-// hear why
-async function reopenLead(order, s, note, env) {
+// A result sent back: the lead lawyer's assignment is open again
+// ("revision"), with the reason in its history, and they hear why
+async function reopenLead(order, s, note, env, caller) {
   const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
   for (const d of snap.docs) {
     const a = d.data();
     if (a.status === 'cancelled') continue;
-    await d.ref.update({ status: 'in_progress', completedAt: null });
+    await d.ref.update({ status: 'revision', completedAt: null });
+    await addHistory(d.ref, 'revision', note, caller?.email);
     const lawyer = await lawyerById(a.lawyerId);
-    if (!lawyer?.email) continue;
-    await mail(env, {
-      to: lawyer.email,
-      subject: `Changes needed — ${order.orderNumber}`,
-      text: [
-        `Dear ${lawyer.firstName},`,
-        '',
-        `Your result for "${s.clientLabel}" (${order.serviceName}, order ${order.orderNumber}) needs changes before it goes to the client.`,
-        note ? '\n' + note : '',
-        '',
-        'Open it in your Workspace: https://www.ailaw.llc/workspace',
-        '',
-        'AI Law LLC · www.ailaw.llc',
-      ].join('\n'),
-    });
+    if (!lawyer) continue;
+    const link = `${env.origin}/workspace/assignments/${d.id}`;
+    await notify(
+      {
+        audience: 'lawyer',
+        to: lawyer.id,
+        type: 'assignment.revision',
+        title: `Changes needed: ${order.serviceName}`,
+        body: [`"${s.clientLabel}" · order ${order.orderNumber}`, note].filter(Boolean).join('\n'),
+        link,
+        emailSubject: `Changes needed — ${order.orderNumber}`,
+        emailText: [
+          `Dear ${lawyer.firstName},`,
+          '',
+          `Your result for "${s.clientLabel}" (${order.serviceName}, order ${order.orderNumber}) needs changes before it goes to the client.`,
+          note ? '\n' + note : '',
+          '',
+          `Open it in your Workspace: ${link}`,
+          '',
+          'AI Law LLC · www.ailaw.llc',
+        ].join('\n'),
+      },
+      env,
+    );
+  }
+}
+
+// A result approved: the lead's submitted assignment is done
+async function approveLead(order, s, env, caller) {
+  const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
+  for (const d of snap.docs) {
+    const a = d.data();
+    if (a.status !== 'submitted') continue;
+    await d.ref.update({ status: 'done', completedAt: now() });
+    await addHistory(d.ref, 'approved', s.clientLabel, caller?.email);
+    await notify(
+      {
+        audience: 'lawyer',
+        to: a.lawyerId,
+        type: 'assignment.approved',
+        title: `Approved: ${order.serviceName}`,
+        body: `Your result for "${s.clientLabel}" (order ${order.orderNumber}) was approved.`,
+        link: `${env.origin}/workspace/assignments/${d.id}`,
+      },
+      env,
+    );
   }
 }
 
@@ -323,19 +366,79 @@ async function unassign(data, env) {
   const a = (await ref.get()).data();
   if (!a || a.status === 'cancelled') throw new ApiError('ASSIGNMENT_NOT_FOUND');
   await ref.update({ status: 'cancelled', cancelledAt: now() });
+  await addHistory(ref, 'cancelled');
   const lawyer = await lawyerById(a.lawyerId);
-  if (lawyer?.email) {
-    await mail(env, {
-      to: lawyer.email,
-      subject: `Assignment closed — ${order.orderNumber}`,
-      text: [
-        `Dear ${lawyer.firstName},`,
-        '',
-        `You are no longer assigned to order ${order.orderNumber} (${order.serviceName}). There is nothing more to do on it.`,
-        '',
-        'AI Law LLC · www.ailaw.llc',
-      ].join('\n'),
-    });
+  if (lawyer) {
+    await notify(
+      {
+        audience: 'lawyer',
+        to: lawyer.id,
+        type: 'assignment.closed',
+        title: `Assignment closed: ${order.serviceName}`,
+        body: `You are no longer assigned to order ${order.orderNumber}. There is nothing more to do on it.`,
+        emailSubject: `Assignment closed — ${order.orderNumber}`,
+        emailText: [
+          `Dear ${lawyer.firstName},`,
+          '',
+          `You are no longer assigned to order ${order.orderNumber} (${order.serviceName}). There is nothing more to do on it.`,
+          '',
+          'AI Law LLC · www.ailaw.llc',
+        ].join('\n'),
+      },
+      env,
+    );
+  }
+  return workspace({ orderNumber: order.orderNumber });
+}
+
+// data: { orderNumber, assignmentId, dueAt?, priority?, fee?, paid?, reference? }
+async function editAssignment(caller, data, env) {
+  const order = await requireOrder(data.orderNumber);
+  const ref = db.doc(`Orders/${order.orderNumber}/Assignments/${cleanKey(data.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`);
+  const a = (await ref.get()).data();
+  if (!a || a.status === 'cancelled') throw new ApiError('ASSIGNMENT_NOT_FOUND');
+  const changes = {};
+  const events = [];
+  if (data.dueAt !== undefined) {
+    changes.dueAt = assignmentDue(data.dueAt);
+    changes.remindedAt = null;
+    events.push(['deadline', changes.dueAt ? changes.dueAt.toISOString().slice(0, 10) : 'removed']);
+  }
+  if (data.priority !== undefined) changes.priority = priorityOf(data.priority);
+  if (data.fee !== undefined) {
+    const fee = Number(data.fee);
+    if (!Number.isFinite(fee) || fee < 0) throw new ApiError('INVALID_PRICE');
+    changes.fee = Math.round(fee * 100) / 100;
+  }
+  let paid = false;
+  if (data.paid !== undefined) {
+    const reference = cleanText(data.reference || '', 200);
+    if (data.paid === true && a.payout?.status !== 'paid') {
+      changes.payout = { status: 'paid', paidAt: now(), reference };
+      events.push(['paid', reference]);
+      paid = true;
+    } else if (data.paid === false && a.payout?.status === 'paid') {
+      changes.payout = { status: 'unpaid', paidAt: null, reference: '' };
+      events.push(['paid', 'marked unpaid again']);
+    }
+  }
+  if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
+  await ref.update(changes);
+  for (const [event, note] of events) await addHistory(ref, event, note, caller.email);
+
+  if (paid) {
+    const fee = changes.fee ?? Number(a.fee || 0);
+    await notify(
+      {
+        audience: 'lawyer',
+        to: a.lawyerId,
+        type: 'payment.paid',
+        title: `Fee paid: ${fee} ${order.currency || 'GEL'}`,
+        body: `For ${order.serviceName}, order ${order.orderNumber}.${changes.payout.reference ? ' Reference: ' + changes.payout.reference : ''}`,
+        link: `${env.origin}/workspace/performance`,
+      },
+      env,
+    );
   }
   return workspace({ orderNumber: order.orderNumber });
 }
@@ -523,6 +626,7 @@ export default {
       'order:step': (caller, data, env) => step(caller, data, env),
       'order:startWorkflow': (caller, data, env) => start(data, env),
       'order:unassign': (caller, data, env) => unassign(data, env),
+      'order:assignment': (caller, data, env) => editAssignment(caller, data, env),
     },
   },
   tools,

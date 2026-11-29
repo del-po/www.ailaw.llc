@@ -2,6 +2,7 @@ import { Component, ElementRef, booleanAttribute, computed, effect, inject, inpu
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
+import { WorkspaceService } from '../../../core/services/workspace.service';
 import { Logo } from '../../kit/logo/logo';
 import { Icon } from '../../kit/icon/icon';
 import { Shape } from '../../kit/shapes/shape';
@@ -28,18 +29,40 @@ export class Header {
   // The stepped frame around the header; off on the home page, which has its own frame
   readonly framed = input(true, { transform: booleanAttribute });
 
-  protected readonly mainLinks: NavLink[] = [
+  private readonly mainLinks: NavLink[] = [
     { label: 'Services', link: '/services', icon: 'scales' },
     { label: 'Chat', link: '/chat', icon: 'chat' },
     { label: 'Blog', link: '/blog', icon: 'blog' },
   ];
 
-  protected readonly extraLinks: NavLink[] = [
+  private readonly extraLinks: NavLink[] = [
     { label: 'Cart', link: '/cart', icon: 'cart' },
     { label: 'Profile', link: '/profile', icon: 'user' },
   ];
 
+  // A lawyer session: the Workspace is their whole site
+  private readonly lawyerLinks: NavLink[] = [
+    { label: 'Home', link: '/workspace', icon: 'home' },
+    { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
+    { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
+    { label: 'AI Assistant', link: '/workspace/assistant', icon: 'chat' },
+  ];
+
+  private readonly lawyerExtraLinks: NavLink[] = [
+    { label: 'Notifications', link: '/workspace/notifications', icon: 'bell' },
+    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
+  ];
+
   protected readonly auth = inject(AuthService);
+  protected readonly workspace = inject(WorkspaceService);
+  protected readonly links = computed(() => (this.auth.isStaff() ? this.lawyerLinks : this.mainLinks));
+  protected readonly moreLinks = computed(() =>
+    this.auth.isStaff() ? this.lawyerExtraLinks : this.extraLinks,
+  );
+  // The lawyer's photo from their record, else the login's (Google)
+  protected readonly photo = computed(
+    () => (this.auth.isStaff() && this.workspace.current()?.photoUrl) || this.auth.user()?.photoURL || '',
+  );
   private readonly router = inject(Router);
 
   protected readonly cartCount = inject(CartService).count;
@@ -47,8 +70,14 @@ export class Header {
   constructor() {
     // The menu shows "Admin" for admins, so the profile is loaded once after sign-in
     effect(() => {
-      if (this.auth.user() && !this.auth.profile()) {
+      if (this.auth.user() && !this.auth.profile() && !this.auth.isStaff()) {
         this.auth.loadProfile().catch(() => undefined);
+      }
+    });
+    // Lawyers: their name, photo and unread notifications, once per visit
+    effect(() => {
+      if (this.auth.isStaff() && !this.workspace.current()) {
+        this.workspace.me().catch(() => undefined);
       }
     });
   }
@@ -97,7 +126,10 @@ export class Header {
 
   protected async logOut(): Promise<void> {
     this.closeMenus();
+    // Lawyers and admins go back to their own login page
+    const next = this.auth.portal() === 'client' ? '/' : this.auth.loginUrl();
     await this.auth.signOut();
-    await this.router.navigateByUrl('/');
+    this.workspace.current.set(null);
+    await this.router.navigateByUrl(next);
   }
 }

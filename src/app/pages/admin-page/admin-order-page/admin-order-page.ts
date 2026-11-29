@@ -12,6 +12,7 @@ import { OrderService } from '../../../core/services/order.service';
 import { readUpload } from '../../../core/services/read-upload';
 import { saveDownload } from '../../../core/services/save-download';
 import {
+  AssignmentChange,
   FileNode,
   OrderStep,
   OrderWorkspace,
@@ -348,6 +349,20 @@ export class AdminOrderPage {
         ),
       'Lawyer assigned and emailed.',
     );
+  }
+
+  // Deadline, priority and the lawyer's fee payment (the lawyer is notified)
+  protected editAssignment(assignmentId: string, change: AssignmentChange, done: string): Promise<boolean> {
+    return this.run(() => this.admin.editAssignment(this.orderNumber, assignmentId, change), done);
+  }
+
+  protected markPaid(assignmentId: string, name: string, paid: boolean): Promise<boolean> {
+    if (paid) {
+      const reference = prompt(`Mark ${name}'s fee as paid. Payment reference (optional):`);
+      if (reference === null) return Promise.resolve(false);
+      return this.editAssignment(assignmentId, { paid: true, reference }, `${name}'s fee is marked paid.`);
+    }
+    return this.editAssignment(assignmentId, { paid: false }, `${name}'s fee is unpaid again.`);
   }
 
   protected unassign(assignmentId: string, name: string): Promise<boolean> {

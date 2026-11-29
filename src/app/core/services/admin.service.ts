@@ -1,5 +1,6 @@
 import { Service, inject } from '@angular/core';
 import {
+  AssignmentChange,
   AdminCategory,
   AdminNewOrder,
   AdminPost,
@@ -231,6 +232,15 @@ export class AdminService {
 
   unassignLawyer(orderNumber: string, assignmentId: string): Promise<OrderWorkspace> {
     return this.call('order:unassign', { orderNumber, assignmentId });
+  }
+
+  // One lawyer's deadline, priority, fee, and their fee paid; the lawyer is notified
+  editAssignment(
+    orderNumber: string,
+    assignmentId: string,
+    change: AssignmentChange,
+  ): Promise<OrderWorkspace> {
+    return this.call('order:assignment', { orderNumber, assignmentId, ...change });
   }
 
   // ---------- Documents (all of Storage) ----------
