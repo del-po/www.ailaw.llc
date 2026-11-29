@@ -262,25 +262,6 @@
   }
 }
 
-.foot-links {
-  display: flex;
-  gap: 16px;
-  padding-left: 14px;
-
-  a {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    text-decoration: none;
-    color: var(--side-muted);
-
-    &:hover {
-      color: rgb(var(--yellow));
-    }
-  }
-}
-
 .item--out {
   width: calc(100% - 16px);
 }
