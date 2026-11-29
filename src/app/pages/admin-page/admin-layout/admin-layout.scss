@@ -140,9 +140,9 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  // Long names wrap onto a second line instead of being cut off
+  overflow-wrap: anywhere;
 }
 
 .me-level {
