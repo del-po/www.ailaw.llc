@@ -84,7 +84,7 @@
       <img class="frame-wallpaper" [src]="robot()" alt="" />
 
       <!-- Logo, link bar, cart, account menu, burger: the shared site header -->
-      <app-header class="top-nav" />
+      <app-header class="top-nav" [framed]="false" />
 
       <nav class="side-menu" aria-label="Main menu" (mouseleave)="hoveredSide.set(null)">
         @for (item of sideLinks; track item.link; let i = $index) {

@@ -6,12 +6,13 @@ import { BlogService } from '../../../core/services/blog.service';
 import { BlogPostSummary } from '../../../core/models/blog';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 const ALL = 'All';
 
 @Component({
   selector: 'app-blog-list-page',
-  imports: [RouterLink, DatePipe, Header, Footer],
+  imports: [RouterLink, DatePipe, Header, Footer, SteppedFrame],
   templateUrl: './blog-list-page.html',
   styleUrl: './blog-list-page.scss',
 })

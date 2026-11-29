@@ -7,10 +7,11 @@ import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { MIN_PASSWORD } from '../auth-utils';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 @Component({
   selector: 'app-register-page',
-  imports: [RouterLink, Header, Footer, Shape, Icon],
+  imports: [RouterLink, Header, Footer, Shape, Icon, SteppedFrame],
   templateUrl: './register-page.html',
   styleUrl: './register-page.scss',
 })

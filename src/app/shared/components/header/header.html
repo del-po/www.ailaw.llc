@@ -1,4 +1,7 @@
-<header class="header">
+<header class="header" [class.header--framed]="framed()">
+  @if (framed()) {
+    <app-stepped-frame class="header-frame" top="deco" bottom="bump" />
+  }
   <a class="logo-link" routerLink="/" aria-label="AI Law home">
     <app-logo class="logo" />
   </a>

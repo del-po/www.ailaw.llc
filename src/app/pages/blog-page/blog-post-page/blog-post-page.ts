@@ -8,12 +8,13 @@ import { BlogService } from '../../../core/services/blog.service';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Icon } from '../../../shared/kit/icon/icon';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 const SITE_URL = 'https://ailaw.llc';
 
 @Component({
   selector: 'app-blog-post-page',
-  imports: [RouterLink, DatePipe, Header, Footer, Icon],
+  imports: [RouterLink, DatePipe, Header, Footer, Icon, SteppedFrame],
   templateUrl: './blog-post-page.html',
   styleUrl: './blog-post-page.scss',
 })

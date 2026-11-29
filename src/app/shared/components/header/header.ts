@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
@@ -6,6 +6,7 @@ import { Logo } from '../../kit/logo/logo';
 import { Icon } from '../../kit/icon/icon';
 import { Shape } from '../../kit/shapes/shape';
 import { IconName } from '../../kit/icon/icons';
+import { SteppedFrame } from '../../kit/stepped-frame/stepped-frame';
 
 interface NavLink {
   label: string;
@@ -15,7 +16,7 @@ interface NavLink {
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, RouterLinkActive, Logo, Icon, Shape],
+  imports: [RouterLink, RouterLinkActive, Logo, Icon, Shape, SteppedFrame],
   templateUrl: './header.html',
   styleUrl: './header.scss',
   host: {
@@ -24,6 +25,9 @@ interface NavLink {
   },
 })
 export class Header {
+  // The stepped frame around the header; off on the home page, which has its own frame
+  readonly framed = input(true, { transform: booleanAttribute });
+
   protected readonly mainLinks: NavLink[] = [
     { label: 'Services', link: '/services', icon: 'scales' },
     { label: 'Chat', link: '/chat', icon: 'chat' },

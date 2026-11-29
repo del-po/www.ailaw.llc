@@ -6,13 +6,14 @@ import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { MIN_PASSWORD } from '../auth-utils';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 // Opened from the link in the reset email (?oobCode=…)
 type State = 'checking' | 'ready' | 'done' | 'invalid';
 
 @Component({
   selector: 'app-reset-password-page',
-  imports: [RouterLink, Header, Footer, Shape],
+  imports: [RouterLink, Header, Footer, Shape, SteppedFrame],
   templateUrl: './reset-password-page.html',
   styleUrl: './reset-password-page.scss',
 })

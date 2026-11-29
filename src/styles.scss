@@ -279,3 +279,28 @@ textarea {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// ==========================================================
+// Framed pages: header, content and footer as three stepped panels whose
+// edges interlock (app-stepped-frame). Every page but home and chat.
+// ==========================================================
+
+// The panels sit close; the frames' tabs and recesses keep an even gap
+div.page:has(> main.page-framed) {
+  gap: 8px;
+}
+
+main.page-framed {
+  --frame-fill: rgb(255 255 255 / 0.4);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
+  position: relative;
+  isolation: isolate;
+  // Room for the recesses on top and the tabs at the bottom
+  padding: clamp(40px, 5vw, 64px) clamp(20px, 4vw, 64px) clamp(40px, 5vw, 64px);
+}
+
+body.dark main.page-framed {
+  --frame-fill: rgb(var(--black) / 0.45);
+  --frame-stroke: rgb(255 255 255 / 0.18);
+}

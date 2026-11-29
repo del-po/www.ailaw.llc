@@ -1,9 +1,16 @@
-<div class="site-bar">
-  <app-header />
-</div>
+<div class="admin-page">
+<app-header />
 
 <div class="panel">
   <aside class="side" aria-label="Admin">
+    <!-- Beside the main area its edges interlock with it; stacked on phones -->
+    <app-stepped-frame
+      class="side-frame"
+      [top]="narrow() ? 'dent' : 'dent-start'"
+      [right]="narrow() ? 'deco' : 'bump-start'"
+      [bottom]="narrow() ? 'bump' : 'bump-start'"
+      left="deco"
+    />
     <!-- ---------- Brand ---------- -->
     <a class="brand" routerLink="/admin/analytics" aria-label="AI Law Admin">
       <span class="brand-ai">AI</span>
@@ -54,10 +61,16 @@
   </aside>
 
   <main class="main">
+    <app-stepped-frame
+      class="main-frame"
+      [top]="narrow() ? 'dent' : 'dent-end'"
+      right="deco"
+      [bottom]="narrow() ? 'bump' : 'bump-end'"
+      [left]="narrow() ? 'deco' : 'dent-start'"
+    />
     <router-outlet />
   </main>
 </div>
 
-<div class="site-bar site-bar--foot">
-  <app-footer />
+<app-footer />
 </div>

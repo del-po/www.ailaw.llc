@@ -5,10 +5,11 @@ import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 @Component({
   selector: 'app-forgot-password-page',
-  imports: [RouterLink, Header, Footer, Shape],
+  imports: [RouterLink, Header, Footer, Shape, SteppedFrame],
   templateUrl: './forgot-password-page.html',
   styleUrl: './forgot-password-page.scss',
 })

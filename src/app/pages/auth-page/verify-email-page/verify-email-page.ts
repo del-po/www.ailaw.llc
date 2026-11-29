@@ -5,6 +5,7 @@ import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 const RESEND_WAIT = 60; // seconds between resends
 
@@ -14,7 +15,7 @@ type State = 'waiting' | 'checking' | 'verified' | 'failed';
 
 @Component({
   selector: 'app-verify-email-page',
-  imports: [RouterLink, Header, Footer, Shape],
+  imports: [RouterLink, Header, Footer, Shape, SteppedFrame],
   templateUrl: './verify-email-page.html',
   styleUrl: './verify-email-page.scss',
 })

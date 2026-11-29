@@ -5,6 +5,7 @@ import { LawyerApplication, LawyerService, UploadFile } from '../../../core/serv
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 const MAX_FILE_MB = 5;
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -28,7 +29,7 @@ const MESSAGES: Record<string, string> = {
 // made here; approved lawyers are invited to set up their login later.
 @Component({
   selector: 'app-lawyer-apply-page',
-  imports: [RouterLink, Header, Footer, Shape],
+  imports: [RouterLink, Header, Footer, Shape, SteppedFrame],
   templateUrl: './lawyer-apply-page.html',
   styleUrl: './lawyer-apply-page.scss',
 })

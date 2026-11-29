@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { Header } from '../../shared/components/header/header';
 import { Footer } from '../../shared/components/footer/footer';
+import { SteppedFrame } from '../../shared/kit/stepped-frame/stepped-frame';
 
 interface Entry {
   place: string;
@@ -12,7 +13,7 @@ interface Entry {
 
 @Component({
   selector: 'app-bio-page',
-  imports: [Header, Footer],
+  imports: [Header, Footer, SteppedFrame],
   templateUrl: './bio-page.html',
   styleUrl: './bio-page.scss',
 })

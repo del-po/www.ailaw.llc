@@ -17,9 +17,9 @@
 .panel {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: #111;
+  // The sidebar and main area frames interlock across this gap
+  gap: 8px;
+  min-height: 70vh;
 
   @include below(tablet-wide) {
     grid-template-columns: 220px minmax(0, 1fr);
@@ -30,17 +30,15 @@
   }
 }
 
-// ---------- The site's header and footer ----------
-// The same components as every site page, with the site's own spacing
+// ---------- The page: header, panel, footer as interlocking framed panels ----------
 
-.site-bar {
+.admin-page {
   max-width: 1440px;
   margin: 0 auto;
   padding: 32px clamp(16px, 4vw, 64px);
-}
-
-.site-bar--foot {
-  padding-top: clamp(40px, 6vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 // ---------- Sidebar ----------
@@ -48,54 +46,21 @@
 .side {
   --side-text: rgb(var(--white));
   --side-muted: rgb(var(--white) / 0.55);
+  --frame-fill: #121212;
+  --frame-stroke: rgb(var(--yellow) / 0.55);
 
-  position: sticky;
-  top: 0;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 28px;
-  height: 100vh;
-  height: 100dvh;
-  padding: 24px 0 20px 16px;
-  overflow-y: auto;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 30%),
-    #121212;
+  // Room for the recess on top and the tab on the right and at the bottom
+  padding: 34px 20px 34px 16px;
   color: var(--side-text);
 
-  // Thin yellow frame lines in the corners, as on the home page
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    left: 8px;
-    width: 56px;
-    height: 56px;
-    pointer-events: none;
-  }
-
-  &::before {
-    top: 8px;
-    border-top: 3px solid rgb(var(--yellow));
-    border-left: 3px solid rgb(var(--yellow));
-  }
-
-  &::after {
-    bottom: 8px;
-    border-bottom: 3px solid rgb(var(--yellow));
-    border-left: 3px solid rgb(var(--yellow));
-  }
-
   @include below(tablet) {
-    position: static;
-    height: auto;
-    padding: 16px;
+    padding: 30px 16px;
     gap: 16px;
-
-    &::before,
-    &::after {
-      display: none;
-    }
   }
 }
 
@@ -342,10 +307,13 @@
   --card-border: rgb(var(--black) / 0.12);
   --panel-bg: #ececea;
 
+  --frame-fill: var(--panel-bg);
+  --frame-stroke: rgb(var(--black) / 0.22);
+
+  position: relative;
+  isolation: isolate;
   min-width: 0;
-  padding: clamp(16px, 3vw, 40px);
-  background:
-    repeating-linear-gradient(120deg, rgb(0 0 0 / 0.018) 0 2px, transparent 2px 14px),
-    var(--panel-bg);
+  // Room for the recesses on top and on the left, and the tab at the bottom
+  padding: 36px clamp(20px, 3vw, 40px) 36px clamp(28px, 3vw, 44px);
   color: var(--text);
 }

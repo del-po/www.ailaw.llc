@@ -9,12 +9,13 @@ import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { Icon } from '../../../shared/kit/icon/icon';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 const ALL = 'All';
 
 @Component({
   selector: 'app-services-list-page',
-  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, Icon],
+  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, Icon, SteppedFrame],
   templateUrl: './services-list-page.html',
   styleUrl: './services-list-page.scss',
 })

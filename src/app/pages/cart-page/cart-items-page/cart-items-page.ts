@@ -9,10 +9,11 @@ import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { CartLine, cartTotals, joinLines } from '../cart-lines';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 @Component({
   selector: 'app-cart-items-page',
-  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, Icon],
+  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, Icon, SteppedFrame],
   templateUrl: './cart-items-page.html',
   styleUrl: './cart-items-page.scss',
 })

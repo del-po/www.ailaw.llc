@@ -5,13 +5,14 @@ import { Header } from '../../shared/components/header/header';
 import { Footer } from '../../shared/components/footer/footer';
 import { Shape } from '../../shared/kit/shapes/shape';
 import { Social } from '../../shared/kit/social/social';
+import { SteppedFrame } from '../../shared/kit/stepped-frame/stepped-frame';
 
 // About AI Law (also the page the QR card leads to). Its text is edited in
 // Admin Panel → Content; a block nobody has published shows the text below
 // and in content-blocks.ts.
 @Component({
   selector: 'app-about-page',
-  imports: [RouterLink, Header, Footer, Shape, Social],
+  imports: [RouterLink, Header, Footer, Shape, Social, SteppedFrame],
   templateUrl: './about-page.html',
   styleUrl: './about-page.scss',
 })

@@ -1,7 +1,8 @@
 <div class="page">
   <app-header />
 
-  <main class="profile">
+  <main class="profile page-framed">
+    <app-stepped-frame class="page-frame" top="dent" bottom="bump" />
     <nav class="menu" aria-label="Profile">
       @for (section of sections; track section.link; let i = $index) {
         <a

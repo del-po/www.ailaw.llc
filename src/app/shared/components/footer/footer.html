@@ -1,4 +1,7 @@
-<footer class="footer">
+<footer class="footer" [class.footer--framed]="framed()">
+  @if (framed()) {
+    <app-stepped-frame class="footer-frame" top="dent" bottom="deco" />
+  }
   <div class="connect">
     <app-qr-card />
 

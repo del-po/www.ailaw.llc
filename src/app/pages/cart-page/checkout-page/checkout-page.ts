@@ -16,6 +16,7 @@ import {
   CheckoutField,
   CheckoutRules,
 } from '../../../core/models/checkout-fields';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 // Ways to pay: only invoice works today; the rest are shown as coming
 const PAYMENT_METHODS = [
@@ -28,7 +29,7 @@ const PAYMENT_METHODS = [
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [RouterLink, DecimalPipe, Header, Footer, Shape],
+  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, SteppedFrame],
   templateUrl: './checkout-page.html',
   styleUrl: './checkout-page.scss',
 })

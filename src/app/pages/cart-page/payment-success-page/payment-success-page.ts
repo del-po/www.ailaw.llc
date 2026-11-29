@@ -10,6 +10,7 @@ import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { BankTransfer } from '../../../shared/components/bank-transfer/bank-transfer';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 // What the page needs to show, whether it came from checkout or from the Orders API
 interface Confirmation {
@@ -27,7 +28,7 @@ interface Confirmation {
 // unpaid, the bank transfer details. Reloading the page fetches the order again.
 @Component({
   selector: 'app-payment-success-page',
-  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, BankTransfer],
+  imports: [RouterLink, DecimalPipe, Header, Footer, Shape, BankTransfer, SteppedFrame],
   templateUrl: './payment-success-page.html',
   styleUrl: './payment-success-page.scss',
 })

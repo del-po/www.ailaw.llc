@@ -5,12 +5,13 @@ import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { PROFILE_SECTIONS } from '../profile-links';
+import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 
 // Frame for every profile page: menu on the left, the section on the right.
 // Loads the Users row once, for all sections.
 @Component({
   selector: 'app-profile-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Header, Footer, SteppedFrame],
   templateUrl: './profile-layout.html',
   styleUrl: './profile-layout.scss',
 })

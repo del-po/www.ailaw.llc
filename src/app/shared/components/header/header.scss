@@ -51,8 +51,20 @@
   font-family: var(--font-mono);
 }
 
+// ---------- Stepped frame (every page but home) ----------
+.header--framed {
+  --frame-fill: var(--nav-bg);
+  --frame-stroke: var(--nav-border);
+  // The frame's top steps take 6px, the bottom tabs 12px: the padding keeps
+  // the content centred in the band between them
+  height: calc(var(--logo-size) + 40px);
+  padding: 17px clamp(24px, 3vw, 44px) 23px;
+  isolation: isolate;
+}
+
 .logo-link {
-  display: block;
+  display: flex;
+  align-items: center;
 }
 
 .logo {
