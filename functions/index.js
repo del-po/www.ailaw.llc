@@ -212,4 +212,4 @@ function safeJson(text) {
   }
 }
 
-export { admin, auctionClock, client, daily, declarationsBot, declarationsMonthChanged, lawyer, onOrderPaid } from './doors/index.js';
+export { admin, auctionClock, client, daily, declarationReminders, declarationsBot, declarationsMonthChanged, lawyer, onOrderPaid } from './doors/index.js';
