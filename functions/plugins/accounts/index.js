@@ -26,7 +26,7 @@
 // ==========================================================
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { ApiError, cleanKey, cleanText, db, iso, newCode, now, titleCase } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, db, iso, log, newCode, now, titleCase } from '../../core/app.js';
 import { makeFolder, moveFolder } from '../../core/files.js';
 import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
@@ -172,6 +172,14 @@ async function syncProfile(caller, input) {
   record.clientId = clientId;
   await db.doc('Clients/' + clientId).set(record);
   return toProfile({ id: clientId, ...record });
+}
+
+// The client record of a client login, made if it is missing (e.g. the
+// sign-in's own sync failed); used when that login places an order
+export async function ensureClient(caller) {
+  if (caller.pool !== 'client' || !caller.uid) return null;
+  await syncProfile(caller, {});
+  return clientByUid(caller.uid);
 }
 
 async function ownClient(caller) {
@@ -419,7 +427,12 @@ export default {
   sides: ['client', 'admin'],
   actions: {
     client: {
-      syncProfile: (caller, data) => syncProfile(caller, data),
+      // A failed sync leaves a login without a client record: kept in Logs
+      syncProfile: (caller, data) =>
+        syncProfile(caller, data).catch(async (err) => {
+          await log(`syncProfile ${caller.uid} ${caller.email || ''}`, err);
+          throw err;
+        }),
       getProfile: async (caller) => toProfile(await ownClient(caller)),
       updateProfile: (caller, data) => updateProfile(caller, data),
       prepareAccountDeletion: (caller) => prepareAccountDeletion(caller),

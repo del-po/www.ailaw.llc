@@ -19,6 +19,7 @@
 // ==========================================================
 
 import { progressSummary } from './progress.js';
+import { ensureClient } from '../plugins/accounts/index.js';
 import { ApiError, cleanText, db, formatDate, iso, log, now, uuid } from './app.js';
 import {
   LEVELS,
@@ -94,7 +95,10 @@ export async function createOrder(caller, items, extra = {}) {
   if (!Array.isArray(items) || !items.length) throw new ApiError('CART_EMPTY');
   if (items.length > 50) throw new ApiError('CART_LIMIT');
 
-  const client = extra.client || caller.client || (await clientByUid(caller.uid));
+  // Only a client login orders for itself (an admin or lawyer login has no client record)
+  if (!byAdmin && caller.pool !== 'client') throw new ApiError('CLIENT_LOGIN_REQUIRED');
+  // A client login whose record wasn't made at sign-in gets it now
+  const client = extra.client || caller.client || (await clientByUid(caller.uid)) || (await ensureClient(caller));
   if (!client) throw new ApiError('PROFILE_REQUIRED');
   if (client.status && client.status !== 'active') throw new ApiError('ACCOUNT_INACTIVE');
   const level = byAdmin ? LEVELS.verified : clientLevel(client);

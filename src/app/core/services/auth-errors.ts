@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_TEXT: 'Some details are too long or contain invalid characters.',
   ACCOUNT_INACTIVE: 'This account is suspended. Contact us for help.',
   PROFILE_REQUIRED: 'Your profile is still being set up. Log out, log in again and retry.',
+  CLIENT_LOGIN_REQUIRED: 'Orders are placed with a client login. Log out of the admin or lawyer login and log in at the client login.',
   BUSY_TRY_AGAIN: 'Many orders at once. Please try again in a moment.',
   ORDER_NOT_FOUND: 'This order could not be found.',
   VERIFICATION_REQUIRED:

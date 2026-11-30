@@ -114,6 +114,13 @@ export class AuthService {
           if (user && this.portal() !== 'client') this.setPortal('client');
           this.staffClaim.set(false);
           this.lawyerId.set(null);
+          // A client login: its record is read, or made if the sign-in's sync
+          // didn't get to it (in the background, so pages don't wait)
+          if (user) {
+            this.loadProfile(true)
+              .catch(() => this.syncProfile())
+              .catch(() => undefined);
+          }
           this.ready.set(true);
           resolve();
         }),
