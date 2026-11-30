@@ -7,9 +7,10 @@ import { AdminLayout } from '../admin-layout/admin-layout';
 import { adminErrorMessage } from '../admin-links';
 
 // Admin Profile: the signed-in admin's own details (photo, name, phone;
-// the email is the login's), their level and permissions. A superadmin
-// also sees every admin here and decides who is one, at which level, with
-// which permissions.
+// the email is the admin login's), their level and permissions. A
+// superadmin also sees every admin here, adds new ones (each gets an admin
+// login of their own, separate from any client account) and sets their
+// level and permissions.
 @Component({
   selector: 'app-admin-profile-page',
   imports: [DatePipe],
@@ -91,50 +92,43 @@ export class AdminProfilePage {
   // ---------- Admins (superadmin) ----------
 
   protected setLevel(a: AdminAccount, level: string): void {
-    this.change(a, { role: 'admin', adminLevel: level as 'admin' | 'superadmin' }, 'Level changed.');
+    this.change(a, { adminLevel: level as 'admin' | 'superadmin' }, 'Level changed.');
   }
 
   protected setPermission(a: AdminAccount, key: string, on: boolean): void {
-    this.change(a, { role: 'admin', permissions: { ...a.permissions, [key]: on } }, 'Permissions saved.');
+    this.change(a, { permissions: { ...a.permissions, [key]: on } }, 'Permissions saved.');
   }
 
   protected removeAdmin(a: AdminAccount): void {
-    if (confirm(`Take admin access away from ${a.displayName || a.email}?`)) {
-      this.change(a, { role: 'client' }, 'No longer an admin.');
+    if (!confirm(`Remove ${a.displayName || a.email} as admin? Their admin login is deleted; a client account they may have stays.`)) {
+      return;
     }
+    this.run(async () => {
+      await this.records.removeAdmin(a.adminId);
+      this.admins.set((await this.records.admins()).admins);
+    }, 'Admin removed.');
   }
 
-  // A client code or an email. The new admin is emailed the admin login page.
-  protected addAdmin(key: string): void {
-    key = key.trim();
-    if (!key) return;
-    this.error.set(null);
-    this.notice.set(null);
-    this.busy.set(true);
-    this.records
-      .addAdmin(key)
-      .then(async (result) => {
-        const list = await this.records.admins();
-        this.admins.set(list.admins);
-        this.notice.set(
-          result.invited
-            ? `Invite sent to ${result.email}. They become admin at their first login.`
-            : 'Admin added. The admin login link was emailed to them.',
-        );
-      })
-      .catch((error) => this.error.set(adminErrorMessage(error)))
-      .finally(() => this.busy.set(false));
+  // The new admin is emailed a link to set their password, and the admin login page
+  protected addAdmin(form: HTMLFormElement): void {
+    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+    const email = field('email');
+    if (!email) return;
+    this.run(async () => {
+      await this.records.addAdmin(email, field('firstName'), field('lastName'));
+      this.admins.set((await this.records.admins()).admins);
+      form.reset();
+    }, `Admin added. ${email} was emailed a link to set their password.`);
   }
 
   private change(
     a: AdminAccount,
-    change: { role: 'admin' | 'client'; adminLevel?: 'admin' | 'superadmin'; permissions?: Record<string, boolean> },
+    change: { adminLevel?: 'admin' | 'superadmin'; permissions?: Record<string, boolean> },
     done: string,
   ): void {
     this.run(async () => {
-      await this.records.setAdmin({ clientId: a.clientId, ...change });
-      const list = await this.records.admins();
-      this.admins.set(list.admins);
+      await this.records.setAdmin({ adminId: a.adminId, ...change });
+      this.admins.set((await this.records.admins()).admins);
     }, done);
   }
 }

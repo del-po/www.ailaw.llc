@@ -3,25 +3,32 @@ import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import type { User } from 'firebase/auth';
 import { Profile, ProfileUpdate } from '../models/profile';
+import { AdminAccount } from '../models/records';
+import { DOORS, DoorResult } from './doors';
 import { firstVisit } from './first-visit';
 import { ProfileApiError, ProfileService } from './profile.service';
 
 type FirebaseSdk = typeof import('./firebase-sdk');
 
 // Which login page the session started from. Each role has its own page:
-//   client  /login           clients (an admin or lawyer signs in here as a client)
+//   client  /login           clients (a lawyer can sign in here as a client)
 //   lawyer  /workspace/login lawyers only: the Workspace
 //   admin   /admin/login     admins only: the Admin Control Panel
-// Admin and lawyer rights open only in a session started on their own page.
+// Lawyer rights open only in a session started on their own page. Admins
+// have logins of their own (ADMIN_TENANT), separate from client logins: the
+// same email can have both, each with its own password.
 export type Portal = 'client' | 'lawyer' | 'admin';
 const PORTAL_KEY = 'ailaw.portal';
 const PORTALS: Portal[] = ['client', 'lawyer', 'admin'];
 
+// The Identity Platform tenant of the admin logins (functions/core/guard.js)
+export const ADMIN_TENANT = 'admins-bv5lq';
+
 // Firebase signs people in; the Profiles API keeps their client record.
 // Staff (lawyers) carry { staff: true, lawyerId } on their login and get no
-// client record. Which rights a session has depends on the login page it
-// started from (Portal): one email can be client, admin and lawyer, but
-// works as only one of them at a time.
+// client record. Admins sign in with their admin login and have an admin
+// record (admins:me), never a client one. A session works as one of them at
+// a time.
 // Firebase runs in the browser only: on the server nobody is signed in.
 @Service()
 export class AuthService {
@@ -43,7 +50,9 @@ export class AuthService {
   readonly isStaff = computed(() => this.staffClaim() && this.portal() === 'lawyer');
   // A lawyer session: the Workspace is their whole site
   readonly lawyerOnly = computed(() => this.isStaff());
-  readonly isAdmin = computed(() => this.portal() === 'admin' && this.profile()?.Role === 'admin');
+  // The signed-in admin's own record (admin logins only)
+  readonly admin = signal<AdminAccount | null>(null);
+  readonly isAdmin = computed(() => this.portal() === 'admin' && this.admin()?.status === 'active');
   readonly lawyerId = signal<string | null>(null);
 
   // False until Firebase has said whether someone is signed in
@@ -77,14 +86,24 @@ export class AuthService {
           this.user.set(user);
           if (!user) {
             this.profile.set(null);
+            this.admin.set(null);
             this.setPortal('client');
           }
+          // An admin login is an admin session, and only that
+          if (user?.tenantId === ADMIN_TENANT) {
+            this.setPortal('admin');
+            await this.loadAdmin().catch(() => undefined);
+            this.ready.set(true);
+            resolve();
+            return;
+          }
+          if (user && this.portal() === 'admin') this.setPortal('client');
           // Known before the guards run, so staff land in the Workspace
           await this.loadStaff().catch(() => undefined);
           // A lawyer session needs a lawyer login
           if (this.portal() === 'lawyer' && !this.staffClaim()) this.setPortal('client');
-          // The record decides admin rights (and keeps a lawyer's client side)
-          if (user && (this.staffClaim() || this.portal() === 'admin')) {
+          // A lawyer's client side, if they have one
+          if (user && this.staffClaim()) {
             await this.loadProfile().catch(() => undefined);
           }
           this.ready.set(true);
@@ -111,12 +130,16 @@ export class AuthService {
   // signed out again (NOT_A_LAWYER, NOT_AN_ADMIN, STAFF_LOGIN_ONLY)
   async signIn(email: string, password: string, portal: Portal = 'client'): Promise<void> {
     const { auth, signInWithEmailAndPassword } = await this.sdk();
+    auth.tenantId = portal === 'admin' ? ADMIN_TENANT : null;
     await signInWithEmailAndPassword(auth, email, password);
     await this.enter(portal);
   }
 
   async signInWithGoogle(portal: Portal = 'client'): Promise<void> {
+    // Admin logins are email and password only
+    if (portal === 'admin') throw new Error('ADMIN_PASSWORD_ONLY');
     const { auth, signInWithPopup, GoogleAuthProvider } = await this.sdk();
+    auth.tenantId = null;
     await signInWithPopup(auth, new GoogleAuthProvider());
     await this.enter(portal);
   }
@@ -141,11 +164,9 @@ export class AuthService {
       // A lawyer gets no client record; an existing one (client, admin) is read
       await this.loadProfile(true).catch(() => undefined);
     } else if (portal === 'admin') {
-      // Admins are clients first: the record is made or refreshed as usual
-      await this.syncProfile({}, true);
-      const profile = this.profile();
-      if (profile?.Role !== 'admin' || profile.Status !== 'active')
-        return this.refuse('NOT_AN_ADMIN');
+      // The admin login's own record
+      const admin = await this.loadAdmin().catch(() => null);
+      if (admin?.status !== 'active') return this.refuse('NOT_AN_ADMIN');
     } else {
       await this.syncProfile();
       // A lawyer-only login has no client side
@@ -162,6 +183,8 @@ export class AuthService {
   async register(name: string, email: string, password: string): Promise<void> {
     const { auth, createUserWithEmailAndPassword, updateProfile, sendEmailVerification } =
       await this.sdk();
+    // Registering makes a client login, never an admin one
+    auth.tenantId = null;
 
     const { user } = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(user, { displayName: name });
@@ -174,6 +197,8 @@ export class AuthService {
   async signOut(): Promise<void> {
     const { auth, signOut } = await this.sdk();
     await signOut(auth);
+    auth.tenantId = null;
+    this.admin.set(null);
     this.staffClaim.set(false);
     this.lawyerId.set(null);
     this.profile.set(null);
@@ -215,18 +240,37 @@ export class AuthService {
   // portal: the login page the email's "Continue" leads back to
   async sendPasswordReset(email: string, portal: Portal = 'client'): Promise<void> {
     const { auth, sendPasswordResetEmail } = await this.sdk();
+    auth.tenantId = portal === 'admin' ? ADMIN_TENANT : null;
     await sendPasswordResetEmail(auth, email, this.linkSettings(portal));
   }
 
-  // Returns the email the reset link belongs to
-  async checkResetCode(code: string): Promise<string> {
+  // Returns the email the reset link belongs to. tenantId: from the link
+  // (?tenantId=…), when it is an admin login's
+  async checkResetCode(code: string, tenantId: string | null = null): Promise<string> {
     const { auth, verifyPasswordResetCode } = await this.sdk();
+    auth.tenantId = tenantId;
     return verifyPasswordResetCode(auth, code);
   }
 
-  async resetPassword(code: string, password: string): Promise<void> {
+  async resetPassword(code: string, password: string, tenantId: string | null = null): Promise<void> {
     const { auth, confirmPasswordReset } = await this.sdk();
+    auth.tenantId = tenantId;
     await confirmPasswordReset(auth, code, password);
+  }
+
+  // ---------- Admin ----------
+
+  // The signed-in admin's own record (admins:me)
+  async loadAdmin(): Promise<AdminAccount> {
+    const res = await fetch(DOORS.admin, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'admins:me', idToken: await this.idToken(), data: {} }),
+    });
+    const result = (await res.json()) as DoorResult<AdminAccount>;
+    if (!result.ok) throw new Error(result.error);
+    this.admin.set(result.data);
+    return result.data;
   }
 
   // ---------- Profile ----------

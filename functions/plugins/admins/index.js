@@ -1,77 +1,82 @@
 // ==========================================================
 // Plugin: admins (admin)
-// Admins are clients with role 'admin' (core/guard.js); there is no
-// separate admins collection. Each admin has an adminLevel (superadmin or
-// admin) and permissions.
+// Admins have a collection of their own, Admins/{login UID}, and logins of
+// their own: the "admins" tenant of Identity Platform (core/guard.js). A
+// client record or a lawyer record never makes anyone an admin.
 //   admins:me        the signed-in admin's own profile
-//   admins:updateMe  their own name, phone, photo (the email is the login's:
-//                    it changes in Profile → Settings)
-//   admins:list      every admin                         (superadmin only)
-//   admins:set       makes a client an admin or takes it away; sets
-//                    adminLevel and permissions          (superadmin only)
-//   admins:add       adds an admin by client code or email (superadmin only):
-//                    a client with an account becomes admin at once; an email
-//                    with no account gets a login and an invite (AdminInvites),
-//                    and becomes admin at its first sign-in (plugins/accounts)
-// A new admin is emailed the admin login page (/admin/login): the site's
-// general login signs in clients only.
-// A superadmin can't take away their own superadmin level, so the panel
-// always keeps one.
+//   admins:updateMe  their own name, phone, photo
+//   admins:list      every admin                               (superadmin)
+//   admins:add       { email, firstName?, lastName?, adminLevel? }: an admin
+//                    login and record; they are emailed a link to set their
+//                    password and the admin login page             (superadmin)
+//   admins:set       { adminId, adminLevel?, permissions? }        (superadmin)
+//   admins:remove    { adminId }: the record and the admin login are deleted
+//                    (their client login, if any, is untouched)    (superadmin)
+// A superadmin can't lower or remove themselves, so one always stays.
+// The first superadmin is made by hand (see core/guard.js).
 // ==========================================================
 
-import { getAuth } from 'firebase-admin/auth';
 import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
 import { publicUrl, savePicture } from '../../core/files.js';
-import { PERMISSIONS, permissionsOf, requireSuperadmin } from '../../core/guard.js';
-import { clientByEmail, clientById, clientByUid, docs } from '../../core/records.js';
+import { PERMISSIONS, adminAuth, adminCode, permissionsOf, requireSuperadmin } from '../../core/guard.js';
+import { docs } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
 
 const LEVELS = ['superadmin', 'admin'];
 const OWN_FIELDS = { firstName: 80, lastName: 80, displayName: 160, phone: 40 };
 
-function toAdmin(c) {
+function toAdmin(a) {
   return {
-    clientId: c.id,
-    firstName: c.firstName || '',
-    lastName: c.lastName || '',
-    displayName: c.displayName || '',
-    email: c.email || '',
-    phone: c.phone || '',
-    photoUrl: c.photoUrl || '',
-    role: c.role || 'client',
-    adminLevel: c.role === 'admin' ? (c.adminLevel === 'superadmin' ? 'superadmin' : 'admin') : '',
-    permissions: c.role === 'admin' ? permissionsOf(c) : {},
-    status: c.status || 'active',
-    lastLoginAt: iso(c.lastLoginAt),
-    createdAt: iso(c.createdAt),
+    adminId: a.adminId || a.id,
+    uid: a.id,
+    firstName: a.firstName || '',
+    lastName: a.lastName || '',
+    displayName: a.displayName || [a.firstName, a.lastName].filter(Boolean).join(' '),
+    email: a.email || '',
+    phone: a.phone || '',
+    photoUrl: a.photoUrl || '',
+    adminLevel: a.adminLevel === 'superadmin' ? 'superadmin' : 'admin',
+    permissions: permissionsOf(a),
+    status: a.status || 'active',
+    lastLoginAt: iso(a.lastLoginAt),
+    createdAt: iso(a.createdAt),
   };
+}
+
+async function adminById(adminId) {
+  const key = cleanKey(adminId, 'ADMIN_NOT_FOUND');
+  const snap = await db.collection('Admins').where('adminId', '==', key).limit(1).get();
+  if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
+  const direct = await db.doc('Admins/' + key).get();
+  if (direct.exists) return { id: direct.id, ...direct.data() };
+  throw new ApiError('ADMIN_NOT_FOUND');
 }
 
 // ---------- Own profile ----------
 
 async function me(caller) {
-  const client = await clientById(caller.client?.id);
-  if (!client) throw new ApiError('PROFILE_NOT_FOUND');
-  return { ...toAdmin(client), permissionList: permissionList() };
+  if (!caller.admin) throw new ApiError('PROFILE_NOT_FOUND');
+  // Seen now: the panel's "last login"
+  await db.doc('Admins/' + caller.admin.id).update({ lastLoginAt: now() });
+  return { ...toAdmin({ ...caller.admin, lastLoginAt: now() }), permissionList: permissionList() };
 }
 
 async function updateMe(caller, data) {
-  const client = await clientById(caller.client?.id);
-  if (!client) throw new ApiError('PROFILE_NOT_FOUND');
+  if (!caller.admin) throw new ApiError('PROFILE_NOT_FOUND');
   const changes = {};
   for (const [key, max] of Object.entries(OWN_FIELDS)) {
     if (data[key] !== undefined) changes[key] = cleanText(data[key], max, 'INVALID_PROFILE_DATA');
   }
   // A new photo: saved in Storage, the record keeps its public link
   if (data.photo) {
-    const path = await savePicture('admins/' + client.id, data.photo);
+    const path = await savePicture('admins/' + caller.admin.id, data.photo);
     changes.photoUrl = await publicUrl(path);
   }
   if (data.removePhoto === true) changes.photoUrl = '';
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
   changes.updatedAt = now();
-  await db.doc('Clients/' + client.id).update(changes);
-  return me(caller);
+  await db.doc('Admins/' + caller.admin.id).update(changes);
+  return { ...toAdmin({ ...caller.admin, ...changes }), permissionList: permissionList() };
 }
 
 // ---------- Every admin (superadmin) ----------
@@ -80,79 +85,87 @@ const permissionList = () => Object.entries(PERMISSIONS).map(([key, p]) => ({ ke
 
 async function list(caller) {
   requireSuperadmin(caller);
-  const snap = await db.collection('Clients').where('role', '==', 'admin').get();
-  return { admins: docs(snap).map(toAdmin), permissions: permissionList() };
+  const admins = docs(await db.collection('Admins').get()).sort((x, y) => String(x.email).localeCompare(String(y.email)));
+  return { admins: admins.map(toAdmin), permissions: permissionList() };
 }
 
-// data: { clientId, role: 'admin' | 'client', adminLevel?, permissions? }
-async function set(caller, data, env) {
+// data: { adminId, adminLevel?, permissions? }
+async function set(caller, data) {
   requireSuperadmin(caller);
-  const client = await clientById(cleanKey(data.clientId));
-  if (!client) throw new ApiError('CLIENT_NOT_FOUND');
-  if (client.status === 'merged') throw new ApiError('CLIENT_MERGED');
-  const role = data.role === 'client' ? 'client' : 'admin';
-  const self = client.id === caller.client?.id;
-
-  const changes = { role, updatedAt: now() };
-  if (role === 'admin') {
-    const level = data.adminLevel ?? client.adminLevel ?? 'admin';
-    if (!LEVELS.includes(level)) throw new ApiError('INVALID_ADMIN_LEVEL');
-    changes.adminLevel = level;
-    if (data.permissions !== undefined) {
-      if (!data.permissions || typeof data.permissions !== 'object') throw new ApiError('INVALID_PERMISSIONS');
-      changes.permissions = Object.fromEntries(
-        Object.keys(PERMISSIONS)
-          .filter((k) => typeof data.permissions[k] === 'boolean')
-          .map((k) => [k, data.permissions[k]]),
-      );
-    }
-  } else {
-    changes.adminLevel = '';
-    changes.permissions = {};
+  const admin = await adminById(data.adminId);
+  const self = admin.id === caller.admin?.id;
+  const changes = { updatedAt: now() };
+  if (data.adminLevel !== undefined) {
+    if (!LEVELS.includes(data.adminLevel)) throw new ApiError('INVALID_ADMIN_LEVEL');
+    if (self && data.adminLevel !== 'superadmin') throw new ApiError('CANNOT_DEMOTE_SELF');
+    changes.adminLevel = data.adminLevel;
   }
-  if (self && (role !== 'admin' || changes.adminLevel !== 'superadmin')) throw new ApiError('CANNOT_DEMOTE_SELF');
-
-  await db.doc('Clients/' + client.id).update(changes);
-  if (role === 'admin' && client.role !== 'admin') await welcome(env, client.email, client.firstName);
-  return toAdmin({ ...client, ...changes });
+  if (data.permissions !== undefined) {
+    if (!data.permissions || typeof data.permissions !== 'object') throw new ApiError('INVALID_PERMISSIONS');
+    changes.permissions = Object.fromEntries(
+      Object.keys(PERMISSIONS)
+        .filter((k) => typeof data.permissions[k] === 'boolean')
+        .map((k) => [k, data.permissions[k]]),
+    );
+  }
+  await db.doc('Admins/' + admin.id).update(changes);
+  return toAdmin({ ...admin, ...changes });
 }
 
-// ---------- Adding an admin ----------
+// ---------- Adding and removing ----------
 
-// data: { key: client code or email, adminLevel? }
-// → { invited: false, admin } (made admin now) or { invited: true, email }
+// data: { email, firstName?, lastName?, adminLevel? } → the new admin
 async function add(caller, data, env) {
   requireSuperadmin(caller);
-  const key = String(data.key || '').trim();
-  const adminLevel = data.adminLevel === 'superadmin' ? 'superadmin' : 'admin';
-  if (!key.includes('@')) {
-    return { invited: false, admin: await set(caller, { clientId: key, role: 'admin', adminLevel }, env) };
-  }
-
-  const email = key.toLowerCase();
+  const email = String(data.email || data.key || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('INVALID_EMAIL');
-  const auth = getAuth();
+  const adminLevel = data.adminLevel === 'superadmin' ? 'superadmin' : 'admin';
+  const firstName = cleanText(data.firstName || '', 80);
+  const lastName = cleanText(data.lastName || '', 80);
+
+  // The admin login (an admins-tenant login with this email, made if missing)
+  const auth = adminAuth();
   let user = null;
   try {
     user = await auth.getUserByEmail(email);
   } catch (err) {
     if (err.code !== 'auth/user-not-found') throw err;
   }
+  if (user && (await db.doc('Admins/' + user.uid).get()).exists) throw new ApiError('ALREADY_AN_ADMIN');
+  if (!user) user = await auth.createUser({ email, emailVerified: true, displayName: [firstName, lastName].filter(Boolean).join(' ') || undefined });
 
-  // Their account's client record (a guest record with the same email is
-  // a different person until AI Law joins them)
-  const client = user ? await clientByUid(user.uid) : null;
-  if (client) return { invited: false, admin: await set(caller, { clientId: client.id, role: 'admin', adminLevel }, env) };
-  const guest = await clientByEmail(email);
-  if (guest?.userId) return { invited: false, admin: await set(caller, { clientId: guest.id, role: 'admin', adminLevel }, env) };
+  const record = {
+    adminId: await adminCode(),
+    uid: user.uid,
+    email,
+    firstName,
+    lastName,
+    displayName: [firstName, lastName].filter(Boolean).join(' '),
+    phone: '',
+    photoUrl: '',
+    adminLevel,
+    permissions: {},
+    status: 'active',
+    createdAt: now(),
+    createdBy: caller.email || caller.uid,
+  };
+  await db.doc('Admins/' + user.uid).set(record);
+  await welcome(env, email, firstName, await passwordLink(auth, email, `${env.origin}/admin/login`));
+  return toAdmin({ id: user.uid, ...record });
+}
 
-  // No account yet: a login (we know the address, the invite goes there),
-  // and the role waits for the first sign-in
-  if (!user) user = await auth.createUser({ email, emailVerified: true });
-  await db.doc('AdminInvites/' + email).set({ email, adminLevel, invitedBy: caller.uid, createdAt: now() });
-  const link = await passwordLink(auth, email, `${env.origin}/admin/login`);
-  await welcome(env, email, '', link);
-  return { invited: true, email };
+// The record and the admin login go; the person's client login stays
+async function remove(caller, data) {
+  requireSuperadmin(caller);
+  const admin = await adminById(data.adminId);
+  if (admin.id === caller.admin?.id) throw new ApiError('CANNOT_DEMOTE_SELF');
+  await db.doc('Admins/' + admin.id).delete();
+  try {
+    await adminAuth().deleteUser(admin.id);
+  } catch (err) {
+    if (err.code !== 'auth/user-not-found') throw err;
+  }
+  return { removed: true };
 }
 
 async function passwordLink(auth, email, back) {
@@ -178,8 +191,8 @@ async function welcome(env, to, firstName, passwordLink = '') {
       '',
       ...(passwordLink ? ['Set your password with this link:', passwordLink, ''] : []),
       `Log in at your admin login page: ${login}`,
-      `Use ${to}, with your password or "Continue with Google".`,
-      'Keep this link: the website\'s general login is for clients and does not open the Admin panel.',
+      `Use ${to} and the password you set.`,
+      'This admin login is separate from any client account you may have on the website, with its own password.',
       '',
       'AI Law LLC · www.ailaw.llc',
     ].join('\n'),
@@ -194,8 +207,9 @@ export default {
       'admins:me': (caller) => me(caller),
       'admins:updateMe': (caller, data) => updateMe(caller, data),
       'admins:list': (caller) => list(caller),
-      'admins:set': (caller, data, env) => set(caller, data, env),
+      'admins:set': (caller, data) => set(caller, data),
       'admins:add': (caller, data, env) => add(caller, data, env),
+      'admins:remove': (caller, data) => remove(caller, data),
     },
   },
 };

@@ -2,9 +2,9 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-// Admin pages: signed in on the admin login page (/admin/login), and Role
-// "admin" on the client record. The backend checks the role again on every
-// request, so this only decides what to show.
+// Admin pages: signed in with an admin login (/admin/login) that has an
+// active admin record. The backend checks again on every request, so this
+// only decides what to show.
 export const adminGuard: CanMatchFn = async (_route, segments) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -16,8 +16,8 @@ export const adminGuard: CanMatchFn = async (_route, segments) => {
   if (!auth.signedIn() || auth.portal() !== 'admin') return login;
 
   try {
-    const profile = await auth.loadProfile();
-    return profile.Role === 'admin' && profile.Status === 'active' ? true : login;
+    const admin = auth.admin() ?? (await auth.loadAdmin());
+    return admin.status === 'active' ? true : login;
   } catch {
     return login;
   }

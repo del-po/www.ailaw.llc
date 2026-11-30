@@ -88,17 +88,21 @@ export class AdminRecordsService {
   }
 
   setAdmin(change: {
-    clientId: string;
-    role: 'admin' | 'client';
+    adminId: string;
     adminLevel?: 'admin' | 'superadmin';
     permissions?: Record<string, boolean>;
   }): Promise<AdminAccount> {
     return this.call('admins:set', change);
   }
 
-  // By client code or email; an email without an account gets an invite
-  addAdmin(key: string): Promise<{ invited: boolean; email?: string; admin?: AdminAccount }> {
-    return this.call('admins:add', { key });
+  // A new admin login and record; they are emailed a link to set their password
+  addAdmin(email: string, firstName = '', lastName = ''): Promise<AdminAccount> {
+    return this.call('admins:add', { email, firstName, lastName });
+  }
+
+  // The admin record and admin login go (a client login, if any, stays)
+  removeAdmin(adminId: string): Promise<{ removed: boolean }> {
+    return this.call('admins:remove', { adminId });
   }
 
   private async call<T>(action: string, data: object = {}): Promise<T> {

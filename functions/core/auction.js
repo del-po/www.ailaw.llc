@@ -44,6 +44,7 @@ import { ApiError, db, iso, log, now, toDate, uuid } from './app.js';
 import { docs, forget, lawyerById, orderByNumber, orderItems, serviceBySlug, setting } from './records.js';
 import { OPEN_STATUSES, assignLawyer, cancelAssignment } from './assignment.js';
 import { notify } from './notify.js';
+import { activeAdmins } from './guard.js';
 
 // ---------- The rules ----------
 
@@ -230,13 +231,8 @@ async function fallbackLawyer() {
   })[0];
 }
 
-async function admins() {
-  const snap = await db.collection('Clients').where('role', '==', 'admin').get();
-  return docs(snap).filter((c) => String(c.status || 'active').toLowerCase() === 'active');
-}
-
 async function tellAdmins(order, title, body, env) {
-  for (const a of await admins()) {
+  for (const a of await activeAdmins()) {
     await notify(
       { audience: 'admin', to: a.id, type: 'auction.attention', title, body, link: `${env.origin}/admin/auctions?order=${order.orderNumber}` },
       env,

@@ -28,6 +28,8 @@ export class ResetPasswordPage {
   protected readonly error = signal<string | null>(null);
 
   private code = '';
+  // An admin login's link carries its tenant (?tenantId=…)
+  protected tenantId: string | null = null;
 
   constructor() {
     afterNextRender(() => this.checkLink());
@@ -35,13 +37,14 @@ export class ResetPasswordPage {
 
   private async checkLink(): Promise<void> {
     this.code = this.route.snapshot.queryParamMap.get('oobCode') ?? '';
+    this.tenantId = this.route.snapshot.queryParamMap.get('tenantId');
     if (!this.code) {
       this.state.set('invalid');
       return;
     }
 
     try {
-      this.email.set(await this.auth.checkResetCode(this.code));
+      this.email.set(await this.auth.checkResetCode(this.code, this.tenantId));
       this.state.set('ready');
     } catch (error) {
       this.error.set(authErrorMessage(error));
@@ -60,7 +63,7 @@ export class ResetPasswordPage {
 
     this.busy.set(true);
     try {
-      await this.auth.resetPassword(this.code, password);
+      await this.auth.resetPassword(this.code, password, this.tenantId);
       this.state.set('done');
     } catch (error) {
       this.error.set(authErrorMessage(error));

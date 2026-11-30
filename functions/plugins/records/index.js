@@ -24,7 +24,7 @@
 //                      have open assignments.
 //                      Client: everything of theirs — every order (as above),
 //                      their folder, 1% declarations record, chats, usage,
-//                      audit entries and their website login. Never an admin.
+//                      audit entries and their website login.
 //   records:archive    a service into the archive: off the site (inactive),
 //                      its old status kept for when it is restored
 //   records:restore    back from the archive
@@ -32,8 +32,7 @@
 // Read-only fields: ids, Storage paths, dates the system keeps, and fields
 // with their own button (a service's picture, a client's verification, a
 // lawyer's approval, an order's prices); `reason` says which.
-// Who is an admin (role, adminLevel, permissions) changes only through
-// admins:set (plugins/admins).
+// Admins are not clients: they have a collection of their own (plugins/admins).
 // ==========================================================
 
 import { getAuth } from 'firebase-admin/auth';
@@ -63,9 +62,6 @@ const KINDS = {
     system: ['clientId', 'userId', 'folder', 'providers', 'emailVerified', 'createdAt', 'updatedAt', 'lastLoginAt', 'mergedInto'],
     own: {
       type: 'Changed with Verify / Unverify',
-      role: 'Changed in Admins (superadmin)',
-      adminLevel: 'Changed in Admins (superadmin)',
-      permissions: 'Changed in Admins (superadmin)',
     },
   },
   orders: {
@@ -158,8 +154,6 @@ const DEFAULTS = {
     type: { label: 'Type', type: 'choice', group: 'Account', order: 30, options: ['guest', 'user', 'verified'] },
     status: { label: 'Status', type: 'choice', group: 'Account', order: 31, options: ['active', 'suspended', 'merged', 'deleted'] },
     source: { label: 'Came from', group: 'Account', order: 32 },
-    role: { label: 'Role', type: 'choice', group: 'Account', order: 33, options: ['client', 'admin'] },
-    adminLevel: { label: 'Admin level', type: 'choice', group: 'Account', order: 34, options: ['', 'admin', 'superadmin'] },
     permissions: { label: 'Admin permissions', type: 'object', group: 'Account', order: 35 },
     notes: { label: 'Internal notes', type: 'longtext', group: 'Notes', order: 40 },
     photoUrl: { label: 'Photo', type: 'picture', group: 'System', order: 90 },
@@ -570,7 +564,6 @@ async function remove(caller, data) {
     if (kind === 'services') forget('services');
     return { deleted: true };
   }
-  if (kind === 'clients' && r.role === 'admin') throw new ApiError('ADMIN_ACCOUNT');
   await db.doc(`${k.collection}/${r.id}`).update({ archived: true, archivedAt: now(), archivedBy: caller.email || '', updatedAt: now() });
   return { archived: true };
 }
@@ -630,7 +623,6 @@ async function purgeLawyer(data) {
 // A client erased from the system, with everything that is theirs
 async function purgeClient(data) {
   const r = await requireRecord('clients', data.id);
-  if (r.role === 'admin') throw new ApiError('ADMIN_ACCOUNT');
 
   // Their orders, each erased the way a single order is
   const orders = await db.collection('Orders').where('clientId', '==', r.id).get();

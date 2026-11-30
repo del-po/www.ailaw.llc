@@ -62,7 +62,7 @@ const CHANNELS = {
 // ---------- Recipients ----------
 
 async function recipientOf(audience, recipientId) {
-  const path = audience === 'lawyer' ? 'Staff/' : 'Clients/';
+  const path = audience === 'lawyer' ? 'Staff/' : audience === 'admin' ? 'Admins/' : 'Clients/';
   const snap = await db.doc(path + recipientId).get();
   if (!snap.exists) return null;
   const r = snap.data();

@@ -3,17 +3,32 @@
 //   - who is asking: a Firebase login, or a visitor's random browser id
 //   - which side they may use: client, lawyer (staff) or admin
 //   - the daily question limit
-// Lawyers carry { staff: true, lawyerId } on their Firebase login, set when
-// their application is approved.
-// Admins are clients with role 'admin'. adminLevel says how far they reach:
+// Three kinds of people, three collections:
+//   Clients   users, verified clients and guests (the website's login)
+//   Staff     lawyers: their login carries { staff: true, lawyerId }, set
+//             when their application is approved
+//   Admins    admins, with logins of their own: the "admins" tenant of
+//             Identity Platform (ADMIN_TENANT). One email can have a client
+//             login and an admin login, each with its own password; an admin
+//             login opens only the admin side, a client login never does.
+// An admin's adminLevel says how far they reach:
 //   superadmin  everything, including who is an admin and what they may do
-//   admin       the panel, within their permissions (Clients/{id}.permissions)
-// Only a superadmin changes role, adminLevel or permissions (plugins/admins).
+//   admin       the panel, within their permissions (Admins/{uid}.permissions)
+// Only a superadmin adds admins or changes them (plugins/admins). The first
+// superadmin is made by hand: their login under Identity Platform → Tenants
+// → admins → Users, and an Admins/{that login's UID} record with
+// adminLevel "superadmin" and status "active".
 // ==========================================================
 
 import { getAuth } from 'firebase-admin/auth';
-import { ApiError, FieldValue, db, today } from './app.js';
-import { clientByUid } from './records.js';
+import { ApiError, FieldValue, db, now, today } from './app.js';
+import { clientByUid, docs } from './records.js';
+
+// The Identity Platform tenant that holds the admin logins
+export const ADMIN_TENANT = 'admins-bv5lq';
+
+// The login service for admin logins
+export const adminAuth = () => getAuth().tenantManager().authForTenant(ADMIN_TENANT);
 
 export async function identify(idToken, guestId) {
   if (idToken) {
@@ -23,10 +38,12 @@ export async function identify(idToken, guestId) {
     } catch {
       throw new ApiError('AUTH_REQUIRED');
     }
+    const tenant = account.firebase?.tenant || '';
+    if (tenant) return adminCaller(account, tenant);
+
     const client = await clientByUid(account.uid);
     const status = String(client?.status || 'active').toLowerCase();
     if (status === 'suspended') throw new ApiError('ACCOUNT_SUSPENDED');
-    const isAdmin = !!client && client.role === 'admin' && status === 'active';
 
     return {
       ownerId: account.uid,
@@ -35,10 +52,11 @@ export async function identify(idToken, guestId) {
       emailVerified: account.email_verified === true,
       name: client?.displayName || account.name || '',
       client,
-      isAdmin,
-      adminLevel: isAdmin ? (client.adminLevel === 'superadmin' ? 'superadmin' : 'admin') : '',
-      isSuperadmin: isAdmin && client.adminLevel === 'superadmin',
-      permissions: isAdmin ? permissionsOf(client) : {},
+      admin: null,
+      isAdmin: false,
+      adminLevel: '',
+      isSuperadmin: false,
+      permissions: {},
       isStaff: account.staff === true,
       lawyerId: account.lawyerId || '',
       signedIn: true,
@@ -53,6 +71,87 @@ export async function identify(idToken, guestId) {
   throw new ApiError('AUTH_REQUIRED');
 }
 
+// ---------- Admins ----------
+
+// An admin login (the admins tenant): the admin side only
+async function adminCaller(account, tenant) {
+  if (tenant !== ADMIN_TENANT) throw new ApiError('AUTH_REQUIRED');
+  const admin = await adminOf(account);
+  const isAdmin = admin?.status === 'active';
+  if (admin && !isAdmin) throw new ApiError('ACCOUNT_SUSPENDED');
+  return {
+    ownerId: account.uid,
+    uid: account.uid,
+    email: account.email || '',
+    emailVerified: account.email_verified === true,
+    name: admin?.displayName || [admin?.firstName, admin?.lastName].filter(Boolean).join(' ') || account.email || '',
+    client: null,
+    admin,
+    isAdmin,
+    adminLevel: isAdmin ? (admin.adminLevel === 'superadmin' ? 'superadmin' : 'admin') : '',
+    isSuperadmin: isAdmin && admin.adminLevel === 'superadmin',
+    permissions: isAdmin ? permissionsOf(admin) : {},
+    isStaff: false,
+    lawyerId: '',
+    signedIn: true,
+    authTime: Number(account.auth_time) || 0,
+  };
+}
+
+// The admin record of an admin login. An admin from before admins had logins
+// of their own (a client record with role "admin" and the same email) is
+// moved over at their first admin sign-in: the Admins record is made from
+// it, and the client record stays, as a plain client.
+export async function adminOf(account) {
+  const ref = db.doc('Admins/' + account.uid);
+  const snap = await ref.get();
+  if (snap.exists) return { id: snap.id, ...snap.data() };
+
+  const email = String(account.email || '').toLowerCase();
+  if (!email) return null;
+  const legacy = docs(await db.collection('Clients').where('email', '==', email).get()).find((c) => c.role === 'admin');
+  if (!legacy) return null;
+
+  const record = {
+    adminId: await adminCode(),
+    uid: account.uid,
+    email,
+    firstName: legacy.firstName || '',
+    lastName: legacy.lastName || '',
+    displayName: legacy.displayName || '',
+    phone: legacy.phone || '',
+    photoUrl: legacy.photoUrl || '',
+    adminLevel: legacy.adminLevel === 'superadmin' ? 'superadmin' : 'admin',
+    permissions: legacy.permissions && typeof legacy.permissions === 'object' ? legacy.permissions : {},
+    status: 'active',
+    createdAt: now(),
+    createdBy: 'moved from client ' + legacy.id,
+  };
+  await ref.set(record);
+  await db.doc('Clients/' + legacy.id).update({
+    role: 'client',
+    adminLevel: FieldValue.delete(),
+    permissions: FieldValue.delete(),
+    updatedAt: now(),
+  });
+  return { id: account.uid, ...record };
+}
+
+// AD-XXXXXX, shown in the panel (the record itself is kept under the login's UID)
+export async function adminCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (;;) {
+    let code = 'AD-';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    if ((await db.collection('Admins').where('adminId', '==', code).limit(1).get()).empty) return code;
+  }
+}
+
+// Every admin who is active now (e.g. for notifications)
+export async function activeAdmins() {
+  return docs(await db.collection('Admins').where('status', '==', 'active').get());
+}
+
 // ---------- Admin permissions ----------
 
 // What an admin may do, each true or false; a superadmin may do all of it.
@@ -61,9 +160,9 @@ export const PERMISSIONS = Object.freeze({
   analytics: { label: 'See Analytics', default: true },
 });
 
-export function permissionsOf(client) {
-  const saved = client?.permissions && typeof client.permissions === 'object' ? client.permissions : {};
-  const all = client?.adminLevel === 'superadmin';
+export function permissionsOf(admin) {
+  const saved = admin?.permissions && typeof admin.permissions === 'object' ? admin.permissions : {};
+  const all = admin?.adminLevel === 'superadmin';
   return Object.fromEntries(
     Object.entries(PERMISSIONS).map(([key, p]) => [key, all || (typeof saved[key] === 'boolean' ? saved[key] : p.default)]),
   );
@@ -79,7 +178,8 @@ export function requirePermission(caller, key) {
   return caller;
 }
 
-// The side a caller may use: an admin and a lawyer can also use the client side
+// The side a caller may use. The client side is open to all (an admin login
+// there has no client record, so it reaches only what visitors reach)
 export function allowed(caller, side) {
   if (side === 'client') return true;
   if (side === 'lawyer') return caller.isStaff && !!caller.lawyerId;

@@ -104,16 +104,17 @@ export interface AnalyticsResult {
 
 // ---------- Admins ----------
 
+// An admin (Admins collection, plugins/admins): never a client record
 export interface AdminAccount {
-  clientId: string;
+  adminId: string;
+  uid: string;
   firstName: string;
   lastName: string;
   displayName: string;
   email: string;
   phone: string;
   photoUrl: string;
-  role: 'admin' | 'client';
-  adminLevel: '' | 'admin' | 'superadmin';
+  adminLevel: 'admin' | 'superadmin';
   permissions: Record<string, boolean>;
   status: string;
   lastLoginAt: string;
