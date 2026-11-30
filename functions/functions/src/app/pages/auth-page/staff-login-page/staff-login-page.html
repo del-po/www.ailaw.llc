@@ -1,0 +1,49 @@
+<div class="page">
+  <app-header />
+
+  <main class="auth page-framed">
+    <app-stepped-frame class="page-frame" top="dent" bottom="bump" />
+    <section class="intro">
+      <div class="code" aria-hidden="true"><span class="code-tag">{{ text().tag }}</span></div>
+      <h1 class="title">{{ text().title }}</h1>
+      <p class="lead">{{ text().lead }}</p>
+    </section>
+
+    <form class="form" (submit)="submit($event, email.value, password.value)">
+      <label class="field">
+        <span class="field-label">Email</span>
+        <app-shape class="field-box" name="field">
+          <input #email type="email" name="email" autocomplete="email" required />
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-head">
+          <span class="field-label">Password</span>
+          <a class="small link" routerLink="/forgot-password" [queryParams]="{ for: portal() }">
+            Forgot password?
+          </a>
+        </span>
+        <app-shape class="field-box" name="field">
+          <input
+            #password
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+          />
+        </app-shape>
+      </label>
+
+      @if (error()) {
+        <p class="message" role="alert">{{ error() }}</p>
+      }
+
+      <button type="submit" class="btn" [disabled]="busy()">
+        <app-shape name="field">{{ busy() ? 'Logging in…' : 'Log in' }}</app-shape>
+      </button>
+    </form>
+  </main>
+
+  <app-footer />
+</div>
