@@ -36,7 +36,7 @@
 
 import { getAuth } from 'firebase-admin/auth';
 import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugify, toDate, validEmail } from '../../core/app.js';
-import { makeFolder, removeFolder } from '../../core/files.js';
+import { lawyerFolder, makeFolder, registrationFolder, removeFolder, serviceFolder } from '../../core/files.js';
 import { requireSuperadmin } from '../../core/guard.js';
 import { docs, forget, recordPrice, setting } from '../../core/records.js';
 import { lawyerAuth } from '../../core/guard.js';
@@ -51,7 +51,7 @@ const KINDS = {
     title: (r) => r.name || r.id,
     remove: 'hard',
     columns: ['name', 'category', 'price', 'status'],
-    system: ['serviceId', 'number', 'createdAt', 'updatedAt', 'workflow', 'cycle'],
+    system: ['serviceId', 'number', 'folder', 'createdAt', 'updatedAt', 'workflow', 'cycle'],
     own: { image: 'Uploaded with the picture button' },
   },
   clients: {
@@ -519,6 +519,8 @@ async function create(caller, data, env) {
     id = slugify(values.name);
     const number = Math.max(0, ...records.map((s) => Number(s.number) || 0)) + 1;
     base = { serviceId: id, number, status: 'draft', currency: 'GEL', price: 0, requires: 'user', billing: 'once' };
+    // services/<id>/: its picture and documents
+    base.folder = await makeFolder(serviceFolder(id));
   } else if (kind === 'blog') {
     if (!values.title) throw new ApiError('MISSING_TITLE');
     id = slugify(values.title);
@@ -535,7 +537,9 @@ async function create(caller, data, env) {
     // Added by the admin: approved straight away (approval is only for
     // lawyers who apply themselves); the login and welcome email follow below
     const name = `${values.firstName} ${values.lastName}`.trim();
-    base = { lawyerId: id, status: 'applied', appliedAt: stamp, userId: '', folder: await makeFolder(`staff/${id} - ${name}`) };
+    const folder = await makeFolder(lawyerFolder(id, name));
+    await makeFolder(registrationFolder(folder, stamp));
+    base = { lawyerId: id, status: 'applied', appliedAt: stamp, userId: '', folder };
   }
   if (!id) throw new ApiError('INVALID_NAME');
   const ref = db.doc(`${k.collection}/${id}`);

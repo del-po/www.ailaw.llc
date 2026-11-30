@@ -15,7 +15,7 @@
 
 import { ApiError, COMPANY, cleanKey, cleanText, db, iso, newCode, now } from '../../core/app.js';
 import { lawyerAuth } from '../../core/guard.js';
-import { join, makeFolder, saveFile } from '../../core/files.js';
+import { join, lawyerFolder, makeFolder, registrationFolder, saveFile } from '../../core/files.js';
 import { docs, lawyerById } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
 
@@ -91,9 +91,11 @@ async function apply(_, data, env) {
 
   const lawyerId = await newCode('LW', 'Staff');
   const fullName = `${a.firstName} ${a.lastName}`;
-  const folder = await makeFolder(`staff/${lawyerId} - ${fullName}`);
+  // lawyers/LW-… - Name/2026.11.30_Registration Documents/ (core/files.js)
+  const folder = await makeFolder(lawyerFolder(lawyerId, fullName));
+  const papers = await makeFolder(registrationFolder(folder));
   for (const f of files) {
-    await saveFile(join(folder, `${f.spec.title} - ${fullName}${FILE_TYPES[f.type]}`), f.content, f.type);
+    await saveFile(join(papers, `${f.spec.title} - ${fullName}${FILE_TYPES[f.type]}`), f.content, f.type);
   }
   const record = {
     ...a,

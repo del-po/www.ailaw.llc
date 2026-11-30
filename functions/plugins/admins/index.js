@@ -17,7 +17,7 @@
 // ==========================================================
 
 import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
-import { publicUrl, savePicture } from '../../core/files.js';
+import { adminFolder, join, makeFolder, publicUrl, savePicture } from '../../core/files.js';
 import { PERMISSIONS, adminAuth, adminCode, permissionsOf, requireSuperadmin } from '../../core/guard.js';
 import { docs } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
@@ -69,8 +69,10 @@ async function updateMe(caller, data) {
   }
   // A new photo: saved in Storage, the record keeps its public link
   if (data.photo) {
-    const path = await savePicture('admins/' + caller.admin.id, data.photo);
-    changes.photoUrl = await publicUrl(path);
+    const a = caller.admin;
+    const folder = a.folder || (await makeFolder(adminFolder(a.adminId || a.id, a.displayName || a.email)));
+    if (!a.folder) changes.folder = folder;
+    changes.photoUrl = await publicUrl(await savePicture(join(folder, 'photo'), data.photo));
   }
   if (data.removePhoto === true) changes.photoUrl = '';
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
@@ -134,9 +136,12 @@ async function add(caller, data, env) {
   if (user && (await db.doc('Admins/' + user.uid).get()).exists) throw new ApiError('ALREADY_AN_ADMIN');
   if (!user) user = await auth.createUser({ email, emailVerified: true, displayName: [firstName, lastName].filter(Boolean).join(' ') || undefined });
 
+  const adminId = await adminCode();
   const record = {
-    adminId: await adminCode(),
+    adminId,
     uid: user.uid,
+    // admins/AD-… - Name/ (core/files.js)
+    folder: await makeFolder(adminFolder(adminId, [firstName, lastName].filter(Boolean).join(' ') || email)),
     email,
     firstName,
     lastName,

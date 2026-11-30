@@ -24,6 +24,7 @@
 import { getAuth } from 'firebase-admin/auth';
 import { ApiError, FieldValue, db, now, today } from './app.js';
 import { clientByUid, docs } from './records.js';
+import { adminFolder, makeFolder } from './files.js';
 
 // The Identity Platform tenant that holds the admin logins
 export const ADMIN_TENANT = 'admins-bv5lq';
@@ -141,10 +142,14 @@ export async function adminOf(account) {
   const legacy = docs(await db.collection('Clients').where('email', '==', email).get()).find((c) => c.role === 'admin');
   if (!legacy) return null;
 
+  const adminId = await adminCode();
+  const name = legacy.displayName || [legacy.firstName, legacy.lastName].filter(Boolean).join(' ') || email;
   const record = {
-    adminId: await adminCode(),
+    adminId,
     uid: account.uid,
     email,
+    // admins/AD-… - Name/ (core/files.js)
+    folder: await makeFolder(adminFolder(adminId, name)),
     firstName: legacy.firstName || '',
     lastName: legacy.lastName || '',
     displayName: legacy.displayName || '',

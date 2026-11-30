@@ -17,7 +17,7 @@
 // ==========================================================
 
 import { ApiError, cleanText, db, iso, now, toDate } from '../../core/app.js';
-import { publicUrl, savePicture } from '../../core/files.js';
+import { join, lawyerFolder, makeFolder, publicUrl, savePicture } from '../../core/files.js';
 import { lawyerById, orderByNumber } from '../../core/records.js';
 import { OPEN_STATUSES, payoutOf } from '../../core/assignment.js';
 import { cleanSettings, settingsView } from '../../core/notify.js';
@@ -131,7 +131,10 @@ async function updateProfile(caller, data) {
     changes.notificationSettings = { ...(s.notificationSettings || {}), ...cleanSettings('lawyer', data.notifications) };
   }
   // A new photo: saved in Storage, the record keeps its public link
-  if (data.photo) changes.photoUrl = await publicUrl(await savePicture('staff/' + s.id, data.photo));
+  if (data.photo) {
+    const folder = s.folder || (await makeFolder(lawyerFolder(s.id, `${s.firstName} ${s.lastName}`)));
+    changes.photoUrl = await publicUrl(await savePicture(join(folder, 'photo'), data.photo));
+  }
   if (data.removePhoto === true) changes.photoUrl = '';
   if (data.languages !== undefined) changes.languages = list(cleanText(data.languages, 200));
   if (data.specializations !== undefined) changes.specializations = list(cleanText(data.specializations, 500));

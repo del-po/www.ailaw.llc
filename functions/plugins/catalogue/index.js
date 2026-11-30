@@ -14,7 +14,7 @@
 
 import { ApiError, COMPANY, db, formatDate, now, slugify, toDate } from '../../core/app.js';
 import { addPart, openService } from '../../core/chat.js';
-import { publicUrl, savePicture } from '../../core/files.js';
+import { join, makeFolder, publicUrl, savePicture, serviceFolder } from '../../core/files.js';
 import { CHECKOUT_FIELDS, FIELD_RULES } from '../../core/orders.js';
 import { pluginRecords } from '../../core/loader.js';
 import { CAPABILITIES, cleanWorkflow } from '../../core/workflow.js';
@@ -210,10 +210,12 @@ async function archiveService(id) {
 async function uploadImage(id, file) {
   const old = (await allServices()).find((s) => Number(s.number) === Number(id));
   if (!old) throw new ApiError('Service not found.');
-  const image = await savePicture('services/' + old.serviceId, file);
-  await db.doc('Services/' + old.id).update({ image, updatedAt: now() });
+  // Into the service's own folder (made now for a service from before folders)
+  const folder = old.folder || (await makeFolder(serviceFolder(old.serviceId)));
+  const image = await savePicture(join(folder, 'picture'), file);
+  await db.doc('Services/' + old.id).update({ image, folder, updatedAt: now() });
   forget('services');
-  return toAdmin({ ...old, image });
+  return toAdmin({ ...old, image, folder });
 }
 
 // ---------- Admin: workflows ----------
