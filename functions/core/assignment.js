@@ -21,7 +21,7 @@ import { ApiError, FieldValue, cleanText, db, iso, now, uuid } from './app.js';
 import { join, makeFolder } from './files.js';
 import { pluginRecords } from './loader.js';
 import { docs, serviceBySlug } from './records.js';
-import { notify } from './notify.js';
+import { notify } from './communications.js';
 
 export const PRIORITIES = ['normal', 'high', 'urgent'];
 export const OPEN_STATUSES = ['assigned', 'in_progress', 'revision', 'submitted'];

@@ -128,6 +128,59 @@
   }
 </section>
 
+<!-- ---------- How AI Law reaches you ---------- -->
+<section class="block" aria-labelledby="channels-title">
+  <h2 class="block-title" id="channels-title">How we reach you</h2>
+
+  @if (channels(); as c) {
+    <dl class="facts">
+      <div class="fact">
+        <dt>Email · always</dt>
+        <dd>{{ c.email || '—' }}</dd>
+      </div>
+      @if (telegramOn()) {
+        <div class="fact">
+          <dt>Telegram</dt>
+          <dd>
+            @if (c.telegram; as t) {
+              Connected{{ t.username ? ' · @' + t.username : '' }} · {{ t.connectedAt | date: 'MMM d, y' }}
+            } @else {
+              Not connected
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+
+    @if (telegram().error) {
+      <p class="message" role="alert">{{ telegram().error }}</p>
+    }
+    @if (telegram().done) {
+      <p class="message message--ok" role="status">{{ telegram().done }}</p>
+    }
+
+    @if (telegramOn()) {
+      <div class="pref">
+        @if (c.telegram) {
+          <button type="button" class="btn btn--light" [disabled]="telegram().busy" (click)="disconnectTelegram()">
+            <app-shape name="field">Disconnect Telegram</app-shape>
+          </button>
+        } @else {
+          <button type="button" class="btn" [disabled]="telegram().busy" (click)="connectTelegram()">
+            <app-shape name="field">Connect Telegram</app-shape>
+          </button>
+          <button type="button" class="btn btn--light" [disabled]="telegram().busy" (click)="refreshChannels()">
+            <app-shape name="field">Refresh</app-shape>
+          </button>
+        }
+      </div>
+      <p class="small">Messages and documents always come by email; with Telegram connected they come there too.</p>
+    }
+  } @else {
+    <p class="small">Loading…</p>
+  }
+</section>
+
 <!-- ---------- Password and security ---------- -->
 <section class="block" aria-labelledby="password-title">
   <h2 class="block-title" id="password-title">Password and security</h2>

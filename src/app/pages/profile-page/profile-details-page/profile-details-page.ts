@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { ProfileUpdate } from '../../../core/models/profile';
 import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
+import { CommunicationsService, MyChannels } from '../../../core/services/communications.service';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { ThemeSwitch } from '../../../shared/components/theme-switch/theme-switch';
 import { MIN_PASSWORD } from '../../auth-page/auth-utils';
@@ -25,16 +26,18 @@ const PROVIDER_NAMES: Record<string, string> = {
   'google.com': 'Google',
 };
 
-// Client Details: personal and contact information, password and
-// security, account preferences (theme, deleting the account)
+// Client Details: personal and contact information, how AI Law reaches
+// them (email always, Telegram when connected), password and security,
+// account preferences (theme, deleting the account)
 @Component({
   selector: 'app-profile-details-page',
   imports: [DatePipe, Shape, ThemeSwitch],
   templateUrl: './profile-details-page.html',
   styleUrl: './profile-details-page.scss',
 })
-export class ProfileDetailsPage {
+export class ProfileDetailsPage implements OnInit {
   protected readonly auth = inject(AuthService);
+  private readonly comms = inject(CommunicationsService);
   private readonly router = inject(Router);
 
   protected readonly minPassword = MIN_PASSWORD;
@@ -44,6 +47,39 @@ export class ProfileDetailsPage {
   protected readonly password = signal<FormState>(IDLE);
   protected readonly removal = signal<FormState>(IDLE);
   protected readonly confirmingDelete = signal(false);
+
+  // Channels: email always; Telegram through the AI Law bot
+  protected readonly channels = signal<MyChannels | null>(null);
+  protected readonly telegram = signal<FormState>(IDLE);
+  protected readonly telegramOn = computed(() =>
+    !!this.channels()?.channels.some((c) => c.key === 'telegram' && c.enabled),
+  );
+
+  ngOnInit(): void {
+    this.comms.mine().then((c) => this.channels.set(c)).catch(() => undefined);
+  }
+
+  // Opens the bot with a one-time link; once they press Start, Refresh shows it
+  protected connectTelegram(): void {
+    const tab = window.open('', '_blank');
+    this.run(this.telegram, 'Press Start in Telegram, then come back and press Refresh.', async () => {
+      const { url } = await this.comms.telegramLink();
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    }).then(() => {
+      if (this.telegram().error) tab?.close();
+    });
+  }
+
+  protected refreshChannels(): void {
+    this.run(this.telegram, null, async () => this.channels.set(await this.comms.mine()));
+  }
+
+  protected disconnectTelegram(): void {
+    this.run(this.telegram, 'Telegram is disconnected.', async () =>
+      this.channels.set(await this.comms.telegramUnlink()),
+    );
+  }
 
   // "Email and password, Google"
   protected readonly signInMethods = computed(() =>

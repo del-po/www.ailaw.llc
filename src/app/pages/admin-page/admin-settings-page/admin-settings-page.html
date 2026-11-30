@@ -125,6 +125,30 @@
     </div>
   </form>
 
+  <!-- ---------- Communication channels ---------- -->
+  <section class="editor" aria-labelledby="channels">
+    <h2 id="channels" class="block-title">Communication channels</h2>
+    <div class="rows">
+      @for (c of channels(); track c.key) {
+        <div class="row line">
+          <span class="cell-title">{{ c.label }}</span>
+          <span class="small">{{ c.texts && c.documents ? 'Texts and documents' : c.documents ? 'Documents' : 'Texts' }}</span>
+          @if (c.required) {
+            <span class="status status--active">Always on</span>
+          } @else {
+            <button type="button" class="btn btn--light" [disabled]="busy()" (click)="switchChannel(c.key, !c.enabled)">
+              <app-shape name="field">{{ c.enabled ? 'On · switch off' : 'Off · switch on' }}</app-shape>
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <p class="small">
+      Everything always goes by email. Clients also get it on every channel they connected; a service
+      can limit its channels (Services → Channels). The website's own notifications are always kept.
+    </p>
+  </section>
+
   <!-- ---------- Integrations and access ---------- -->
   <div class="columns">
     <section class="panel" aria-labelledby="integrations">

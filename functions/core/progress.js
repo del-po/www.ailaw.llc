@@ -24,7 +24,7 @@
 
 import { ApiError, FieldValue, cleanText, db, iso, now, toDate } from './app.js';
 import { cached, docs, orderByNumber, orderSteps } from './records.js';
-import { notify } from './notify.js';
+import { notify } from './communications.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Finished orders of a service needed before their real times are used

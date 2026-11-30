@@ -31,6 +31,7 @@ import {
 import { clientFolder, monthName } from './delivery.js';
 import { CURRENCIES, gelRate } from './rates.js';
 import { answerCallback, sendDocument, sendMessage } from './telegram-api.js';
+import { linkTelegram } from '../../core/communications.js';
 
 const CONTACT = 'Please contact our lawyer Gocha Okreshidze @ailawllc.';
 const WELCOME = "👋 Welcome to @ailawllc's 1% Declarations Bot. Tap an option to proceed.";
@@ -79,6 +80,21 @@ export async function handleUpdate(update, env) {
   const chatId = message?.chat?.id ?? callback?.message?.chat?.id;
   if (!chatId || !from) return;
   if (callback) await answerCallback(token, callback.id);
+
+  // "Connect Telegram" from the website: /start link_<code> links this chat
+  // to the person's record (core/communications.js), also while testing
+  const linking = String(message?.text || '').match(/^\/start link_([A-Za-z0-9]{8,64})$/);
+  if (linking) {
+    const name = await linkTelegram(linking[1], from, chatId);
+    await sendMessage(
+      token,
+      chatId,
+      name
+        ? `✅ Hello ${name}! Your Telegram is now connected to AI Law. Messages and documents from AI Law will also come here.`
+        : '⚠️ This link has expired or was already used. Press "Connect Telegram" on the website again.',
+    );
+    return;
+  }
 
   const cfg = await settings();
   const testing = cfg.sending !== 'live';

@@ -32,7 +32,7 @@ import { docs, refreshCompany } from '../core/records.js';
 import { advance, resumePaid } from '../core/steps.js';
 import { OPEN_STATUSES, startPromisedClock } from '../core/assignment.js';
 import { auctionOn, settleDue } from '../core/auction.js';
-import { notify } from '../core/notify.js';
+import { notify } from '../core/communications.js';
 import { nudge, nudgeAll } from '../core/events.js';
 import accounts from '../plugins/accounts/index.js';
 import adminAssistant from '../plugins/admin-assistant/index.js';
@@ -46,6 +46,7 @@ import orderDesk from '../plugins/order-desk/index.js';
 import systemDesk from '../plugins/system-desk/index.js';
 import assignments from '../plugins/assignments/index.js';
 import auctions from '../plugins/auctions/index.js';
+import communications from '../plugins/communications/index.js';
 import blog from '../plugins/blog/index.js';
 import catalogue from '../plugins/catalogue/index.js';
 import content from '../plugins/content/index.js';
@@ -60,8 +61,8 @@ import declarations, { handleUpdate } from '../plugins/small-business-declaratio
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
 import taskDesk from '../plugins/task-desk/index.js';
 
-const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications, auctions];
-const LAWYER = [lawyerVerification, assignments, auctions, lawyerProfile, notifications];
+const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications, auctions, communications];
+const LAWYER = [lawyerVerification, assignments, auctions, lawyerProfile, notifications, communications];
 const ADMIN = [
   accounts,
   catalogue,
@@ -83,6 +84,7 @@ const ADMIN = [
   analytics,
   notifications,
   auctions,
+  communications,
 ];
 
 export const client = door('client', CLIENT);

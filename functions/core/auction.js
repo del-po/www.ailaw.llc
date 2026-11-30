@@ -43,7 +43,7 @@
 import { ApiError, db, iso, log, now, toDate, uuid } from './app.js';
 import { docs, forget, lawyerById, orderByNumber, orderItems, serviceBySlug, setting } from './records.js';
 import { OPEN_STATUSES, assignLawyer, cancelAssignment } from './assignment.js';
-import { notify } from './notify.js';
+import { notify } from './communications.js';
 import { activeAdmins } from './guard.js';
 
 // ---------- The rules ----------

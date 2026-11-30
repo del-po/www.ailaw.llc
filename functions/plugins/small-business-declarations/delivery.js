@@ -10,9 +10,8 @@
 
 import { ApiError, COMPANY, db, now } from '../../core/app.js';
 import { join, readFile, saveFile } from '../../core/files.js';
-import { sendMail } from '../../core/send.js';
+import { notify, sentBy } from '../../core/communications.js';
 import { FOLDER, checkMonth, findClient, monthRef, requireActive, round2, settings } from './data.js';
-import { sendDocument } from './telegram-api.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -71,36 +70,38 @@ function caption(client, month, tax, cfg, html) {
 
 // ---------- Sending ----------
 
-// To the client (or, while testing, to AI Law). Returns how it went out.
-// telegram or email, as set for the client
-export const methodOf = (client) => client.deliveryMethod || (client.telegramId ? 'telegram' : 'email');
+// To the client through AI Law's communications (core/communications.js):
+// always by email, and by Telegram too when the client has it. While testing
+// everything goes to AI Law's own test email and Telegram instead.
+// Returns how it went out, e.g. "email, telegram".
+export const methodOf = (client) => (client.telegramId ? 'email + telegram' : 'email');
 
 async function send(client, month, file, cfg, env) {
   const tax = (await monthRef(client.id, month).get()).data()?.tax;
   const testing = cfg.sending !== 'live';
   const label = testing ? `[TEST — for ${client.name}]\n` : '';
-  const method = methodOf(client);
+  if (!client.email && !client.telegramId) throw new ApiError('NO_EMAIL');
 
-  if (method === 'telegram') {
-    // The client's own contact must exist even while testing
-    if (!client.telegramId) throw new ApiError('NO_TELEGRAM_ID');
-    if (!env.telegramToken) throw new ApiError('NO_TELEGRAM_BOT');
-    const chat = testing ? cfg.testTelegramId : client.telegramId;
-    await sendDocument(env.telegramToken, chat, file, label + caption(client, month, tax, cfg, true));
-    return testing ? 'telegram (test)' : 'telegram';
-  }
-
-  if (!client.email) throw new ApiError('NO_EMAIL');
-  await sendMail(
+  const result = await notify(
     {
-      to: testing ? cfg.testEmail : client.email,
-      subject: `${label ? '[TEST] ' : ''}Your tax declaration for ${monthName(month)}`,
-      text: label + caption(client, month, tax, cfg, false),
-      attachments: [{ filename: file.name, content: file.content, contentType: 'application/pdf' }],
+      audience: 'client',
+      to: testing ? '' : client.clientId || '',
+      type: 'declaration.delivered',
+      serviceId: 'plugin:small-business-declarations',
+      title: `Your tax declaration for ${monthName(month)}`,
+      body: caption(client, month, tax, cfg, false),
+      files: [{ ...file, type: 'application/pdf' }],
+      emailSubject: `${label ? '[TEST] ' : ''}Your tax declaration for ${monthName(month)}`,
+      emailText: label + caption(client, month, tax, cfg, false),
+      telegramText: label + caption(client, month, tax, cfg, true),
+      contact: { email: client.email || '', telegramChatId: client.telegramId || '' },
+      only: testing ? { email: cfg.testEmail || '', telegramChatId: cfg.testTelegramId || '' } : undefined,
     },
-    env.secrets,
+    env,
   );
-  return testing ? 'email (test)' : 'email';
+  const via = sentBy(result?.channels);
+  if (!via) throw new ApiError('NOT_DELIVERED');
+  return testing ? `${via} (test)` : via;
 }
 
 // upload: { name, type, data (base64) } from the admin page; without it, the

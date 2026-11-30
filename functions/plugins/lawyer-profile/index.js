@@ -20,7 +20,7 @@ import { ApiError, cleanText, db, iso, now, toDate } from '../../core/app.js';
 import { join, lawyerFolder, makeFolder, publicUrl, savePicture } from '../../core/files.js';
 import { lawyerById, orderByNumber } from '../../core/records.js';
 import { OPEN_STATUSES, payoutOf } from '../../core/assignment.js';
-import { cleanSettings, settingsView } from '../../core/notify.js';
+import { cleanSettings, settingsView } from '../../core/communications.js';
 import { proposeAction } from '../../core/chat-actions.js';
 
 const list = (text) =>

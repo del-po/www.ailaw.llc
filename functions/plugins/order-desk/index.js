@@ -31,7 +31,7 @@ import { clientById, docs, lawyerById, orderByNumber, orderItems, orderSteps, se
 import { advance, approveStep, isResult, mail } from '../../core/steps.js';
 import { workflowOf } from '../../core/workflow.js';
 import { addHistory, dueDate as assignmentDue, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
-import { notify } from '../../core/notify.js';
+import { notify } from '../../core/communications.js';
 import { changeStep, progressView, refreshProgress, tellClient } from '../../core/progress.js';
 import { startWorkflow } from '../ordering/index.js';
 import { upload } from '../file-desk/index.js';

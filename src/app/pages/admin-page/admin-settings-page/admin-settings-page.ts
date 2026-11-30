@@ -1,6 +1,7 @@
 import { Component, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { AdminService } from '../../../core/services/admin.service';
+import { Channel, CommunicationsService } from '../../../core/services/communications.service';
 import { CompanyDetails, SystemChanges, SystemSettings } from '../../../core/models/admin';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { adminErrorMessage } from '../admin-links';
@@ -18,7 +19,7 @@ const COMPANY_FIELDS: { key: keyof CompanyDetails; label: string }[] = [
 ];
 
 // System Settings: the company's details on agreements and emails, bank
-// details, notification emails, the switch for new orders, which
+// details, notification emails, communication channels, the switch for new orders, which
 // integrations are connected, and who has access
 @Component({
   selector: 'app-admin-settings-page',
@@ -28,6 +29,8 @@ const COMPANY_FIELDS: { key: keyof CompanyDetails; label: string }[] = [
 })
 export class AdminSettingsPage {
   private readonly admin = inject(AdminService);
+  private readonly comms = inject(CommunicationsService);
+  protected readonly channels = signal<Channel[]>([]);
 
   protected readonly companyFields = COMPANY_FIELDS;
   protected readonly data = signal<SystemSettings | null>(null);
@@ -42,6 +45,7 @@ export class AdminSettingsPage {
   private async load(): Promise<void> {
     try {
       this.data.set(await this.admin.systemSettings());
+      this.channels.set(await this.comms.settings());
     } catch (error) {
       this.error.set(adminErrorMessage(error));
     }
@@ -94,6 +98,20 @@ export class AdminSettingsPage {
       { notifications: this.fields(form, ['lawyerTasksEmail']) },
       'Notification email saved.',
     );
+  }
+
+  protected async switchChannel(key: string, on: boolean): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    this.notice.set(null);
+    try {
+      this.channels.set(await this.comms.saveSettings({ [key]: on }));
+      this.notice.set(on ? 'Channel switched on.' : 'Channel switched off. Email still goes out.');
+    } catch (error) {
+      this.error.set(adminErrorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected setOrdering(open: boolean, text: string): void {

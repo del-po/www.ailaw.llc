@@ -8,7 +8,7 @@
 // ==========================================================
 
 import { ApiError } from '../../core/app.js';
-import { listFor, markRead } from '../../core/notify.js';
+import { listFor, markRead } from '../../core/communications.js';
 
 function recipient(caller, side) {
   const id = side === 'lawyer' ? caller.lawyerId : side === 'admin' ? caller.admin?.id : caller.client?.id;

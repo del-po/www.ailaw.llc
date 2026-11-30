@@ -58,6 +58,8 @@ const MESSAGES: Record<string, string> = {
   NO_EMAIL:
     'This client is set to get declarations by email but has no email. Add it, or switch them to Telegram.',
   NO_TELEGRAM_BOT: 'No Telegram bot is connected.',
+  CHANNEL_OFF: 'This channel is switched off right now.',
+  NOT_DELIVERED: 'The declaration could not be sent by any channel. Check the client\'s email and Telegram.',
   ALREADY_ON_LIST: 'This client is already on the 1% list.',
   INVALID_REGISTRATION_ID: 'A registration ID has 9 to 11 digits.',
   INVALID_TELEGRAM_ID: 'A Telegram chat id is a number.',

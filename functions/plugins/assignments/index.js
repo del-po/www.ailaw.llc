@@ -36,7 +36,7 @@ import { lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug } from
 import { completeStep, mail } from '../../core/steps.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { addHistory, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
-import { listFor } from '../../core/notify.js';
+import { listFor } from '../../core/communications.js';
 import { changeStep, progressSummary, progressView, tellClient } from '../../core/progress.js';
 
 const INTERNAL = 'Internal';
