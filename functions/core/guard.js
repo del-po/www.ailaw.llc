@@ -135,7 +135,16 @@ async function adminCaller(account, tenant) {
 export async function adminOf(account) {
   const ref = db.doc('Admins/' + account.uid);
   const snap = await ref.get();
-  if (snap.exists) return { id: snap.id, ...snap.data() };
+  if (snap.exists) {
+    const admin = { id: snap.id, ...snap.data() };
+    // An admin from before admins had folders gets one now
+    if (!admin.folder) {
+      const name = admin.displayName || [admin.firstName, admin.lastName].filter(Boolean).join(' ') || admin.email;
+      admin.folder = await makeFolder(adminFolder(admin.adminId || admin.id, name));
+      await ref.update({ folder: admin.folder });
+    }
+    return admin;
+  }
 
   const email = String(account.email || '').toLowerCase();
   if (!email) return null;
