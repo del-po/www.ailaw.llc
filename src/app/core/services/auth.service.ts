@@ -11,24 +11,29 @@ import { ProfileApiError, ProfileService } from './profile.service';
 type FirebaseSdk = typeof import('./firebase-sdk');
 
 // Which login page the session started from. Each role has its own page:
-//   client  /login           clients (a lawyer can sign in here as a client)
+//   client  /login           clients only
 //   lawyer  /workspace/login lawyers only: the Workspace
 //   admin   /admin/login     admins only: the Admin Control Panel
-// Lawyer rights open only in a session started on their own page. Admins
-// have logins of their own (ADMIN_TENANT), separate from client logins: the
-// same email can have both, each with its own password.
+// Lawyers and admins have logins of their own (LAWYER_TENANT, ADMIN_TENANT),
+// separate from client logins: one email can have all three, each with its
+// own password, and each login opens only its own side.
 export type Portal = 'client' | 'lawyer' | 'admin';
 const PORTAL_KEY = 'ailaw.portal';
 const PORTALS: Portal[] = ['client', 'lawyer', 'admin'];
 
-// The Identity Platform tenant of the admin logins (functions/core/guard.js)
+// The Identity Platform tenants of the admin and lawyer logins
+// (functions/core/guard.js)
 export const ADMIN_TENANT = 'admins-bv5lq';
+export const LAWYER_TENANT = 'lawyers-zsgrv';
 
-// Firebase signs people in; the Profiles API keeps their client record.
-// Staff (lawyers) carry { staff: true, lawyerId } on their login and get no
-// client record. Admins sign in with their admin login and have an admin
-// record (admins:me), never a client one. A session works as one of them at
-// a time.
+// The login pool a login page signs into: clients use the main one
+const tenantOf = (portal: Portal): string | null =>
+  portal === 'admin' ? ADMIN_TENANT : portal === 'lawyer' ? LAWYER_TENANT : null;
+
+// Firebase signs people in; the Profiles API keeps a client's record.
+// Lawyers sign in with their lawyer login, which carries { staff: true,
+// lawyerId }; admins with their admin login and admin record (admins:me).
+// Neither has a client record. A session is one of the three at a time.
 // Firebase runs in the browser only: on the server nobody is signed in.
 @Service()
 export class AuthService {
@@ -97,15 +102,18 @@ export class AuthService {
             resolve();
             return;
           }
-          if (user && this.portal() === 'admin') this.setPortal('client');
-          // Known before the guards run, so staff land in the Workspace
-          await this.loadStaff().catch(() => undefined);
-          // A lawyer session needs a lawyer login
-          if (this.portal() === 'lawyer' && !this.staffClaim()) this.setPortal('client');
-          // A lawyer's client side, if they have one
-          if (user && this.staffClaim()) {
-            await this.loadProfile().catch(() => undefined);
+          // A lawyer login is a lawyer session, and only that
+          if (user?.tenantId === LAWYER_TENANT) {
+            this.setPortal('lawyer');
+            await this.loadStaff().catch(() => undefined);
+            this.ready.set(true);
+            resolve();
+            return;
           }
+          // Anything else is a client login
+          if (user && this.portal() !== 'client') this.setPortal('client');
+          this.staffClaim.set(false);
+          this.lawyerId.set(null);
           this.ready.set(true);
           resolve();
         }),
@@ -127,17 +135,17 @@ export class AuthService {
   // ---------- Sign in / out ----------
 
   // portal = the login page used; a login without that page's role is
-  // signed out again (NOT_A_LAWYER, NOT_AN_ADMIN, STAFF_LOGIN_ONLY)
+  // signed out again (NOT_A_LAWYER, NOT_AN_ADMIN)
   async signIn(email: string, password: string, portal: Portal = 'client'): Promise<void> {
     const { auth, signInWithEmailAndPassword } = await this.sdk();
-    auth.tenantId = portal === 'admin' ? ADMIN_TENANT : null;
+    auth.tenantId = tenantOf(portal);
     await signInWithEmailAndPassword(auth, email, password);
     await this.enter(portal);
   }
 
   async signInWithGoogle(portal: Portal = 'client'): Promise<void> {
-    // Admin logins are email and password only
-    if (portal === 'admin') throw new Error('ADMIN_PASSWORD_ONLY');
+    // Admin and lawyer logins are email and password only
+    if (portal !== 'client') throw new Error('STAFF_PASSWORD_ONLY');
     const { auth, signInWithPopup, GoogleAuthProvider } = await this.sdk();
     auth.tenantId = null;
     await signInWithPopup(auth, new GoogleAuthProvider());
@@ -157,20 +165,15 @@ export class AuthService {
 
   // Checks the fresh login against the page it came from
   private async enter(portal: Portal): Promise<void> {
-    await this.loadStaff(true);
-
     if (portal === 'lawyer') {
+      await this.loadStaff(true);
       if (!this.staffClaim()) return this.refuse('NOT_A_LAWYER');
-      // A lawyer gets no client record; an existing one (client, admin) is read
-      await this.loadProfile(true).catch(() => undefined);
     } else if (portal === 'admin') {
       // The admin login's own record
       const admin = await this.loadAdmin().catch(() => null);
       if (admin?.status !== 'active') return this.refuse('NOT_AN_ADMIN');
     } else {
       await this.syncProfile();
-      // A lawyer-only login has no client side
-      if (this.staffClaim() && !this.profile()) return this.refuse('STAFF_LOGIN_ONLY');
     }
     this.setPortal(portal);
   }
@@ -240,7 +243,7 @@ export class AuthService {
   // portal: the login page the email's "Continue" leads back to
   async sendPasswordReset(email: string, portal: Portal = 'client'): Promise<void> {
     const { auth, sendPasswordResetEmail } = await this.sdk();
-    auth.tenantId = portal === 'admin' ? ADMIN_TENANT : null;
+    auth.tenantId = tenantOf(portal);
     await sendPasswordResetEmail(auth, email, this.linkSettings(portal));
   }
 
@@ -338,12 +341,12 @@ export class AuthService {
 
   // ---------- Helpers ----------
 
-  // Staff and lawyer code from the login itself. force = fresh token, needed
-  // right after signing in, when the approval may be newer than the token.
+  // Lawyer rights and code from the lawyer login itself. force = fresh token,
+  // needed right after signing in, when the approval may be newer than it.
   private async loadStaff(force = false): Promise<void> {
     const { auth } = await this.sdk();
     const user = auth.currentUser;
-    if (!user) {
+    if (!user || user.tenantId !== LAWYER_TENANT) {
       this.staffClaim.set(false);
       this.lawyerId.set(null);
       return;
@@ -355,14 +358,7 @@ export class AuthService {
 
   // Writes the Clients row. A suspended account is signed out again; any other
   // failure doesn't block the sign-in and is retried at the next one.
-  // Staff have no client row, unless it is made on purpose (create: the
-  // admin login, for a lawyer who was also made an admin).
-  private async syncProfile(data = {}, create = false): Promise<void> {
-    if (this.staffClaim() && !create) {
-      // No record is made for a lawyer; an existing one (client, admin) is read
-      await this.loadProfile(true).catch(() => undefined);
-      return;
-    }
+  private async syncProfile(data = {}): Promise<void> {
     try {
       // The first visit's source goes along; only a new client record keeps it
       const profile = await firstValueFrom(

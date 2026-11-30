@@ -31,6 +31,9 @@
           <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="verifying.set(!verifying())">Verify</button>
         }
       }
+      @if (kind === 'lawyers' && (text('status') === 'approved' || text('status') === 'active')) {
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="sendLogin()">Send login link</button>
+      }
       @if (kind === 'lawyers' && text('status') === 'applied') {
         <button type="button" class="btn btn--yellow" [disabled]="busy()" (click)="approve()">Approve</button>
         <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="reject()">Reject</button>

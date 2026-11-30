@@ -18,10 +18,9 @@
 //                      Order: its record with everything under it, its
 //                      Storage folder, its audit entries, and the link from
 //                      a declarations client. Lawyer: the Staff record, their
-//                      folder, audit entries and lawyer access on their login
-//                      (the login itself stays; past assignments on orders
-//                      stay as order history); refused while they still
-//                      have open assignments.
+//                      folder, audit entries and their lawyer login (past
+//                      assignments on orders stay as order history); refused
+//                      while they still have open assignments.
 //                      Client: everything of theirs — every order (as above),
 //                      their folder, 1% declarations record, chats, usage,
 //                      audit entries and their website login.
@@ -40,6 +39,7 @@ import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugi
 import { makeFolder, removeFolder } from '../../core/files.js';
 import { requireSuperadmin } from '../../core/guard.js';
 import { docs, forget, recordPrice, setting } from '../../core/records.js';
+import { lawyerAuth } from '../../core/guard.js';
 import { clientFolder } from '../accounts/index.js';
 import { activateLawyer } from '../lawyer-verification/index.js';
 
@@ -602,14 +602,10 @@ async function purgeLawyer(data) {
 
   if (r.folder && !String(r.folder).startsWith('drive:')) await removeFolder(r.folder);
 
-  // Their login loses lawyer access; it stays a normal (client) login
+  // Their lawyer login goes (a client login with the same email stays)
   if (r.userId) {
     try {
-      const auth = getAuth();
-      const user = await auth.getUser(r.userId);
-      const { staff, lawyerId, ...rest } = user.customClaims || {};
-      await auth.setCustomUserClaims(r.userId, rest);
-      await auth.revokeRefreshTokens(r.userId);
+      await lawyerAuth().deleteUser(r.userId);
     } catch (error) {
       if (error?.code !== 'auth/user-not-found') throw error;
     }

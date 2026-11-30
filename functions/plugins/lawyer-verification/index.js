@@ -4,13 +4,17 @@
 //                   gets a code (LW-XXXXXX), a private Storage folder with
 //                   the uploaded documents, and a Staff record "applied".
 // Admin:            admin:lawyers, admin:approveLawyer, admin:rejectLawyer.
-//                   Approving creates (or reuses) the lawyer's login, marks
-//                   it { staff: true, lawyerId } and emails a password link.
+//                   Approving creates (or reuses) the lawyer's login (the
+//                   lawyers tenant, core/guard.js), marks it { staff: true,
+//                   lawyerId } and emails a password link.
+//                   admin:lawyerLogin sends an approved lawyer that login
+//                   again (or for the first time: lawyers from before they
+//                   had logins of their own).
 // Statuses: applied → approved → active (first Workspace visit); left, suspended
 // ==========================================================
 
-import { getAuth } from 'firebase-admin/auth';
-import { ApiError, COMPANY, cleanText, db, iso, newCode, now } from '../../core/app.js';
+import { ApiError, COMPANY, cleanKey, cleanText, db, iso, newCode, now } from '../../core/app.js';
+import { lawyerAuth } from '../../core/guard.js';
 import { join, makeFolder, saveFile } from '../../core/files.js';
 import { docs, lawyerById } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
@@ -187,8 +191,8 @@ async function approve(caller, data, env) {
 // Gives a lawyer their login and Workspace access, and emails the welcome
 // with a set-your-password link. Used by Approve (self-registered lawyers)
 // and when the admin adds a lawyer by hand (no approval needed then).
-// A login that already exists for the email (e.g. the admin's own) is kept
-// and gets lawyer access on top: one email can be client, admin and lawyer.
+// The login is a lawyer login, separate from any client or admin login with
+// the same email; one that already exists for the email is kept.
 // A set-your-password link that returns to the site's login. If Firebase
 // doesn't accept that site (not in Authentication → Authorized domains), the
 // link still works, it just ends on Firebase's own page.
@@ -202,7 +206,7 @@ async function passwordLink(auth, email, back) {
 }
 
 export async function activateLawyer(s, env) {
-  const auth = getAuth();
+  const auth = lawyerAuth();
   const email = String(s.email).trim().toLowerCase();
   const fullName = `${s.firstName} ${s.lastName}`.trim();
 
@@ -219,7 +223,12 @@ export async function activateLawyer(s, env) {
   const login = `${env.origin}/workspace/login`;
   const link = await passwordLink(auth, email, login);
 
-  await db.doc('Staff/' + s.id).update({ userId: user.uid, status: 'approved', verifiedAt: now(), updatedAt: now() });
+  await db.doc('Staff/' + s.id).update({
+    userId: user.uid,
+    status: s.status === 'active' ? 'active' : 'approved',
+    verifiedAt: s.verifiedAt || now(),
+    updatedAt: now(),
+  });
   await mail(env, {
     to: email,
     subject: 'Welcome to AI Law — set up your Workspace login',
@@ -231,8 +240,8 @@ export async function activateLawyer(s, env) {
       'Set your password with this link:',
       link,
       '',
-      `Then log in at your lawyer login page, ${login}, with ${email}. You can also use "Continue with Google" with this same email address.`,
-      'Keep this link: the website\'s general login is for clients and does not open the Workspace.',
+      `Then log in at your lawyer login page, ${login}, with ${email} and that password.`,
+      'This lawyer login is separate from any client account you may have on the website, with its own password.',
       'After logging in you will land in your Workspace, where your assignments appear.',
       '',
       `Your lawyer code: ${s.id}`,
@@ -240,6 +249,16 @@ export async function activateLawyer(s, env) {
       'AI Law LLC · www.ailaw.llc',
     ].join('\n'),
   });
+}
+
+// An approved lawyer's login, (re)sent: a set-your-password link to their email
+async function sendLogin(data, env) {
+  const snap = await db.doc('Staff/' + cleanKey(data.lawyerId, 'LAWYER_NOT_FOUND')).get();
+  const s = snap.exists ? { id: snap.id, ...snap.data() } : null;
+  if (!s) throw new ApiError('LAWYER_NOT_FOUND');
+  if (!['approved', 'active'].includes(s.status)) throw new ApiError('LAWYER_NOT_APPROVED');
+  await activateLawyer(s, env);
+  return { sent: true, email: s.email };
 }
 
 async function reject(caller, data, env) {
@@ -276,6 +295,7 @@ export default {
       'admin:lawyers': () => adminLawyers(),
       'admin:approveLawyer': (caller, data, env) => approve(caller, data, env),
       'admin:rejectLawyer': (caller, data, env) => reject(caller, data, env),
+      'admin:lawyerLogin': (caller, data, env) => sendLogin(data, env),
     },
   },
 };

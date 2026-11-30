@@ -1,6 +1,6 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { ADMIN_TENANT, AuthService, LAWYER_TENANT } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
@@ -28,8 +28,17 @@ export class ResetPasswordPage {
   protected readonly error = signal<string | null>(null);
 
   private code = '';
-  // An admin login's link carries its tenant (?tenantId=…)
+  // An admin or lawyer login's link carries its tenant (?tenantId=…)
   protected tenantId: string | null = null;
+
+  // Where "Log in" leads: the login page of the login just reset
+  protected loginUrl(): string {
+    return this.tenantId === ADMIN_TENANT
+      ? '/admin/login'
+      : this.tenantId === LAWYER_TENANT
+        ? '/workspace/login'
+        : '/login';
+  }
 
   constructor() {
     afterNextRender(() => this.checkLink());

@@ -7,7 +7,6 @@ import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Shape } from '../../../shared/kit/shapes/shape';
-import { Icon } from '../../../shared/kit/icon/icon';
 import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 import { safeReturnUrl } from '../auth-utils';
 
@@ -31,7 +30,7 @@ const TEXT: Record<'admin' | 'lawyer', { tag: string; title: string; lead: strin
 
 @Component({
   selector: 'app-staff-login-page',
-  imports: [RouterLink, Header, Footer, Shape, Icon, SteppedFrame],
+  imports: [RouterLink, Header, Footer, Shape, SteppedFrame],
   templateUrl: './staff-login-page.html',
   styleUrl: './staff-login-page.scss',
 })
@@ -52,10 +51,6 @@ export class StaffLoginPage {
   protected submit(event: Event, email: string, password: string): void {
     event.preventDefault();
     this.run((portal) => this.auth.signIn(email.trim(), password, portal));
-  }
-
-  protected google(): void {
-    this.run((portal) => this.auth.signInWithGoogle(portal));
   }
 
   private async run(signIn: (portal: Portal) => Promise<void>): Promise<void> {

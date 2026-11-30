@@ -10,17 +10,6 @@
     </section>
 
     <form class="form" (submit)="submit($event, email.value, password.value)">
-      <!-- Admin logins are email and password only -->
-      @if (portal() !== 'admin') {
-        <button type="button" class="btn btn--light" [disabled]="busy()" (click)="google()">
-          <app-shape name="field">
-            <span class="btn-content"><app-icon name="google" />Continue with Google</span>
-          </app-shape>
-        </button>
-
-        <p class="divider">or</p>
-      }
-
       <label class="field">
         <span class="field-label">Email</span>
         <app-shape class="field-box" name="field">

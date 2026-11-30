@@ -229,6 +229,15 @@ export class AdminRecordPage {
     }, 'Approved.');
   }
 
+  // The lawyer's own login: a set-your-password link to their email
+  protected sendLogin(): void {
+    if (!confirm('Email this lawyer a link to set the password of their lawyer login?')) return;
+    this.run(async () => {
+      const r = await this.admin.sendLawyerLogin(this.id());
+      this.notice.set(`Login link sent to ${r.email}.`);
+    });
+  }
+
   protected reject(): void {
     if (!confirm('Reject this application?')) return;
     this.run(async () => {

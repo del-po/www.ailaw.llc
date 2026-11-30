@@ -121,6 +121,11 @@ export class AdminService {
   }
 
   // Creates their login and emails them a link to set a password
+  // Sends an approved lawyer their lawyer login (a set-your-password link)
+  sendLawyerLogin(lawyerId: string): Promise<{ sent: boolean; email: string }> {
+    return this.call('admin:lawyerLogin', { lawyerId });
+  }
+
   approveLawyer(lawyerId: string): Promise<AdminLawyer[]> {
     return this.call('admin:approveLawyer', { lawyerId });
   }

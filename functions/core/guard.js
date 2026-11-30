@@ -5,12 +5,13 @@
 //   - the daily question limit
 // Three kinds of people, three collections:
 //   Clients   users, verified clients and guests (the website's login)
-//   Staff     lawyers: their login carries { staff: true, lawyerId }, set
-//             when their application is approved
+//   Staff     lawyers, with logins of their own: the "lawyers" tenant
+//             (LAWYER_TENANT). The login carries { staff: true, lawyerId },
+//             set when the lawyer is approved or added
 //   Admins    admins, with logins of their own: the "admins" tenant of
-//             Identity Platform (ADMIN_TENANT). One email can have a client
-//             login and an admin login, each with its own password; an admin
-//             login opens only the admin side, a client login never does.
+//             Identity Platform (ADMIN_TENANT)
+// One email can have a client login, a lawyer login and an admin login,
+// each with its own password; each login opens only its own side.
 // An admin's adminLevel says how far they reach:
 //   superadmin  everything, including who is an admin and what they may do
 //   admin       the panel, within their permissions (Admins/{uid}.permissions)
@@ -27,8 +28,12 @@ import { clientByUid, docs } from './records.js';
 // The Identity Platform tenant that holds the admin logins
 export const ADMIN_TENANT = 'admins-bv5lq';
 
-// The login service for admin logins
+// The Identity Platform tenant that holds the lawyer logins
+export const LAWYER_TENANT = 'lawyers-zsgrv';
+
+// The login services for admin and lawyer logins
 export const adminAuth = () => getAuth().tenantManager().authForTenant(ADMIN_TENANT);
+export const lawyerAuth = () => getAuth().tenantManager().authForTenant(LAWYER_TENANT);
 
 export async function identify(idToken, guestId) {
   if (idToken) {
@@ -39,6 +44,7 @@ export async function identify(idToken, guestId) {
       throw new ApiError('AUTH_REQUIRED');
     }
     const tenant = account.firebase?.tenant || '';
+    if (tenant === LAWYER_TENANT) return lawyerCaller(account);
     if (tenant) return adminCaller(account, tenant);
 
     const client = await clientByUid(account.uid);
@@ -57,8 +63,8 @@ export async function identify(idToken, guestId) {
       adminLevel: '',
       isSuperadmin: false,
       permissions: {},
-      isStaff: account.staff === true,
-      lawyerId: account.lawyerId || '',
+      isStaff: false,
+      lawyerId: '',
       signedIn: true,
       authTime: Number(account.auth_time) || 0,
     };
@@ -69,6 +75,29 @@ export async function identify(idToken, guestId) {
   }
 
   throw new ApiError('AUTH_REQUIRED');
+}
+
+// ---------- Lawyers ----------
+
+// A lawyer login (the lawyers tenant): the lawyer side only
+function lawyerCaller(account) {
+  return {
+    ownerId: account.uid,
+    uid: account.uid,
+    email: account.email || '',
+    emailVerified: account.email_verified === true,
+    name: account.name || account.email || '',
+    client: null,
+    admin: null,
+    isAdmin: false,
+    adminLevel: '',
+    isSuperadmin: false,
+    permissions: {},
+    isStaff: account.staff === true,
+    lawyerId: account.lawyerId || '',
+    signedIn: true,
+    authTime: Number(account.auth_time) || 0,
+  };
 }
 
 // ---------- Admins ----------

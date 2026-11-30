@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
   // Each role logs in on its own page
   NOT_A_LAWYER: 'This login is for AI Law lawyers only.',
   NOT_AN_ADMIN: 'This login is for AI Law admins only.',
-  ADMIN_PASSWORD_ONLY: 'Admins sign in with their admin email and password.',
+  STAFF_PASSWORD_ONLY: 'Sign in here with your email and password.',
   STAFF_LOGIN_ONLY: 'This account has no client access. Use the login link from your AI Law email.',
   EMAIL_NOT_VERIFIED: 'Confirm your email address before ordering.',
   PRODUCT_UNAVAILABLE: 'A service in your cart is no longer available. Remove it and try again.',
