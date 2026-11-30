@@ -1,4 +1,4 @@
-import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { Profile } from '../../../core/models/profile';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { AdminService } from '../../../core/services/admin.service';
@@ -39,6 +39,9 @@ const sum = (list: (number | null)[]) => list.reduce<number>((t, v) => t + (v ??
   styleUrl: './admin-declarations-page.scss',
 })
 export class AdminDeclarationsPage {
+  // Shown inside the service's own page: no title of its own
+  readonly embedded = input(false);
+
   private readonly admin = inject(AdminService);
 
   protected readonly monthLabels = MONTHS;

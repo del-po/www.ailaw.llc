@@ -309,7 +309,31 @@ export const routes: Routes = [
             (m) => m.AdminAnalyticsPage,
           ),
       },
-      ...recordRoutes('services'),
+      // Services: the list, the new-service form, and one service's own page
+      // (its tool, details, edit)
+      {
+        path: 'services',
+        data: { kind: 'services' },
+        loadComponent: () =>
+          import('./pages/admin-page/admin-records-page/admin-records-page').then(
+            (m) => m.AdminRecordsPage,
+          ),
+      },
+      {
+        path: 'services/new',
+        data: { kind: 'services' },
+        loadComponent: () =>
+          import('./pages/admin-page/admin-record-page/admin-record-page').then(
+            (m) => m.AdminRecordPage,
+          ),
+      },
+      {
+        path: 'services/:id',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-service-page/admin-service-page').then(
+            (m) => m.AdminServicePage,
+          ),
+      },
       ...recordRoutes('clients'),
       // Order auctions: the live board and the rules
       {

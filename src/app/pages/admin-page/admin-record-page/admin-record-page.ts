@@ -6,26 +6,21 @@ import { Field, FieldValue, RecordDetail, RecordKind, RecordRow } from '../../..
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { readUpload } from '../../../core/services/read-upload';
-import { AdminDeclarationsPage } from '../admin-declarations-page/admin-declarations-page';
 import { AdminFileBrowser } from '../admin-file-browser/admin-file-browser';
 import { AdminRecordForm } from '../admin-record-form/admin-record-form';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 
-type Tab = 'details' | 'files' | 'orders' | 'prices' | 'assignments' | 'tool' | 'steps';
-
-// The service tool shown inside a service's page, by the service's plugin
-const TOOLS: Record<string, string> = { 'small-business-declarations': '1% Declarations' };
+type Tab = 'details' | 'files' | 'orders' | 'assignments';
 
 // One record of a section: its fields (Details), and what belongs to it —
-// its folder (Files), orders, a service's price history and tool (1%
-// Declarations), a lawyer's assignments. "new" as the id makes a new
-// record; a new order is placed with the order form (prices, agreement,
-// emails). An existing order has its own page (admin-order-page).
-import { AdminWorkflowEditor } from '../admin-workflow-editor/admin-workflow-editor';
+// its folder (Files), orders, a lawyer's assignments. "new" as the id makes
+// a new record; a new order is placed with the order form (prices,
+// agreement, emails). Existing orders and services have pages of their own
+// (admin-order-page, admin-service-page).
 
 @Component({
   selector: 'app-admin-record-page',
-  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser, AdminDeclarationsPage, AdminWorkflowEditor],
+  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser],
   templateUrl: './admin-record-page.html',
   styleUrl: './admin-record-page.scss',
 })
@@ -62,19 +57,13 @@ export class AdminRecordPage {
   protected readonly related = computed(() => this.detail()?.related ?? {});
   // The service's slug, which its workflow is kept under
   protected readonly slug = computed(() => String(this.values()['serviceId'] ?? ''));
-  protected readonly tool = computed(() => TOOLS[String(this.values()['plugin'] ?? '')] ?? '');
-
   // The tabs this record has
   protected readonly tabs = computed(() => {
     const list: { key: Tab; label: string }[] = [{ key: 'details', label: 'Details' }];
     if (this.creating()) return list;
     const r = this.related();
-    // A service's steps: what every new order of it runs, and how each completes
-    if (this.kind === 'services') list.push({ key: 'steps', label: 'Steps' });
-    if (this.kind === 'services' && this.tool()) list.push({ key: 'tool', label: this.tool() });
     if (r.folder !== undefined && this.kind !== 'services') list.push({ key: 'files', label: 'Files' });
     if (r.orders) list.push({ key: 'orders', label: `Orders (${r.orders.length})` });
-    if (r.priceHistory) list.push({ key: 'prices', label: 'Price history' });
     if (r.assignments && this.kind === 'lawyers') list.push({ key: 'assignments', label: `Assignments (${r.assignments.length})` });
     return list;
   });
@@ -166,14 +155,6 @@ export class AdminRecordPage {
     this.run(async () => {
       await this.records.remove(this.kind, this.id());
       await this.router.navigate(['/admin', this.kind]);
-    });
-  }
-
-  protected archiveService(): void {
-    if (!confirm(`Move the service "${this.record()?.title}" to the archive? It goes off the site and can be restored.`)) return;
-    this.run(async () => {
-      await this.records.archive('services', this.id());
-      await this.router.navigate(['/admin', 'services']);
     });
   }
 

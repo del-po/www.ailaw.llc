@@ -1,6 +1,9 @@
 <section class="head">
-  <div class="code" aria-hidden="true"><span class="code-tag">Admin</span></div>
-  <h1 class="title">1% Declarations</h1>
+  <!-- Inside the service's page, the page has the title -->
+  @if (!embedded()) {
+    <div class="code" aria-hidden="true"><span class="code-tag">Admin</span></div>
+    <h1 class="title">1% Declarations</h1>
+  }
   @if (data(); as d) {
     <p class="lead">
       {{ counts().total }} clients. Clients now report {{ monthName(d.reportingMonth) }}:

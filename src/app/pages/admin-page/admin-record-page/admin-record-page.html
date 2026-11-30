@@ -42,9 +42,6 @@
           {{ kind === 'services' || kind === 'blog' ? 'Delete' : 'Archive' }}
         </button>
       }
-      @if (kind === 'services' && !r.archived) {
-        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="archiveService()">Archive</button>
-      }
       @if (kind !== 'services' && kind !== 'blog' && isSuperadmin()) {
         <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purge()">Delete for good</button>
       }
@@ -131,14 +128,6 @@
   }
 
   @switch (tab()) {
-    @case ('steps') {
-      @if (slug()) {
-        <app-admin-workflow-editor [slug]="slug()" (closed)="pick('details')" />
-      } @else {
-        <p class="empty">Save the service first.</p>
-      }
-    }
-
     @case ('files') {
       @if (related().folder) {
         <app-admin-file-browser [root]="related().folder!" />
@@ -180,25 +169,6 @@
       </section>
     }
 
-    @case ('prices') {
-      <section class="card">
-        @if (related().priceHistory?.length) {
-          <div class="table-wrap">
-            <table class="table table--plain">
-              <thead><tr><th>Price</th><th>From</th><th>By</th></tr></thead>
-              <tbody>
-                @for (h of related().priceHistory; track h.at) {
-                  <tr><td><strong>{{ h.price }} {{ h.currency }}</strong></td><td>{{ h.at | date: 'dd MMM yyyy, HH:mm' }}</td><td>{{ h.by || '—' }}</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="empty">Price changes are recorded from now on.</p>
-        }
-      </section>
-    }
-
     @case ('assignments') {
       <section class="card">
         <div class="table-wrap">
@@ -218,12 +188,6 @@
           </table>
         </div>
       </section>
-    }
-
-    @case ('tool') {
-      <div class="tool">
-        <app-admin-declarations-page />
-      </div>
     }
 
     @default {
