@@ -28,7 +28,6 @@ export interface Field {
   order: number;
   column: boolean;
   hidden: boolean;
-  custom: boolean;
   options?: string[];
   ref?: RecordKind;
   readOnly?: boolean;
@@ -76,17 +75,6 @@ export interface RecordDetail {
   fields: Field[];
   record: RecordRow;
   related: RecordRelated;
-}
-
-// How a field looks (records:setField / records:addField)
-export interface FieldLook {
-  label?: string;
-  type?: FieldType;
-  group?: string;
-  order?: number;
-  column?: boolean;
-  hidden?: boolean;
-  options?: string[];
 }
 
 // ---------- Analytics ----------

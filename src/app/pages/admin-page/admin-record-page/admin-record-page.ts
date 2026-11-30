@@ -11,16 +11,16 @@ import { AdminFileBrowser } from '../admin-file-browser/admin-file-browser';
 import { AdminRecordForm } from '../admin-record-form/admin-record-form';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 
-type Tab = 'details' | 'files' | 'orders' | 'work' | 'prices' | 'assignments' | 'tool' | 'steps';
+type Tab = 'details' | 'files' | 'orders' | 'prices' | 'assignments' | 'tool' | 'steps';
 
 // The service tool shown inside a service's page, by the service's plugin
 const TOOLS: Record<string, string> = { 'small-business-declarations': '1% Declarations' };
 
-// One record of a section, the same page for all five: its fields
-// (Details), and what belongs to it — its folder (Files), orders, the
-// order's work, a service's price history and tool (1% Declarations), a
-// lawyer's assignments. "new" as the id makes a new record; a new order is
-// placed with the order form (prices, agreement, emails), not the editor.
+// One record of a section: its fields (Details), and what belongs to it —
+// its folder (Files), orders, a service's price history and tool (1%
+// Declarations), a lawyer's assignments. "new" as the id makes a new
+// record; a new order is placed with the order form (prices, agreement,
+// emails). An existing order has its own page (admin-order-page).
 import { AdminWorkflowEditor } from '../admin-workflow-editor/admin-workflow-editor';
 
 @Component({
@@ -53,6 +53,8 @@ export class AdminRecordPage {
 
   // For a new order: the clients and services to pick from
   protected readonly clientOptions = signal<RecordRow[]>([]);
+  // Guest chosen as the client: their details show
+  protected readonly guest = signal(false);
   protected readonly serviceOptions = signal<RecordRow[]>([]);
 
   protected readonly record = computed(() => this.detail()?.record ?? null);
@@ -72,7 +74,6 @@ export class AdminRecordPage {
     if (this.kind === 'services' && this.tool()) list.push({ key: 'tool', label: this.tool() });
     if (r.folder !== undefined && this.kind !== 'services') list.push({ key: 'files', label: 'Files' });
     if (r.orders) list.push({ key: 'orders', label: `Orders (${r.orders.length})` });
-    if (this.kind === 'orders') list.push({ key: 'work', label: 'Work' });
     if (r.priceHistory) list.push({ key: 'prices', label: 'Price history' });
     if (r.assignments && this.kind === 'lawyers') list.push({ key: 'assignments', label: `Assignments (${r.assignments.length})` });
     return list;
@@ -263,7 +264,7 @@ export class AdminRecordPage {
     const clientId = field('clientId');
     this.run(async () => {
       const order = await this.admin.createOrder({
-        ...(clientId
+        ...(clientId !== 'guest'
           ? { clientId }
           : {
               guest: {
@@ -275,7 +276,6 @@ export class AdminRecordPage {
             }),
         items: [{ slug: field('service'), quantity: 1 }],
         payment: field('payment') === 'paid' ? 'paid' : 'invoice',
-        customerNotes: field('notes'),
       });
       await this.router.navigate(['/admin/orders', order.orderNumber], { replaceUrl: true });
     }, 'Order placed.');

@@ -311,14 +311,6 @@ export const routes: Routes = [
       },
       ...recordRoutes('services'),
       ...recordRoutes('clients'),
-      // An order's workspace (steps, lawyers, prices) before the record page
-      {
-        path: 'orders/:orderNumber/workspace',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-order-page/admin-order-page').then(
-            (m) => m.AdminOrderPage,
-          ),
-      },
       // Order auctions: the live board and the rules
       {
         path: 'auctions',
@@ -327,7 +319,33 @@ export const routes: Routes = [
             (m) => m.AdminAuctionsPage,
           ),
       },
-      ...recordRoutes('orders'),
+      // Orders: the list, the new-order form, and one order's own page
+      // (progress, details, folder)
+      {
+        path: 'orders',
+        data: { kind: 'orders' },
+        loadComponent: () =>
+          import('./pages/admin-page/admin-records-page/admin-records-page').then(
+            (m) => m.AdminRecordsPage,
+          ),
+      },
+      {
+        path: 'orders/new',
+        data: { kind: 'orders' },
+        loadComponent: () =>
+          import('./pages/admin-page/admin-record-page/admin-record-page').then(
+            (m) => m.AdminRecordPage,
+          ),
+      },
+      {
+        path: 'orders/:orderNumber',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-order-page/admin-order-page').then(
+            (m) => m.AdminOrderPage,
+          ),
+      },
+      // Old links to the order workspace
+      { path: 'orders/:orderNumber/workspace', redirectTo: 'orders/:orderNumber' },
       ...recordRoutes('lawyers'),
       // The blog's writing editor (list + Markdown editor)
       {

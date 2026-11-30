@@ -5,7 +5,6 @@
     <p class="p-lead">{{ names.lead }}</p>
   </div>
   <div class="p-actions">
-    <button type="button" class="btn btn--ghost" (click)="showFields.set(!showFields())">Fields</button>
     @if (kind === 'orders') {
       <a class="btn btn--yellow" routerLink="/admin/orders/new">+ New order</a>
     } @else {
@@ -19,85 +18,6 @@
 }
 @if (notice()) {
   <p class="notice">{{ notice() }}</p>
-}
-
-<!-- ---------- How the fields look ---------- -->
-@if (showFields()) {
-  <section class="card">
-    <h2 class="card-title">
-      Fields
-      <span class="card-note">Found on the records in the database; set how each one shows in the panel</span>
-    </h2>
-    <div class="table-wrap">
-      <table class="table table--fields">
-        <thead>
-          <tr>
-            <th>Field</th>
-            <th>Label</th>
-            <th>Type</th>
-            <th>Group</th>
-            <th>Order</th>
-            <th>Column</th>
-            <th>Hidden</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (f of fields(); track f.key) {
-            <tr>
-              <td><code>{{ f.key }}</code></td>
-              <td><input class="input" [value]="f.label" (change)="look(f, { label: $any($event.target).value })" /></td>
-              <td>
-                <select class="select" [disabled]="busy()" (change)="look(f, { type: $any($event.target).value })">
-                  @for (t of types; track t) {
-                    <option [value]="t" [selected]="f.type === t">{{ t }}</option>
-                  }
-                  @if (!types.includes(f.type)) {
-                    <option [value]="f.type" selected>{{ f.type }}</option>
-                  }
-                </select>
-              </td>
-              <td><input class="input" [value]="f.group" (change)="look(f, { group: $any($event.target).value })" /></td>
-              <td>
-                <input class="input input--short" type="number" [value]="f.order" (change)="look(f, { order: +$any($event.target).value })" />
-              </td>
-              <td>
-                <input type="checkbox" [checked]="f.column" [disabled]="busy()" (change)="look(f, { column: $any($event.target).checked })" />
-              </td>
-              <td>
-                <input type="checkbox" [checked]="f.hidden" [disabled]="busy()" (change)="look(f, { hidden: $any($event.target).checked })" />
-              </td>
-              <td>
-                @if (f.custom) {
-                  <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="removeField(f)">Remove</button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-
-    <form class="add" (submit)="$event.preventDefault(); addField(key.value, label.value, type.value); key.value = ''; label.value = ''">
-      <div>
-        <label class="label" for="new-key">New field (database name)</label>
-        <input class="input" id="new-key" #key placeholder="e.g. taxNumber" />
-      </div>
-      <div>
-        <label class="label" for="new-label">Label</label>
-        <input class="input" id="new-label" #label placeholder="e.g. Tax number" />
-      </div>
-      <div>
-        <label class="label" for="new-type">Type</label>
-        <select class="select" id="new-type" #type>
-          @for (t of types; track t) {
-            <option [value]="t">{{ t }}</option>
-          }
-        </select>
-      </div>
-      <button type="submit" class="btn" [disabled]="busy()">Add field</button>
-    </form>
-  </section>
 }
 
 <!-- ---------- The list ---------- -->
@@ -154,7 +74,7 @@
                 />
               </th>
             }
-            <th>{{ kind === 'orders' ? 'Order' : 'Name' }}</th>
+            <th>{{ kind === 'orders' ? 'Order number' : 'Name' }}</th>
             @for (c of columns(); track c.key) {
               <th>{{ c.label }}</th>
             }
@@ -175,12 +95,16 @@
               }
               <td class="title-cell">
                 <strong>{{ row.title }}</strong>
-                <span class="row-id">{{ row.id }}</span>
+                @if (row.id !== row.title) {
+                  <span class="row-id">{{ row.id }}</span>
+                }
               </td>
               @for (c of columns(); track c.key) {
                 <td>
                   @if (c.type === 'choice') {
                     <span class="pill">{{ cell(c, row) }}</span>
+                  } @else if (c.key === 'lawyer' && row.values['lawyer'] === 'Unassigned') {
+                    <span class="muted">Unassigned</span>
                   } @else {
                     {{ cell(c, row) }}
                   }

@@ -6,7 +6,6 @@ import {
   AnalyticsResult,
   AnalyticsTab,
   Field,
-  FieldLook,
   FieldValue,
   Permission,
   RecordDetail,
@@ -62,17 +61,6 @@ export class AdminRecordsService {
 
   // ---------- Fields ----------
 
-  setField(kind: RecordKind, key: string, look: FieldLook): Promise<Field[]> {
-    return this.call('records:setField', { kind, key, ...look });
-  }
-
-  addField(kind: RecordKind, key: string, look: FieldLook): Promise<Field[]> {
-    return this.call('records:addField', { kind, key, ...look });
-  }
-
-  removeField(kind: RecordKind, key: string): Promise<Field[]> {
-    return this.call('records:removeField', { kind, key });
-  }
 
   // ---------- Analytics ----------
 

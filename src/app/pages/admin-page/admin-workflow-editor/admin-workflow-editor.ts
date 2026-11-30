@@ -2,12 +2,20 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { AdminService } from '../../../core/services/admin.service';
 import { ServiceWorkflow, StepConfig, WorkflowStep } from '../../../core/models/admin';
 import { Shape } from '../../../shared/kit/shapes/shape';
-import { CAPABILITY_LABELS } from '../admin-order-page/admin-order-page';
 import { adminErrorMessage } from '../admin-links';
 
 // Settings the editor has its own controls for; anything else a step carries
 // (e.g. calculate's base, rate, output) is edited as JSON
 const KNOWN = ['needsFile', 'needsApproval', 'dueDays', 'email', 'weight', 'estimateDays', 'optional', 'event'];
+
+// What a step's chat (AI Law) part does, in plain words
+const CAPABILITY_LABELS: Record<string, string> = {
+  collect: 'Collects details',
+  await_payment: 'Waits for payment',
+  calculate: 'Calculates',
+  deliver: 'Delivers to the client',
+  task: 'Lawyer’s task',
+};
 
 // A row being edited: the step, plus its extra settings as text
 interface Draft extends WorkflowStep {
@@ -22,6 +30,7 @@ interface Draft extends WorkflowStep {
 //                month's income is reported (functions/core/events.js)
 //   run:<kind>   AI Law's own built-in action (collect, payment, calculate, deliver)
 // An ongoing service's steps repeat every month (cycle).
+
 @Component({
   selector: 'app-admin-workflow-editor',
   imports: [Shape],

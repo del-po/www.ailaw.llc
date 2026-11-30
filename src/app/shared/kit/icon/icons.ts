@@ -185,6 +185,11 @@ export const ICONS = {
       'M296 96h48v40h-48zM240 136h160v40H240zM200 176h40v200h-40zM400 176h40v200h-40zM160 376h320v40H160zM120 416h400v40H120zM272 480h96v48h-96z',
     ],
   },
+  // A folder (an order's documents)
+  folder: {
+    viewBox: GRID,
+    paths: ['M80 120h200v40h280v40H80zM80 240h480v280H80z'],
+  },
   // Order auctions (Workspace → Auction Orders, Admin → Auctions)
   gavel: {
     viewBox: GRID,

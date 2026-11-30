@@ -27,36 +27,9 @@
   color: var(--text-muted);
 }
 
-// The fields table is for editing, not opening rows
-.table--fields tbody tr {
-  cursor: default;
-
-  &:hover {
-    background: none;
-  }
-}
-
-.table--fields td {
-  vertical-align: middle;
-}
-
-.input--short {
-  width: 80px;
-}
-
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-
-  > div {
-    flex: 1;
-    min-width: 160px;
-  }
+// A missing value, e.g. an order with no lawyer yet
+.muted {
+  color: var(--text-muted);
 }
 
 // ---------- Picking several orders ----------

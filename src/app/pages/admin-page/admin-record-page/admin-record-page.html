@@ -35,9 +35,6 @@
         <button type="button" class="btn btn--yellow" [disabled]="busy()" (click)="approve()">Approve</button>
         <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="reject()">Reject</button>
       }
-      @if (kind === 'orders') {
-        <a class="btn btn--ghost" [routerLink]="['/admin/orders', r.id, 'workspace']">Order workspace</a>
-      }
       @if (r.archived) {
         <button type="button" class="btn" [disabled]="busy()" (click)="restore()">Restore</button>
       } @else {
@@ -86,8 +83,9 @@
     <div class="row-fields">
       <div>
         <label class="label" for="o-client">Client</label>
-        <select class="select" id="o-client" name="clientId">
-          <option value="">New guest (details below)</option>
+        <select class="select" id="o-client" name="clientId" required (change)="guest.set($any($event.target).value === 'guest')">
+          <option value="" selected disabled>Choose a client</option>
+          <option value="guest">Guest (not a client yet)</option>
           @for (c of clientOptions(); track c.id) {
             <option [value]="c.id">{{ c.title }} · {{ c.id }}</option>
           }
@@ -109,15 +107,15 @@
         </select>
       </div>
     </div>
-    <p class="hint">For a new guest:</p>
-    <div class="row-fields">
-      <div><label class="label" for="o-first">First name</label><input class="input" id="o-first" name="firstName" /></div>
-      <div><label class="label" for="o-last">Last name</label><input class="input" id="o-last" name="lastName" /></div>
-      <div><label class="label" for="o-email">Email</label><input class="input" id="o-email" name="email" type="email" /></div>
-      <div><label class="label" for="o-phone">Phone</label><input class="input" id="o-phone" name="phone" /></div>
-    </div>
-    <label class="label" for="o-notes">Notes</label>
-    <textarea class="textarea" id="o-notes" name="notes"></textarea>
+    <!-- The guest's own details, only once Guest is chosen -->
+    @if (guest()) {
+      <div class="row-fields">
+        <div><label class="label" for="o-first">First name</label><input class="input" id="o-first" name="firstName" required /></div>
+        <div><label class="label" for="o-last">Last name</label><input class="input" id="o-last" name="lastName" required /></div>
+        <div><label class="label" for="o-email">Email</label><input class="input" id="o-email" name="email" type="email" required /></div>
+        <div><label class="label" for="o-phone">Phone</label><input class="input" id="o-phone" name="phone" /></div>
+      </div>
+    }
     <div class="p-actions">
       <button type="submit" class="btn btn--yellow" [disabled]="busy()">Place order</button>
     </div>
@@ -178,54 +176,6 @@
           </div>
         } @else {
           <p class="empty">No orders.</p>
-        }
-      </section>
-    }
-
-    @case ('work') {
-      <section class="card">
-        <h2 class="card-title">Services ordered</h2>
-        <div class="table-wrap">
-          <table class="table table--plain">
-            <thead><tr><th>Service</th><th>Qty</th><th>Price</th><th>Discount</th><th>Line total</th></tr></thead>
-            <tbody>
-              @for (i of rows(related().items); track $index) {
-                <tr><td>{{ str(i['name']) }}</td><td>{{ str(i['quantity']) }}</td><td>{{ str(i['unitPrice']) }}</td><td>{{ str(i['discountAmount']) }}</td><td>{{ str(i['lineTotal']) }}</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section class="card">
-        <h2 class="card-title">Workflow <a class="card-note" [routerLink]="['/admin/orders', id(), 'workspace']">Manage steps in the order workspace ›</a></h2>
-        @if (rows(related().steps).length) {
-          <ol class="steps">
-            @for (s of rows(related().steps); track $index) {
-              <li>
-                <span class="pill" [class.pill--yellow]="s['status'] === 'active'">{{ str(s['status']) }}</span>
-                <span>{{ str(s['clientLabel']) || str(s['lawyerTask']) || str(s['capability']) }}</span>
-                <span class="card-note">{{ str(s['owner']) }}</span>
-              </li>
-            }
-          </ol>
-        } @else {
-          <p class="empty">No workflow steps.</p>
-        }
-      </section>
-      <section class="card">
-        <h2 class="card-title">Lawyers</h2>
-        @if (rows(related().assignments).length) {
-          <ul class="steps">
-            @for (a of rows(related().assignments); track $index) {
-              <li>
-                <a [routerLink]="['/admin/lawyers', str(a['lawyerId'])]">{{ str(a['lawyerName']) || str(a['lawyerId']) }}</a>
-                <span class="pill">{{ str(a['role']) }}</span>
-                <span class="pill">{{ str(a['status']) }}</span>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="empty">No lawyer assigned.</p>
         }
       </section>
     }

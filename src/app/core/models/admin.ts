@@ -52,7 +52,6 @@ export interface AdminNewOrder {
   guest?: { firstName: string; lastName: string; email: string; phone: string };
   items: { slug: string; quantity: number }[];
   payment: 'invoice' | 'paid';
-  customerNotes: string;
 }
 
 // ---------- Blog ----------
@@ -268,12 +267,17 @@ export interface OrderWorkspace {
     folder: string;
     agreement: string;
     emailedAt: string;
+    clientId: string;
+    archived: boolean;
+    paymentMethod: string;
+    address: string;
   };
   client: {
     clientId: string;
     name: string;
     email: string;
     phone: string;
+    address: string;
     type: string;
     status: string;
     notes: string;

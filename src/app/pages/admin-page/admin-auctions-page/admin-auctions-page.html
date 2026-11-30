@@ -214,7 +214,7 @@
         @if (open() === a.orderNumber) {
           <div class="detail">
             <app-admin-auction-panel [orderNumber]="a.orderNumber" (changed)="load(true)" />
-            <a class="action" [routerLink]="['/admin/orders', a.orderNumber, 'workspace']"
+            <a class="action" [routerLink]="['/admin/orders', a.orderNumber]"
               >Open the order</a
             >
           </div>

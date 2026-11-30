@@ -1,17 +1,14 @@
 import { Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Field, FieldType, FieldValue, RecordKind, RecordRow } from '../../../core/models/records';
+import { Field, FieldValue, RecordKind, RecordRow } from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 
-const TYPES: FieldType[] = ['text', 'longtext', 'email', 'number', 'money', 'boolean', 'choice', 'date', 'datetime', 'list', 'object'];
-
 // One section's list (Services, Clients, Orders, Lawyers, Blog), the same
 // page for all five: the section comes from the route (data.kind). The
-// columns are the fields marked as columns; search goes through every
-// value. "Fields" sets how each field looks everywhere in the panel, and
-// adds new ones.
+// columns are set per section by the backend (plugins/records: KINDS);
+// search goes through every value.
 @Component({
   selector: 'app-admin-records-page',
   imports: [RouterLink],
@@ -25,7 +22,6 @@ export class AdminRecordsPage {
 
   protected readonly kind = inject(ActivatedRoute).snapshot.data['kind'] as RecordKind;
   protected readonly names = KIND_NAMES[this.kind];
-  protected readonly types = TYPES;
 
   protected readonly fields = signal<Field[]>([]);
   protected readonly rows = signal<RecordRow[]>([]);
@@ -33,7 +29,6 @@ export class AdminRecordsPage {
   protected readonly query = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(true);
-  protected readonly showFields = signal(false);
   protected readonly busy = signal(false);
   protected readonly notice = signal<string | null>(null);
 
@@ -185,36 +180,6 @@ export class AdminRecordsPage {
 
   protected cell(f: Field, row: RecordRow): string {
     return show(f, row.values[f.key] ?? null, String(row.values['currency'] ?? ''));
-  }
-
-  // ---------- Fields ----------
-
-  protected async look(f: Field, change: Partial<Field>): Promise<void> {
-    await this.fieldJob(() => this.records.setField(this.kind, f.key, change));
-  }
-
-  protected async addField(key: string, label: string, type: string): Promise<void> {
-    if (!key.trim()) return;
-    await this.fieldJob(() =>
-      this.records.addField(this.kind, key.trim(), { label: label.trim() || undefined, type: type as FieldType }),
-    );
-  }
-
-  protected async removeField(f: Field): Promise<void> {
-    if (!confirm(`Remove the field "${f.label}" from the panel? Values already saved on records stay.`)) return;
-    await this.fieldJob(() => this.records.removeField(this.kind, f.key));
-  }
-
-  private async fieldJob(job: () => Promise<Field[]>): Promise<void> {
-    this.error.set(null);
-    this.busy.set(true);
-    try {
-      this.fields.set(await job());
-    } catch (error) {
-      this.error.set(adminErrorMessage(error));
-    } finally {
-      this.busy.set(false);
-    }
   }
 }
 

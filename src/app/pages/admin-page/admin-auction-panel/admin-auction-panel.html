@@ -2,7 +2,7 @@
   <div class="auction" [class.is-live]="live()">
     @if (withOrder()) {
       <div class="order-line">
-        <a class="cell-title" [routerLink]="['/admin/orders', a.orderNumber, 'workspace']">{{
+        <a class="cell-title" [routerLink]="['/admin/orders', a.orderNumber]">{{
           a.service
         }}</a>
         <span class="cell-sub">

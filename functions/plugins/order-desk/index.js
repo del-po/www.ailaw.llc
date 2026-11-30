@@ -101,6 +101,10 @@ async function workspace(data) {
   return {
     order: {
       ...toOrder(order, items),
+      clientId: order.clientId || '',
+      archived: order.archived === true,
+      paymentMethod: order.paymentMethod || order.paymentProvider || '',
+      address: order.address || '',
       dueAt: iso(order.dueAt),
       adminNotes: order.adminNotes || '',
       folder: order.folder && !order.folder.startsWith('drive:') ? order.folder : '',
@@ -113,6 +117,7 @@ async function workspace(data) {
           name: client.displayName || '',
           email: client.email || '',
           phone: client.phone || '',
+          address: client.address || '',
           type: client.type,
           status: client.status,
           notes: client.notes || '',

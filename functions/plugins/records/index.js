@@ -3,13 +3,9 @@
 // One set of actions for the five sections, each a Firestore collection:
 //   services → Services   clients → Clients   orders → Orders
 //   lawyers  → Staff      blog    → Blog
-// The fields come from the database, not from code:
-//   - every field found on the collection's records is a field here;
-//   - Settings/fields keeps how each one looks: label, type, group, order,
-//     table column, hidden, choices; a field can also be added there before
-//     any record has it (records:addField);
-//   - DEFAULTS below only give known fields a nice label and type to start
-//     from; Settings/fields wins over them.
+// The fields come from the database, not from code: every field found on
+// the collection's records is a field here. DEFAULTS below give known
+// fields a label, type and group; KINDS the table's columns.
 // Actions:
 //   records:fields     a section's fields, in order, with types and groups
 //   records:list       every record of a section (archived ones on request)
@@ -32,9 +28,7 @@
 //   records:archive    a service into the archive: off the site (inactive),
 //                      its old status kept for when it is restored
 //   records:restore    back from the archive
-//   records:setField   how a field looks (label, type, group, order …)
-//   records:addField   a new field for the section
-//   records:removeField  drops a field added here (record values stay)
+// Orders' rows also carry `lawyer`: the lead lawyer's name, or Unassigned.
 // Read-only fields: ids, Storage paths, dates the system keeps, and fields
 // with their own button (a service's picture, a client's verification, a
 // lawyer's approval, an order's prices); `reason` says which.
@@ -78,9 +72,10 @@ const KINDS = {
     collection: 'Orders',
     title: (r) => r.orderNumber || r.id,
     remove: 'archive',
-    columns: ['orderNumber', 'customerName', 'serviceName', 'total', 'orderStatus', 'paymentStatus'],
+    // The order number is the row's own first cell (title)
+    columns: ['customerName', 'serviceName', 'lawyer', 'total', 'orderStatus', 'paymentStatus'],
     system: [
-      'orderId', 'orderNumber', 'clientId', 'userId', 'folder', 'internalFolder', 'agreement', 'conversationId',
+      'lawyer', 'auction', 'orderId', 'orderNumber', 'clientId', 'userId', 'folder', 'internalFolder', 'agreement', 'conversationId',
       'createdAt', 'updatedAt', 'emailedAt', 'paidAt', 'completedAt', 'source', 'billing', 'rate', 'unitLabel',
       'referral', 'rating', 'ratingComment', 'ratedAt',
     ],
@@ -187,8 +182,9 @@ const DEFAULTS = {
     ratingComment: { label: "Client's comment", type: 'longtext', group: 'Order', order: 10 },
     customerNotes: { label: "Client's notes", type: 'longtext', group: 'Order', order: 6 },
     details: { label: 'Details', type: 'object', group: 'Order', order: 7 },
-    clientId: { label: 'Client', type: 'link', ref: 'clients', group: 'Client', order: 10 },
-    customerName: { label: 'Name', group: 'Client', order: 11 },
+    lawyer: { label: 'Lawyer', group: 'Order', order: 4.5 },
+    clientId: { label: 'Client ID', type: 'link', ref: 'clients', group: 'Client', order: 10 },
+    customerName: { label: 'Client', group: 'Client', order: 11 },
     customerEmail: { label: 'Email', type: 'email', group: 'Client', order: 12 },
     customerPhone: { label: 'Phone', group: 'Client', order: 13 },
     passport: { label: 'Passport', group: 'Client', order: 14 },
@@ -347,15 +343,10 @@ function toStored(field, value) {
 
 // ---------- Fields ----------
 
-async function savedFields() {
-  return (await setting('fields')).values || {};
-}
-
 // kind → [{ key, label, type, group, order, column, hidden, options, ref,
-//            readOnly, reason, custom }]
+//            readOnly, reason }]
 async function fieldsOf(kind, records) {
   const k = kindOf(kind);
-  const saved = (await savedFields())[kind] || {};
   const defaults = DEFAULTS[kind] || {};
   const found = new Map();
   for (const r of records) {
@@ -365,18 +356,17 @@ async function fieldsOf(kind, records) {
       found.get(key).push(value);
     }
   }
-  const keys = new Set([...Object.keys(defaults), ...Object.keys(saved), ...found.keys()]);
+  const keys = new Set([...Object.keys(defaults), ...found.keys()]);
   const categories = (await setting('categories')).list || [];
 
   const list = [...keys].map((key) => {
-    const field = { key, ...(defaults[key] || {}), ...(saved[key] || {}) };
+    const field = { key, ...(defaults[key] || {}) };
     field.label ||= labelOf(key);
     field.type = TYPES.includes(field.type) ? field.type : guessType(key, found.get(key) || []);
     field.group ||= 'Other';
     field.order = Number.isFinite(Number(field.order)) ? Number(field.order) : 500;
-    field.column = saved[key]?.column ?? k.columns.includes(key);
-    field.hidden = saved[key]?.hidden === true;
-    field.custom = !!saved[key]?.added;
+    field.column = k.columns.includes(key);
+    field.hidden = false;
     if (field.optionsFrom === 'categories') field.options = categories.map((c) => c.name);
     delete field.optionsFrom;
     if (k.system.includes(key)) Object.assign(field, { readOnly: true, reason: 'Kept by the system' });
@@ -411,7 +401,23 @@ async function list(data) {
   const kind = data.kind;
   const records = await allOf(kind);
   const shown = records.filter((r) => (data.archived ? r.archived === true : r.archived !== true));
-  return { fields: await fieldsOf(kind, records), records: shown.map((r) => row(kind, r)) };
+  const rows = shown.map((r) => row(kind, r));
+  if (kind === 'orders') {
+    const leads = await leadLawyers();
+    for (const r of rows) r.values.lawyer = leads.get(r.id) || 'Unassigned';
+  }
+  return { fields: await fieldsOf(kind, records), records: rows };
+}
+
+// Order number → its lead lawyer's name (the one working on it now)
+async function leadLawyers() {
+  const snap = await db.collectionGroup('Assignments').get();
+  const leads = new Map();
+  for (const d of snap.docs) {
+    const a = d.data();
+    if (a.role === 'lead' && a.status !== 'cancelled') leads.set(d.ref.parent.parent.id, a.lawyerName || a.lawyerId);
+  }
+  return leads;
 }
 
 async function requireRecord(kind, id) {
@@ -710,70 +716,6 @@ async function restore(data) {
   return get({ kind, id: r.id });
 }
 
-// ---------- How fields look ----------
-
-const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,59}$/;
-const LOOKS = ['label', 'type', 'group', 'order', 'column', 'hidden', 'options'];
-
-function cleanLook(input) {
-  const look = {};
-  if (input.label !== undefined) look.label = cleanText(input.label, 80, 'INVALID_LABEL');
-  if (input.type !== undefined) {
-    if (!TYPES.includes(input.type)) throw new ApiError('INVALID_TYPE');
-    look.type = input.type;
-  }
-  if (input.group !== undefined) look.group = cleanText(input.group, 40, 'INVALID_GROUP') || 'Other';
-  if (input.order !== undefined) {
-    if (!Number.isFinite(Number(input.order))) throw new ApiError('INVALID_ORDER');
-    look.order = Number(input.order);
-  }
-  if (input.column !== undefined) look.column = input.column === true;
-  if (input.hidden !== undefined) look.hidden = input.hidden === true;
-  if (input.options !== undefined) {
-    const options = Array.isArray(input.options) ? input.options : String(input.options).split(',');
-    look.options = options.map((o) => cleanText(o, 80, 'INVALID_OPTIONS')).filter(Boolean).slice(0, 100);
-  }
-  return look;
-}
-
-async function saveField(kind, key, look) {
-  const all = await savedFields();
-  const section = { ...(all[kind] || {}) };
-  section[key] = { ...(section[key] || {}), ...look };
-  await db.doc('Settings/fields').set({ values: { ...all, [kind]: section } });
-  forget('setting:fields');
-}
-
-async function setField(data) {
-  kindOf(data.kind);
-  const key = cleanKey(data.key, 'UNKNOWN_FIELD');
-  const look = cleanLook(Object.fromEntries(Object.entries(data).filter(([k]) => LOOKS.includes(k))));
-  await saveField(data.kind, key, look);
-  return fieldsOf(data.kind, await allOf(data.kind));
-}
-
-async function addField(data) {
-  kindOf(data.kind);
-  const key = String(data.key || '').trim();
-  if (!FIELD_KEY.test(key) || HIDDEN_ALWAYS.includes(key) || key === 'id') throw new ApiError('INVALID_FIELD_NAME');
-  const fields = await fieldsOf(data.kind, await allOf(data.kind));
-  if (fields.some((f) => f.key === key)) throw new ApiError('FIELD_EXISTS');
-  const look = cleanLook({ group: 'Other', ...data });
-  await saveField(data.kind, key, { ...look, added: true });
-  return fieldsOf(data.kind, await allOf(data.kind));
-}
-
-async function removeField(data) {
-  kindOf(data.kind);
-  const all = await savedFields();
-  const section = { ...(all[data.kind] || {}) };
-  if (!section[data.key]?.added) throw new ApiError('NOT_AN_ADDED_FIELD');
-  delete section[data.key];
-  await db.doc('Settings/fields').set({ values: { ...all, [data.kind]: section } });
-  forget('setting:fields');
-  return fieldsOf(data.kind, await allOf(data.kind));
-}
-
 export default {
   id: 'records',
   sides: ['admin'],
@@ -788,9 +730,6 @@ export default {
       'records:archive': (caller, data) => archiveService(caller, data),
       'records:restore': (caller, data) => restore(data),
       'records:purge': (caller, data) => purge(caller, data),
-      'records:setField': (caller, data) => setField(data),
-      'records:addField': (caller, data) => addField(data),
-      'records:removeField': (caller, data) => removeField(data),
     },
   },
 };
