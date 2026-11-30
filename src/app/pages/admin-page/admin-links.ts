@@ -6,7 +6,7 @@ import { RecordKind } from '../../core/models/records';
 // Admin Profile, Analytics, then the five sections run by the editing engine
 // (plugins/records). `count` is the small number shown next to an item:
 // what is waiting there (AdminLayout.counts).
-export type NavCount = 'orders' | 'lawyers' | 'declarations';
+export type NavCount = 'orders' | 'lawyers' | 'declarations' | 'auctions';
 
 export interface NavItem {
   label: string;
@@ -21,6 +21,8 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Services', link: '/admin/services', icon: 'box', count: 'declarations' },
   { label: 'Clients', link: '/admin/clients', icon: 'users' },
   { label: 'Orders', link: '/admin/orders', icon: 'file', count: 'orders' },
+  // Order auctions: open ones and those no lawyer could take
+  { label: 'Auctions', link: '/admin/auctions', icon: 'gavel', count: 'auctions' },
   { label: 'Lawyers', link: '/admin/lawyers', icon: 'scales', count: 'lawyers' },
   { label: 'Blog', link: '/admin/blog', icon: 'edit' },
 ];

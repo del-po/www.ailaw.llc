@@ -18,6 +18,7 @@
 //      and something is due); ongoing services get the Ongoing agreement
 //   3. the confirmation email with the PDF attached
 //   4. the service's workflow, for an order of one service (startWorkflow)
+//   5. its auction, when the rules start one on placing (core/auction.js)
 // sendReceipt is used by the on-paid job.
 // ==========================================================
 
@@ -54,6 +55,7 @@ import {
 import { mail, startSteps } from '../../core/steps.js';
 import { workflowOf } from '../../core/workflow.js';
 import { agreementBlocks, agreementData, invoiceBlocks } from './agreement.js';
+import { auctionOn } from '../../core/auction.js';
 
 // ---------- After an order ----------
 
@@ -218,6 +220,7 @@ async function placeOrder(caller, data, env) {
   });
   await setupSafely(order.orderNumber, env);
   await startWorkflow(order.orderNumber, env);
+  await auctionOn('placed', order.orderNumber, env);
   return paymentInfo(order);
 }
 
@@ -295,6 +298,7 @@ const startOrder = {
     await setupSafely(order.orderNumber, ctx.env);
     // The service's own workflow, or else its plugin's steps
     await startSteps(order.orderNumber, await workflowOf(service, true), ctx.env);
+    await auctionOn('placed', order.orderNumber, ctx.env);
 
     const current = await orderByNumber(order.orderNumber);
     addPart(ctx, await orderCard(order.orderNumber));
@@ -367,6 +371,7 @@ async function adminCreateOrder(caller, data, env) {
   });
   await setupSafely(order.orderNumber, env);
   await startWorkflow(order.orderNumber, env);
+  await auctionOn('placed', order.orderNumber, env);
   // Already paid: the on-paid job sends the receipt and starts the work
   if (paid) await db.doc('Orders/' + order.orderNumber).update({ paymentStatus: 'paid', updatedAt: now() });
   return toOrder(await orderByNumber(order.orderNumber), await orderItems(order.orderNumber));

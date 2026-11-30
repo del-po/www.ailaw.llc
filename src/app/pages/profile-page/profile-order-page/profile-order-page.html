@@ -52,6 +52,10 @@
           </a>
         }
 
+        @if (!cancelled()) {
+          <app-auction-status [orderId]="o.orderId" />
+        }
+
         @if (o.tracker && !cancelled()) {
           <app-progress-tracker [progress]="o.tracker" mode="client" />
         } @else if (cancelled()) {

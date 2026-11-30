@@ -243,6 +243,14 @@ export const routes: Routes = [
                 (m) => m.WorkspaceAssignmentPage,
               ),
           },
+          // New orders to bid on (order auctions)
+          {
+            path: 'auctions',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-auctions-page/workspace-auctions-page').then(
+                (m) => m.WorkspaceAuctionsPage,
+              ),
+          },
           {
             path: 'performance',
             loadComponent: () =>
@@ -309,6 +317,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin-page/admin-order-page/admin-order-page').then(
             (m) => m.AdminOrderPage,
+          ),
+      },
+      // Order auctions: the live board and the rules
+      {
+        path: 'auctions',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-auctions-page/admin-auctions-page').then(
+            (m) => m.AdminAuctionsPage,
           ),
       },
       ...recordRoutes('orders'),

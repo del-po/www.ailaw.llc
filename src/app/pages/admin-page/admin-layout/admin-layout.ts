@@ -6,6 +6,7 @@ import { AdminRecordsService } from '../../../core/services/admin-records.servic
 import { AdminService } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { OrderService } from '../../../core/services/order.service';
+import { AuctionService } from '../../../core/services/auction.service';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import {
@@ -31,6 +32,7 @@ export class AdminLayout {
   private readonly admin = inject(AdminService);
   private readonly records = inject(AdminRecordsService);
   private readonly orders = inject(OrderService);
+  private readonly auctions = inject(AuctionService);
   private readonly router = inject(Router);
 
   // What is waiting in each section; empty until loaded (or when it failed)
@@ -93,6 +95,10 @@ export class AdminLayout {
       .then((list) =>
         set('orders', list.filter((o) => ['placed', 'in_progress'].includes(o.orderStatus)).length),
       )
+      .catch(() => undefined);
+    this.auctions
+      .board()
+      .then((b) => set('auctions', b.open.length + b.attention.length))
       .catch(() => undefined);
     this.admin
       .listLawyers()

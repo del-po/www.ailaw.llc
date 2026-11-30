@@ -1,0 +1,168 @@
+<section class="ws">
+  <header class="head">
+    <div class="head-text">
+      <div class="code" aria-hidden="true"><span class="code-tag">Workspace</span></div>
+      <h1 class="title">Auction Orders</h1>
+      <p class="lead">
+        Offer your delivery time on new orders. Each better offer starts the clock again; the best
+        offer when it runs out gets the order. With no bids, AI Law gives it automatically.
+      </p>
+    </div>
+    <button type="button" class="action" (click)="load()">Refresh</button>
+  </header>
+
+  @if (error()) {
+    <p class="message" role="alert">Auctions could not be loaded. Try Refresh.</p>
+  } @else if (!data()) {
+    <p class="empty">Loading…</p>
+  } @else {
+    @let d = data()!;
+
+    <!-- ==================== Open for bidding ==================== -->
+    <h2 class="block-title">Open for bidding · {{ d.open.length }}</h2>
+    @if (!d.open.length) {
+      <p class="empty">
+        No orders to bid on right now. When a new order comes in, it appears here and you get a
+        notification.
+      </p>
+    } @else {
+      <div class="auctions">
+        @for (a of d.open; track a.orderNumber) {
+          <article class="auction" [class.is-leading]="a.leading">
+            <div class="auction-head">
+              <span class="card-title">{{ a.service }}</span>
+              <span class="card-sub">
+                {{ a.orderNumber }} · placed {{ a.placedAt | date: 'MMM d, HH:mm' }}
+              </span>
+            </div>
+
+            @if (a.items.length > 1) {
+              <ul class="items">
+                @for (i of a.items; track $index) {
+                  <li>{{ i.name }}{{ i.quantity > 1 ? ' × ' + i.quantity : '' }}</li>
+                }
+              </ul>
+            }
+
+            <div class="clock" [attr.aria-label]="clockLabel(a)">
+              <span class="clock-label">{{
+                a.status === 'open' ? clockLabel(a) : 'Deciding'
+              }}</span>
+              <span class="clock-time">{{ clock(a) || '0:00' }}</span>
+            </div>
+
+            <dl class="facts">
+              @for (f of a.fields; track f) {
+                <div>
+                  <dt>Best {{ label(f) }}</dt>
+                  <dd>{{ value(a.best, f, a) }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Bids</dt>
+                <dd>
+                  {{ a.bidCount }} · {{ a.bidders }} {{ a.bidders === 1 ? 'lawyer' : 'lawyers' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Fee</dt>
+                <dd>{{ a.fee !== null ? (a.fee | number: '1.0-2') + ' ' + a.currency : '—' }}</dd>
+              </div>
+            </dl>
+
+            <span class="card-meta">
+              @if (a.leading) {
+                <span class="pill pill--hot">You lead</span>
+              } @else if (a.mine) {
+                <span class="pill pill--late">Outbid</span>
+              }
+              <span class="pill" [class.pill--live]="a.paid">{{
+                a.paid ? 'Paid' : 'Not paid yet'
+              }}</span>
+            </span>
+            @if (a.mine) {
+              <p class="small">Your best offer: {{ offer(a.mine, a) }}</p>
+            }
+
+            @if (a.status === 'open') {
+              <form #form class="bid" (submit)="bid(a, form, $event)">
+                @for (f of a.fields; track f) {
+                  <label class="field">
+                    <span class="field-label">{{ label(f) }} · {{ unit(f, a) }}</span>
+                    <app-shape class="field-box" name="field">
+                      <input
+                        [name]="f"
+                        type="number"
+                        inputmode="decimal"
+                        step="0.25"
+                        required
+                        [min]="limit(f, a).min"
+                        [max]="limit(f, a).max"
+                        [placeholder]="limit(f, a).min + '–' + limit(f, a).max"
+                      />
+                    </app-shape>
+                  </label>
+                }
+                <button type="submit" class="btn" [disabled]="busy() === a.orderNumber">
+                  <app-shape name="bar-notch">{{
+                    busy() === a.orderNumber ? 'Sending…' : a.mine ? 'Improve bid' : 'Bid'
+                  }}</app-shape>
+                </button>
+              </form>
+            }
+            @if (messages()[a.orderNumber]?.text; as text) {
+              <p class="message" [class.message--ok]="messages()[a.orderNumber].ok" role="status">
+                {{ text }}
+              </p>
+            }
+            @if (!a.paid) {
+              <p class="small">
+                Not paid yet: if you get it, your promised time starts once the client pays.
+              </p>
+            }
+          </article>
+        }
+      </div>
+    }
+
+    <!-- ==================== Lately ==================== -->
+    <h2 class="block-title">Your recent bids</h2>
+    @if (!d.recent.length) {
+      <p class="empty">Orders you bid on in the last two weeks appear here, with the result.</p>
+    } @else {
+      <div class="rows">
+        @for (a of d.recent; track a.orderNumber) {
+          <div class="row">
+            <div class="row-main">
+              <span class="card-title">{{ a.service }}</span>
+              <span class="card-sub">
+                {{ a.orderNumber }} · decided {{ a.decidedAt | date: 'MMM d, HH:mm' }}
+                @if (a.mine) {
+                  · your offer {{ offer(a.mine, a) }}
+                }
+              </span>
+            </div>
+            <span class="row-end">
+              @switch (a.result) {
+                @case ('won') {
+                  <span class="pill pill--hot">Won</span>
+                  @if (a.assignmentId) {
+                    <a class="action" [routerLink]="['/workspace/assignments', a.assignmentId]"
+                      >Open</a
+                    >
+                  }
+                }
+                @case ('lost') {
+                  <span class="pill">Given to another lawyer</span>
+                }
+                @default {
+                  <span class="pill">Closed</span>
+                }
+              }
+            </span>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

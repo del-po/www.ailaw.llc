@@ -540,6 +540,12 @@
     }
   </section>
 
+  <!-- ==================== Auction (who gets the order) ==================== -->
+  <section class="panel" aria-labelledby="auction">
+    <h2 id="auction" class="block-title">Auction</h2>
+    <app-admin-auction-panel [orderNumber]="orderNumber" (changed)="load()" />
+  </section>
+
   <!-- ==================== Lawyers ==================== -->
   <section class="panel" aria-labelledby="lawyers">
     <h2 id="lawyers" class="block-title">Lawyers</h2>
@@ -610,7 +616,7 @@
     @if (isOpen()) {
       <div class="controls">
         <label class="field">
-          <span class="field-label">Assign a lawyer · to reassign, remove the old one</span>
+          <span class="field-label">Assign a lawyer · a new lead takes over from the current one</span>
           <app-shape class="field-box" name="field">
             <select #lawyer>
               <option value="">Choose…</option>

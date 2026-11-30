@@ -3,11 +3,13 @@
 //   client   the website: chat, profile, checkout, orders, documents,
 //            services and blog pages
 //   lawyer   joining as a lawyer, the Workspace: assignments, case chat,
-//            documents, delivery, profile
+//            documents, delivery, profile, bidding for new orders
 //   admin    the Admin Panel and the admin chat; every change is recorded
 //            in AuditLog (core/audit.js). The panel's sections run on the
 //            editing engine (plugins/records) and Analytics (plugins/analytics)
-//   onOrderPaid  an order marked paid: receipt + its next steps
+//   onOrderPaid  an order marked paid: receipt + its next steps; a lawyer's
+//                promised time starts; the auction, when it opens on payment
+//   auctionClock every minute: decides the order auctions whose time is up
 //   daily        retries what failed (folders, agreements, emails), moves
 //                paid orders on, and reminds lawyers of deadlines due
 //                within a day
@@ -28,7 +30,8 @@ import { SECRETS, botToken, door } from '../core/door.js';
 import { loadPlugins } from '../core/loader.js';
 import { docs, refreshCompany } from '../core/records.js';
 import { advance, resumePaid } from '../core/steps.js';
-import { OPEN_STATUSES } from '../core/assignment.js';
+import { OPEN_STATUSES, startPromisedClock } from '../core/assignment.js';
+import { auctionOn, settleDue } from '../core/auction.js';
 import { notify } from '../core/notify.js';
 import { nudge, nudgeAll } from '../core/events.js';
 import accounts from '../plugins/accounts/index.js';
@@ -42,6 +45,7 @@ import fileDesk from '../plugins/file-desk/index.js';
 import orderDesk from '../plugins/order-desk/index.js';
 import systemDesk from '../plugins/system-desk/index.js';
 import assignments from '../plugins/assignments/index.js';
+import auctions from '../plugins/auctions/index.js';
 import blog from '../plugins/blog/index.js';
 import catalogue from '../plugins/catalogue/index.js';
 import content from '../plugins/content/index.js';
@@ -56,8 +60,8 @@ import declarations, { handleUpdate } from '../plugins/small-business-declaratio
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
 import taskDesk from '../plugins/task-desk/index.js';
 
-const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications];
-const LAWYER = [lawyerVerification, assignments, lawyerProfile, notifications];
+const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications, auctions];
+const LAWYER = [lawyerVerification, assignments, auctions, lawyerProfile, notifications];
 const ADMIN = [
   accounts,
   catalogue,
@@ -78,6 +82,7 @@ const ADMIN = [
   records,
   analytics,
   notifications,
+  auctions,
 ];
 
 export const client = door('client', CLIENT);
@@ -128,6 +133,36 @@ export const onOrderPaid = onDocumentUpdated(
       await advance(after.orderNumber, env);
     } catch (err) {
       await log('advance ' + after.orderNumber, err);
+    }
+    // A lawyer who won it while unpaid: their promised time starts now
+    try {
+      await startPromisedClock(after.orderNumber, changes.paidAt || after.paidAt?.toDate?.() || new Date());
+    } catch (err) {
+      await log('promised clock ' + after.orderNumber, err);
+    }
+    await auctionOn('paid', after.orderNumber, env);
+  },
+);
+
+// ---------- Order auctions ----------
+
+// Decides every auction whose time is up (core/auction.js). Pages showing
+// auctions do the same as they read them; this covers the time nobody looks.
+export const auctionClock = onSchedule(
+  {
+    schedule: 'every 1 minutes',
+    timeZone: 'Asia/Tbilisi',
+    region: 'europe-west1',
+    secrets: Object.values(SECRETS),
+    timeoutSeconds: 120,
+  },
+  async () => {
+    try {
+      const env = jobEnvironment();
+      await refreshCompany();
+      await settleDue(env);
+    } catch (err) {
+      await log('auctionClock', err);
     }
   },
 );

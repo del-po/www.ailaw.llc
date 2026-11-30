@@ -8,6 +8,7 @@ import { DocumentFile, FolderView } from '../../../core/models/document';
 import { BankTransfer } from '../../../shared/components/bank-transfer/bank-transfer';
 import { ProgressTracker } from '../../../shared/components/progress-tracker/progress-tracker';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { AuctionStatus } from '../../../shared/components/auction-status/auction-status';
 
 type Tab = 'progress' | 'payment' | 'documents' | 'messages';
 
@@ -35,7 +36,16 @@ interface Message {
 // The open tab lives in the address (?tab=…), so links and Back work.
 @Component({
   selector: 'app-profile-order-page',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, BankTransfer, ProgressTracker, Shape],
+  imports: [
+    RouterLink,
+    DatePipe,
+    DecimalPipe,
+    NgTemplateOutlet,
+    BankTransfer,
+    ProgressTracker,
+    Shape,
+    AuctionStatus,
+  ],
   templateUrl: './profile-order-page.html',
   styleUrl: './profile-order-page.scss',
 })

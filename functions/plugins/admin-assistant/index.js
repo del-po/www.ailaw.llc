@@ -198,7 +198,8 @@ const orderTools = {
     },
   ),
   order_assign_lawyer: tool(
-    'Proposes giving an open order to a lawyer (lawyerId LW-… from lawyers_list) as lead or reviewer; the lawyer is emailed.' +
+    'Proposes giving an open order to a lawyer (lawyerId LW-… from lawyers_list) as lead or reviewer; the lawyer is emailed. ' +
+      'A new lead takes over: the lead before is taken off, an open auction ends, and the client is told.' +
       CHANGE,
     { order: str('order number AIL-…'), lawyerId: str('LW-…'), role: { type: 'string', enum: ['lead', 'reviewer'] } },
     ['order', 'lawyerId'],

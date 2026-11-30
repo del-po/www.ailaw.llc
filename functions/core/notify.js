@@ -29,6 +29,12 @@ export const TYPES = Object.freeze({
   'assignment.approved': { audience: 'lawyer', label: 'Submission updates', email: false, telegram: false },
   'assignment.closed': { audience: 'lawyer', label: 'Closed assignments', email: true, telegram: false },
   'payment.paid': { audience: 'lawyer', label: 'Payments', email: true, telegram: false },
+  // Order auctions (core/auction.js)
+  'auction.new': { audience: 'lawyer', label: 'New orders to bid on', email: true, telegram: true },
+  'auction.outbid': { audience: 'lawyer', label: 'Outbid on an order', email: false, telegram: true },
+  'auction.closed': { audience: 'lawyer', label: 'Orders given to another lawyer', email: true, telegram: false },
+  'auction.attention': { audience: 'admin', label: 'Orders no lawyer could take', email: true, telegram: false },
+  'order.assigned': { audience: 'client', label: 'A lawyer assigned to your order', email: true, telegram: false },
   'order.step': { audience: 'client', label: 'Steps completed on your orders', email: false, telegram: false },
   'order.update': { audience: 'client', label: 'Updates on your orders', email: true, telegram: false },
   'order.blocked': { audience: 'client', label: 'Orders on hold', email: true, telegram: false },

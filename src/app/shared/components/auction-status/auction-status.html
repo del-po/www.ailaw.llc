@@ -1,0 +1,52 @@
+@if (a(); as a) {
+  @if (choosing()) {
+    <section class="box is-live" aria-labelledby="auction-title">
+      <div class="top">
+        <h3 id="auction-title" class="title">Choosing your lawyer</h3>
+        @if (bidding() && clock()) {
+          <span class="clock">
+            <span class="clock-label">Decided in</span>
+            <span class="clock-time">{{ clock() }}</span>
+          </span>
+        }
+      </div>
+      @if (bidding() && a.bidders) {
+        <p class="text">
+          {{ a.bidders }} {{ a.bidders === 1 ? 'lawyer is' : 'lawyers are' }} competing for your
+          order.
+          @if (a.best) {
+            The best offer so far: delivery in <strong>{{ hoursText(a.best.hours) }}</strong>.
+          }
+        </p>
+      } @else {
+        <p class="text">Our lawyers are making their offers. The best one gets your order.</p>
+      }
+      @if (a.bids.length) {
+        <ul class="offers">
+          @for (b of a.bids; track $index) {
+            <li class="offer" [class.is-best]="b.status === 'leading'">
+              <span>{{ b.lawyer }}</span>
+              <span class="mono">{{ hoursText(b.hours) }}</span>
+              <span class="mono muted">{{ b.placedAt | date: 'HH:mm:ss' }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  } @else if (a.status === 'assigned' && a.winner) {
+    <section class="box" aria-labelledby="auction-title">
+      <h3 id="auction-title" class="title">Your lawyer</h3>
+      <p class="text">
+        Your order has been assigned to <strong>{{ a.winner.lawyer }}</strong>.
+        @if (a.winner.dueAt) {
+          Promised delivery by <strong>{{ a.winner.dueAt | date: 'MMM d, HH:mm' }}</strong>.
+        } @else if (a.winner.hours) {
+          Promised delivery within <strong>{{ hoursText(a.winner.hours) }}</strong> of your payment.
+        }
+      </p>
+      @if (a.bidders > 1) {
+        <p class="muted small">Chosen from {{ a.bidders }} lawyers’ offers.</p>
+      }
+    </section>
+  }
+}

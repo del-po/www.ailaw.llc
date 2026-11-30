@@ -1,4 +1,4 @@
-import { Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Component, PLATFORM_ID, computed, inject, signal, viewChild } from '@angular/core';
 import {
   DatePipe,
   DecimalPipe,
@@ -32,6 +32,7 @@ import { ProgressTracker } from '../../../shared/components/progress-tracker/pro
 import { ProgressAction } from '../../../core/models/progress';
 import { actionLabel, shown } from '../admin-audit';
 import { adminErrorMessage } from '../admin-links';
+import { AdminAuctionPanel } from '../admin-auction-panel/admin-auction-panel';
 
 // Which form is open under a step
 type StepForm = 'complete' | 'correct' | 'sendBack' | 'edit';
@@ -58,7 +59,16 @@ export const CAPABILITY_LABELS: Record<string, string> = {
 // documents and history, with everything the admin can do to it
 @Component({
   selector: 'app-admin-order-page',
-  imports: [DatePipe, DecimalPipe, KeyValuePipe, NgTemplateOutlet, RouterLink, Shape, ProgressTracker],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    KeyValuePipe,
+    NgTemplateOutlet,
+    RouterLink,
+    Shape,
+    ProgressTracker,
+    AdminAuctionPanel,
+  ],
   templateUrl: './admin-order-page.html',
   styleUrl: './admin-order-page.scss',
 })
@@ -82,6 +92,8 @@ export class AdminOrderPage {
   protected readonly keepOrder = () => 0;
 
   protected readonly w = signal<OrderWorkspace | null>(null);
+  // The auction shows who has the order: it follows the Lawyers buttons
+  private readonly auction = viewChild(AdminAuctionPanel);
   protected readonly lawyers = signal<AdminLawyer[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -343,17 +355,18 @@ export class AdminOrderPage {
 
   // ---------- Lawyers ----------
 
-  protected assign(lawyerId: string, role: string): Promise<boolean> {
-    if (!lawyerId) return Promise.resolve(false);
-    return this.run(
-      () =>
-        this.admin.assignLawyer(
-          this.orderNumber,
-          lawyerId,
-          role === 'reviewer' ? 'reviewer' : 'lead',
-        ),
-      'Lawyer assigned and emailed.',
+  protected async assign(lawyerId: string, role: string): Promise<boolean> {
+    if (!lawyerId) return false;
+    const lead = role !== 'reviewer';
+    if (lead && this.w()?.assignments.some((a) => a.role === 'lead' && a.status !== 'cancelled')) {
+      if (!confirm('The lead lawyer now will be taken off the order and told. Go on?')) return false;
+    }
+    const done = await this.run(
+      () => this.admin.assignLawyer(this.orderNumber, lawyerId, lead ? 'lead' : 'reviewer'),
+      lead ? 'Lawyer assigned. The lawyer and the client have been told.' : 'Reviewer assigned and emailed.',
     );
+    this.auction()?.reload();
+    return done;
   }
 
   // The progress tracker: put a step on hold, resume it, or add an update
