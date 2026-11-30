@@ -11,9 +11,12 @@
 //     waits, finished, for the payment: the on-paid job completes it)
 //   - an ongoing order (its service repeats monthly: Services.cycle =
 //     'monthly') starts the next month's copy of the same steps, once that
-//     month has come; it never completes by itself
+//     month can be worked on; it never completes by itself
 // An ongoing order keeps its steps template (order.workflow) and gets one
 // set of steps per month (step.cycle = 'yyyy-MM', ids 'yyyy-MM-01' …).
+// The month is the one the work is about, which is always last month (Tbilisi
+// time): in November the steps are for October, as the client reports
+// October's income and AI Law files October's declaration.
 //
 // Step statuses: waiting → active → done; also
 //   review   a lawyer's result waiting for AI Law's approval (config.needsApproval)
@@ -59,13 +62,33 @@ function nextMonth(month) {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 
-// The first month an ongoing order works on: the month it was placed, or
-// last month for an order placed earlier (its steps were added later)
-function firstMonth(order) {
-  const placed = monthOf(order.createdAt?.toDate?.() || order.createdAt || now());
-  const [y, m] = monthOf(now()).split('-').map(Number);
-  const last = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-  return placed > last ? placed : last;
+// The month that can be worked on now: last month (Tbilisi time)
+export function workMonth(date = now()) {
+  const [y, m] = monthOf(date).split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+// The first month an ongoing order works on: the month it can work on now
+const firstMonth = () => workMonth();
+
+// Orders started before the steps followed last month have their current
+// month's steps a month ahead (e.g. November while the client reports
+// October): they move back to the month that can be worked on, keeping
+// what is already done
+async function realign(orderNumber, steps) {
+  const cycle = steps[0]?.cycle;
+  const month = workMonth();
+  if (!cycle || cycle <= month) return steps;
+  const all = await orderSteps(orderNumber, { allCycles: true });
+  if (all.some((s) => s.cycle === month)) return steps;
+  const batch = db.batch();
+  for (const s of steps) {
+    const { id, ...data } = s;
+    batch.set(db.doc(`Orders/${orderNumber}/Steps/${month}-${pad(s.stepNo)}`), { ...data, cycle: month, updatedAt: now() });
+    batch.delete(db.doc(`Orders/${orderNumber}/Steps/${id}`));
+  }
+  await batch.commit();
+  return orderSteps(orderNumber);
 }
 
 // Copies the service's steps into the order, then runs them. cycle: the
@@ -76,7 +99,7 @@ export async function startSteps(orderNumber, steps, env, cycle = '') {
   if (!order) return;
   const service = order.serviceId ? await serviceBySlug(order.serviceId) : null;
   const monthly = order.cycle === 'monthly' || service?.cycle === 'monthly';
-  const month = monthly ? cycle || firstMonth(order) : '';
+  const month = monthly ? cycle || firstMonth() : '';
   const template = steps
     .slice()
     .sort((a, b) => a.stepNo - b.stepNo)
@@ -121,8 +144,9 @@ export async function advance(orderNumber, env) {
 async function run(orderNumber, env) {
   const order = await orderByNumber(orderNumber);
   if (!order || order.orderStatus === 'cancelled') return;
-  const steps = await orderSteps(orderNumber);
+  let steps = await orderSteps(orderNumber);
   if (!steps.length) return;
+  if (order.cycle === 'monthly') steps = await realign(orderNumber, steps);
   const stepRef = (s) => db.doc(`Orders/${orderNumber}/Steps/${s.id}`);
 
   for (const step of steps) {
@@ -158,6 +182,14 @@ async function run(orderNumber, env) {
     await stepRef(step).update({ status: 'done', result: String(result), error: '', ...started(step), completedAt: now(), updatedAt: now() });
     step.status = 'done';
     step.result = String(result);
+  }
+
+  // An ongoing order: the next month's steps, once that month can be worked
+  // on (the daily job checks again until then); it never completes by itself
+  if (order.cycle === 'monthly') {
+    const next = nextMonth(steps[0]?.cycle || workMonth());
+    if (next <= workMonth() && order.workflow?.length) await startSteps(orderNumber, order.workflow, env, next);
+    return;
   }
 
   await db.doc('Orders/' + orderNumber).update({

@@ -535,6 +535,11 @@ export class AdminService {
     return this.call('declarations:deliver', { key, month, file: file ?? null });
   }
 
+  // Reminds the client now to report last month's income
+  remindDeclaration(key: string): Promise<{ month: string; sentVia: string }> {
+    return this.call('declarations:remind', { key });
+  }
+
   // Called with nothing, it only reads the settings
   declarationSettings(changes: Partial<DeclarationSettings> = {}): Promise<DeclarationSettings> {
     return this.call('declarations:settings', changes);

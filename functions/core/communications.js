@@ -49,6 +49,9 @@ export const TYPES = Object.freeze({
   'order.update': { audience: 'client', label: 'Updates on your orders', email: true, telegram: false },
   'order.blocked': { audience: 'client', label: 'Orders on hold', email: true, telegram: false },
   'declaration.delivered': { audience: 'client', label: 'Your 1% declarations', email: true, telegram: true },
+  'declaration.reminder': { audience: 'client', label: 'Reminders to report income', email: true, telegram: true },
+  'declaration.missing': { audience: 'lawyer', label: '1% clients who have not reported income', email: true, telegram: true },
+  'declaration.missing.admin': { audience: 'admin', label: '1% clients with no lawyer who have not reported income', email: true, telegram: false },
   'general': { audience: 'client', label: 'Messages from AI Law', email: true, telegram: true },
 });
 
@@ -57,7 +60,8 @@ export const TYPES = Object.freeze({
 // Each channel: what it carries, and send(contact, message, env) → true when
 // sent, false when it can't reach this contact (no address, not connected).
 // message: { title, body, link, files: [{ name, content (Buffer), type }],
-//            emailSubject?, emailText?, telegramText? (HTML) }
+//            emailSubject?, emailText?, telegramText? (HTML),
+//            telegramKeyboard? (buttons under a text, the bot's own) }
 export const CHANNELS = {
   email: {
     label: 'Email',
@@ -89,7 +93,7 @@ export const CHANNELS = {
       const text = m.telegramText || [m.title, m.body, m.link].filter(Boolean).join('\n\n');
       const files = m.files || [];
       if (!files.length) {
-        await sendMessage(env.telegramToken, contact.telegramChatId, text, null, html);
+        await sendMessage(env.telegramToken, contact.telegramChatId, text, m.telegramKeyboard || null, html);
         return true;
       }
       // The text goes with the first document
@@ -202,7 +206,7 @@ export function cleanSettings(audience, input) {
 
 // n = { audience, to (recipient's id), type, title, body?, link?,
 //       files?: [{ name, content (Buffer), type }], serviceId?,
-//       emailSubject?, emailText?, telegramText?,
+//       emailSubject?, emailText?, telegramText?, telegramKeyboard?,
 //       contact?: { email, telegramChatId }   fills in what the record lacks
 //       only?: { email, telegramChatId }      sends only there (e.g. tests),
 //                                             without a website entry }

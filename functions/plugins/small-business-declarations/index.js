@@ -66,6 +66,8 @@ import { sendMessage } from './telegram-api.js';
 import './events.js';
 
 export { handleUpdate } from './telegram.js';
+export { dailyReminders } from './reminders.js';
+import { remindNow } from './reminders.js';
 
 // ---------- Shapes for the website ----------
 
@@ -82,6 +84,9 @@ function toMonth(m) {
     declarationFile: m.declarationFile || '',
     deliveredAt: iso(m.deliveredAt),
     deliveredVia: m.deliveredVia || '',
+    remindedOn: m.remindedOn || [],
+    lastRemindedAt: iso(m.lastRemindedAt),
+    lawyerToldAt: iso(m.lawyerToldAt),
   };
 }
 
@@ -355,13 +360,20 @@ async function verifyPending(data, env) {
   return toClient(client);
 }
 
-const EDITABLE = ['sending', 'feePerDeclaration', 'bankAccount', 'testTelegramId', 'testEmail', 'notifyEmail'];
+const EDITABLE = ['sending', 'feePerDeclaration', 'bankAccount', 'testTelegramId', 'testEmail', 'notifyEmail', 'reminders', 'reminderFrom', 'reminderTo', 'lawyerDay'];
 
 async function updateSettings(data) {
   const changes = {};
   for (const key of EDITABLE) if (data[key] !== undefined) changes[key] = data[key];
   if (changes.sending !== undefined && !['test', 'live'].includes(changes.sending)) throw new ApiError('INVALID_REQUEST');
   if (changes.feePerDeclaration !== undefined) changes.feePerDeclaration = Number(changes.feePerDeclaration);
+  if (changes.reminders !== undefined) changes.reminders = changes.reminders !== false;
+  for (const k of ['reminderFrom', 'reminderTo', 'lawyerDay']) {
+    if (changes[k] === undefined) continue;
+    const day = Math.round(Number(changes[k]));
+    if (!(day >= 1 && day <= 28)) throw new ApiError('INVALID_DAY');
+    changes[k] = day;
+  }
   if (Object.keys(changes).length) await TOOL.set({ ...changes, updatedAt: now() }, { merge: true });
   const cfg = await settings();
   return Object.fromEntries(EDITABLE.map((k) => [k, cfg[k]]));
@@ -713,6 +725,7 @@ export default {
       'declarations:deliver': (caller, data, env) =>
         deliver(String(data.key || ''), String(data.month || ''), data.file || null, env),
       'declarations:settings': (caller, data) => updateSettings(data),
+      'declarations:remind': (caller, data, env) => remindNow(data.key, env),
     },
   },
   tools: {

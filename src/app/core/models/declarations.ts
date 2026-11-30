@@ -11,6 +11,9 @@ export interface DeclarationMonth {
   declarationFile: string;
   deliveredAt: string;
   deliveredVia: string;
+  remindedOn: string[]; // days a reminder went out, yyyy-MM-dd
+  lastRemindedAt: string;
+  lawyerToldAt: string;
 }
 
 export interface DeclarationClient {
@@ -45,6 +48,11 @@ export interface DeclarationSettings {
   testTelegramId: string;
   testEmail: string;
   notifyEmail: string;
+  // Income reminders: daily from reminderFrom to reminderTo, lawyer on lawyerDay
+  reminders: boolean;
+  reminderFrom: number;
+  reminderTo: number;
+  lawyerDay: number;
 }
 
 export interface DeliveryResult {

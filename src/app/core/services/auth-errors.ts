@@ -58,6 +58,10 @@ const MESSAGES: Record<string, string> = {
   NO_EMAIL:
     'This client is set to get declarations by email but has no email. Add it, or switch them to Telegram.',
   NO_TELEGRAM_BOT: 'No Telegram bot is connected.',
+  MISSING_EMAIL: 'Enter the client’s email: their login and welcome email go there.',
+  CLIENT_EXISTS: 'A client with this email already exists.',
+  ALREADY_REPORTED: 'This client has already reported income for this month.',
+  INVALID_DAY: 'A reminder day is a number from 1 to 28.',
   CHANNEL_OFF: 'This channel is switched off right now.',
   NOT_DELIVERED: 'The declaration could not be sent by any channel. Check the client\'s email and Telegram.',
   ALREADY_ON_LIST: 'This client is already on the 1% list.',

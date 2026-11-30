@@ -256,6 +256,17 @@
                     }}{{ om.reportedAt ? ', ' + (om.reportedAt | date: 'MMM d, HH:mm') : '' }}
                   } @else {
                     No income reported for {{ monthName(month()) }}.
+                    @if (om?.remindedOn?.length) {
+                      Reminded {{ om!.remindedOn.length }}×, last
+                      {{ om!.lastRemindedAt | date: 'MMM d, HH:mm' }}{{
+                        om!.lawyerToldAt ? '; lawyer told' : ''
+                      }}.
+                    }
+                    @if (month() === reportingMonth() && oc.status === 'active') {
+                      <button type="button" class="action" [disabled]="busy()" (click)="remind(oc)">
+                        Send reminder
+                      </button>
+                    }
                   }
                   @if (om?.deliveredAt) {
                     <br />Delivered {{ om!.deliveredAt | date: 'MMM d, HH:mm' }} by
@@ -493,6 +504,33 @@
             <span class="field-label">Test email</span>
             <app-shape class="field-box" name="field">
               <input name="testEmail" type="email" [value]="s.testEmail" />
+            </app-shape>
+          </label>
+          <label class="field">
+            <span class="field-label">Income reminders</span>
+            <app-shape class="field-box" name="field">
+              <select name="reminders">
+                <option value="on" [selected]="s.reminders !== false">On: daily until reported</option>
+                <option value="off" [selected]="s.reminders === false">Off</option>
+              </select>
+            </app-shape>
+          </label>
+          <label class="field">
+            <span class="field-label">Remind from day</span>
+            <app-shape class="field-box" name="field">
+              <input name="reminderFrom" type="number" min="1" max="28" [value]="s.reminderFrom" />
+            </app-shape>
+          </label>
+          <label class="field">
+            <span class="field-label">Until day (deadline)</span>
+            <app-shape class="field-box" name="field">
+              <input name="reminderTo" type="number" min="1" max="28" [value]="s.reminderTo" />
+            </app-shape>
+          </label>
+          <label class="field">
+            <span class="field-label">Tell the lawyer on day</span>
+            <app-shape class="field-box" name="field">
+              <input name="lawyerDay" type="number" min="1" max="28" [value]="s.lawyerDay" />
             </app-shape>
           </label>
           <label class="field wide">

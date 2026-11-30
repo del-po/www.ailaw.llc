@@ -57,7 +57,7 @@ import myOrders from '../plugins/my-orders/index.js';
 import notifications from '../plugins/notifications/index.js';
 import records from '../plugins/records/index.js';
 import ordering, { sendReceipt, setupOrder } from '../plugins/ordering/index.js';
-import declarations, { handleUpdate } from '../plugins/small-business-declarations/index.js';
+import declarations, { dailyReminders, handleUpdate } from '../plugins/small-business-declarations/index.js';
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
 import taskDesk from '../plugins/task-desk/index.js';
 
@@ -254,6 +254,30 @@ async function remindDeadlines(orders, env) {
     }
   }
 }
+
+// ---------- 1% declarations: income reminders ----------
+
+// From the 1st to the 15th: clients who haven't reported last month's
+// income get a daily reminder; their lawyer hears on the 13th
+// (plugins/small-business-declarations/reminders.js)
+export const declarationReminders = onSchedule(
+  {
+    schedule: 'every day 10:00',
+    timeZone: 'Asia/Tbilisi',
+    region: 'europe-west1',
+    secrets: Object.values(SECRETS),
+    timeoutSeconds: 540,
+  },
+  async () => {
+    try {
+      await refreshCompany();
+      const result = await dailyReminders(jobEnvironment());
+      console.log('declaration reminders', result);
+    } catch (err) {
+      await log('declarationReminders', err);
+    }
+  },
+);
 
 // ---------- 1% declarations Telegram bot ----------
 

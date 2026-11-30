@@ -292,6 +292,14 @@ export class AdminDeclarationsPage {
     });
   }
 
+  protected async remind(client: DeclarationClient): Promise<void> {
+    await this.run('', async () => {
+      const result = await this.admin.remindDeclaration(client.key);
+      this.notice.set(`Reminder sent to ${client.name} by ${result.sentVia}.`);
+      await this.load();
+    });
+  }
+
   protected async saveDebt(client: DeclarationClient, value: string): Promise<void> {
     const amount = Number(value || 0);
     if (!(amount >= 0)) {
@@ -423,6 +431,10 @@ export class AdminDeclarationsPage {
           testTelegramId: field('testTelegramId'),
           testEmail: field('testEmail'),
           notifyEmail: field('notifyEmail'),
+          reminders: field('reminders') === 'on',
+          reminderFrom: Number(field('reminderFrom')),
+          reminderTo: Number(field('reminderTo')),
+          lawyerDay: Number(field('lawyerDay')),
         }),
       );
     });

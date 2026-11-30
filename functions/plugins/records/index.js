@@ -34,6 +34,7 @@
 // Admins are not clients: they have a collection of their own (plugins/admins).
 // ==========================================================
 
+import { unenrol } from '../small-business-declarations/data.js';
 import { getAuth } from 'firebase-admin/auth';
 import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugify, toDate, validEmail } from '../../core/app.js';
 import { lawyerFolder, makeFolder, registrationFolder, removeFolder, serviceFolder } from '../../core/files.js';
@@ -42,6 +43,7 @@ import { docs, forget, recordPrice, setting } from '../../core/records.js';
 import { lawyerAuth } from '../../core/guard.js';
 import { clientFolder } from '../accounts/index.js';
 import { activateLawyer } from '../lawyer-verification/index.js';
+import { notify } from '../../core/communications.js';
 
 // ---------- The sections ----------
 
@@ -506,6 +508,65 @@ async function afterChange(kind, before, changes, caller) {
   }
 }
 
+// ---------- Clients added by the admin ----------
+
+// Their website login (the clients' own, not the lawyers' or admins'):
+// an existing one with this email is used if no client record has it
+async function clientLogin(email, name) {
+  const auth = getAuth();
+  try {
+    const user = await auth.getUserByEmail(email);
+    const linked = await db.collection('Clients').where('userId', '==', user.uid).limit(1).get();
+    if (!linked.empty) throw new ApiError('CLIENT_EXISTS');
+    if (!user.emailVerified) await auth.updateUser(user.uid, { emailVerified: true });
+    return user;
+  } catch (err) {
+    if (err?.code !== 'auth/user-not-found') throw err;
+    // AI Law added them to this address: no confirmation needed
+    return auth.createUser({ email, displayName: name, emailVerified: true });
+  }
+}
+
+// The welcome email: a link to set their password, then the login page
+async function welcomeClient(c, env) {
+  const login = `${env.origin}/login`;
+  let link;
+  try {
+    link = await getAuth().generatePasswordResetLink(c.email, { url: login });
+  } catch (err) {
+    if (err?.code !== 'auth/unauthorized-continue-uri') throw err;
+    link = await getAuth().generatePasswordResetLink(c.email);
+  }
+  const first = c.firstName || c.displayName;
+  await notify(
+    {
+      audience: 'client',
+      to: c.id,
+      type: 'general',
+      title: 'Welcome to AI Law',
+      body: 'Your AI Law account is ready.',
+      link: login,
+      emailSubject: 'Welcome to AI Law — your account is ready',
+      emailText: [
+        `Dear ${first},`,
+        '',
+        'AI Law has created an account for you on www.ailaw.llc.',
+        '',
+        'Set your password with this link:',
+        link,
+        '',
+        `Then log in at ${login} with ${c.email} and that password.`,
+        'You can also log in with Google if this email is a Google account.',
+        '',
+        `Your client ID: ${c.id}`,
+        '',
+        'AI Law LLC · www.ailaw.llc',
+      ].join('\n'),
+    },
+    env,
+  );
+}
+
 async function create(caller, data, env) {
   const kind = data.kind;
   const k = kindOf(kind);
@@ -528,11 +589,28 @@ async function create(caller, data, env) {
     id = slugify(values.title);
     base = { slug: id, status: 'draft', author: caller.name || '', views: 0, body: '' };
   } else if (kind === 'clients') {
+    // Added by the admin: a user straight away, with a login (no email
+    // confirmation), a folder, and a welcome email to set their password
     const name = values.displayName || [values.firstName, values.lastName].filter(Boolean).join(' ');
     if (!name) throw new ApiError('MISSING_NAME');
+    const email = String(values.email || '').trim().toLowerCase();
+    if (!validEmail(email)) throw new ApiError('MISSING_EMAIL');
+    if (records.some((c) => String(c.email || '').toLowerCase() === email)) throw new ApiError('CLIENT_EXISTS');
     id = await newCode('ID', 'Clients');
-    base = { clientId: id, displayName: name, type: 'guest', status: 'active', role: 'client', userId: '' };
-    base.folder = await makeFolder(clientFolder(id, name, 'guest'));
+    const user = await clientLogin(email, name);
+    values.email = email;
+    base = {
+      clientId: id,
+      displayName: name,
+      type: 'user',
+      status: 'active',
+      role: 'client',
+      userId: user.uid,
+      providers: ['password'],
+      emailVerified: true,
+      addedBy: caller.email || 'admin',
+    };
+    base.folder = await makeFolder(clientFolder(id, name, 'user'));
   } else if (kind === 'lawyers') {
     if (!values.firstName || !values.lastName || !values.email) throw new ApiError('MISSING_NAME_OR_EMAIL');
     id = await newCode('LW', 'Staff');
@@ -553,6 +631,9 @@ async function create(caller, data, env) {
   }
   if (kind === 'lawyers') {
     await activateLawyer({ id, ...base, ...values }, env);
+  }
+  if (kind === 'clients') {
+    await welcomeClient({ id, ...base, ...values }, env);
   }
   return get({ kind, id });
 }
@@ -585,12 +666,9 @@ async function purgeOrder(data) {
     await removeFolder(r.internalFolder);
   }
 
-  // A declarations client enrolled by this order keeps its months, not the link
-  const enrolled = await db
-    .collection('ServiceTools/SmallBusinessDeclarations/Clients')
-    .where('orderNumber', '==', r.id)
-    .get();
-  for (const d of enrolled.docs) await d.ref.update({ orderNumber: '', updatedAt: now() });
+  // A 1% declarations client this order put on the list comes off it (with
+  // their months); one who was on the list before stays, only unlinked
+  await unenrol(r);
 
   await forgetAudit(r.id);
 

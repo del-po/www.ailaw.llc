@@ -38,6 +38,12 @@ const DEFAULTS = {
   testRegistrationId: '000000000',
   // Who hears about new registrations
   notifyEmail: 'gochaokreshidze@gmail.com',
+  // Income reminders (reminders.js): daily from reminderFrom to reminderTo
+  // until reported; the lawyer hears on lawyerDay
+  reminders: true,
+  reminderFrom: 1,
+  reminderTo: 15,
+  lawyerDay: 13,
 };
 
 export async function settings() {
@@ -199,7 +205,7 @@ export async function verify(key) {
     });
     await makeFolder(`${folder}/${FOLDER}`);
   }
-  const changes = { clientId, status: 'active', serviceStart: client.serviceStart || formatDate(now(), 'yyyy-MM'), updatedAt: now() };
+  const changes = { clientId, status: 'active', serviceStart: client.serviceStart || reportingMonth(), updatedAt: now() };
   await clientRef(client.id).update(changes);
   return { ...client, ...changes };
 }
@@ -247,7 +253,7 @@ export async function addClient(input) {
   const telegramId = cleanText(input.telegramId ?? '', 20);
   if (telegramId && !/^-?\d+$/.test(telegramId)) throw new ApiError('INVALID_TELEGRAM_ID');
   const email = cleanText(input.email ?? '', 200).toLowerCase();
-  const start = String(input.serviceStart || formatDate(now(), 'yyyy-MM'));
+  const start = String(input.serviceStart || reportingMonth());
   checkMonth(start);
   const deliveryMethod = input.deliveryMethod === 'email' ? 'email' : 'telegram';
 
@@ -308,13 +314,39 @@ export async function deleteClient(key, files) {
   return { deleted: client.id, months: monthsSnap.size, files: !!files };
 }
 
+// An order deleted by AI Law: a client it put on the list comes off again,
+// with their months and declaration files, as if it was never ordered; a
+// client who was on the list before the order stays, only unlinked.
+// → how many were taken off
+export async function unenrol(order) {
+  const linked = await TOOL.collection('Clients').where('orderNumber', '==', order.id || order.orderNumber).get();
+  const placed = +(order.createdAt?.toDate?.() || order.createdAt || 0);
+  let removed = 0;
+  for (const d of linked.docs) {
+    const c = d.data();
+    // Older entries have no createdByOrder: made by the order if made after it
+    const made = c.createdByOrder
+      ? c.createdByOrder === (order.id || order.orderNumber)
+      : placed && +(c.createdAt?.toDate?.() || 0) >= placed;
+    if (made) {
+      await deleteClient(d.id, true);
+      removed++;
+    } else {
+      await d.ref.update({ orderNumber: '', updatedAt: now() });
+    }
+  }
+  return removed;
+}
+
 // ---------- Enrolling from an order ----------
 
 // A signed-in client ordered the service: they go on the list at once,
 // active, with no verification and no wait for payment. Ordering again
 // after ending the service starts it again on the same record.
 export async function enrol(order, client, details = {}) {
-  const month = formatDate(now(), 'yyyy-MM');
+  // The first month covered: the one the client reports now (last month),
+  // the same month the order's steps work on (core/steps.js)
+  const month = reportingMonth();
   const registrationId = String(details.registrationId || '').replace(/\s+/g, '');
   const existing = await findClient({ clientId: client.id });
   // The same registration ID on another client's record is never joined
@@ -343,6 +375,8 @@ export async function enrol(order, client, details = {}) {
     endedAt: null,
     outstandingDebt: 0,
     orderNumber: order.orderNumber,
+    // Put on the list by this order: deleting the order takes them off again
+    createdByOrder: order.orderNumber,
     duplicateOf,
     createdAt: now(),
   };
