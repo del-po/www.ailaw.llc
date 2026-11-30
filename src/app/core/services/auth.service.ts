@@ -43,9 +43,7 @@ export class AuthService {
   readonly isStaff = computed(() => this.staffClaim() && this.portal() === 'lawyer');
   // A lawyer session: the Workspace is their whole site
   readonly lawyerOnly = computed(() => this.isStaff());
-  readonly isAdmin = computed(
-    () => this.portal() === 'admin' && this.profile()?.Role === 'admin',
-  );
+  readonly isAdmin = computed(() => this.portal() === 'admin' && this.profile()?.Role === 'admin');
   readonly lawyerId = signal<string | null>(null);
 
   // False until Firebase has said whether someone is signed in
@@ -146,7 +144,8 @@ export class AuthService {
       // Admins are clients first: the record is made or refreshed as usual
       await this.syncProfile({}, true);
       const profile = this.profile();
-      if (profile?.Role !== 'admin' || profile.Status !== 'active') return this.refuse('NOT_AN_ADMIN');
+      if (profile?.Role !== 'admin' || profile.Status !== 'active')
+        return this.refuse('NOT_AN_ADMIN');
     } else {
       await this.syncProfile();
       // A lawyer-only login has no client side
@@ -202,6 +201,7 @@ export class AuthService {
     if (!user) return false;
 
     await reload(user);
+    await user.getIdToken(true);
     // reload() updates the same object, so the signal is told it changed
     this.user.set(null);
     this.user.set(user);
