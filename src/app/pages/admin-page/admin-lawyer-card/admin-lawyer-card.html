@@ -1,0 +1,72 @@
+@let l = lawyer();
+
+<article class="lawyer glass">
+  <app-stepped-frame class="glass-frame" scale="0.6" />
+
+  <!-- ---------- Code and the availability light ---------- -->
+  <div class="top">
+    <app-shape class="code-tag" name="tab"><span>{{ l.id }}</span></app-shape>
+    <span class="light" [class.is-on]="available()" [attr.title]="available() ? 'Can take an order now' : 'Can’t take an order now'">
+      <span class="dot" aria-hidden="true"></span>
+      {{ available() ? 'Available' : 'Unavailable' }}
+    </span>
+  </div>
+
+  <div class="body">
+    <!-- ---------- Photo ---------- -->
+    <app-shape class="photo" name="square-cut" front>
+      @if (photo()) {
+        <img [src]="photo()" [alt]="l.title" referrerpolicy="no-referrer" loading="lazy" />
+      } @else {
+        <span class="initials" aria-hidden="true">{{ initials() || '?' }}</span>
+      }
+    </app-shape>
+
+    <!-- ---------- Who they are ---------- -->
+    <div class="who">
+      <h2 class="name">{{ l.title }}</h2>
+      <dl class="facts">
+        <div>
+          <dt>Email</dt>
+          <dd>{{ text('email') || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd>{{ text('phone') || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Licensed since</dt>
+          <dd>{{ text('licensedSince') || '—' }}</dd>
+        </div>
+        @if (open() !== null) {
+          <div>
+            <dt>Open work</dt>
+            <dd>{{ open() }} {{ open() === 1 ? 'assignment' : 'assignments' }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </div>
+
+  <!-- ---------- Rating ---------- -->
+  <div class="rating" [attr.aria-label]="rating() ? 'Rating ' + rating()!.value.toFixed(1) + ' of 5' : 'Not rated yet'">
+    <div class="bar" aria-hidden="true">
+      @for (s of segments; track s) {
+        <span class="seg"><span class="seg-fill" [style.width.%]="fill(s)"></span></span>
+      }
+    </div>
+    <span class="rating-text">
+      @if (rating(); as r) {
+        {{ r.value.toFixed(1) }} / 5 · {{ r.count }} {{ r.count === 1 ? 'rating' : 'ratings' }}
+      } @else {
+        Not rated yet
+      }
+    </span>
+  </div>
+
+  @if (!wide()) {
+    <a class="details" [routerLink]="['/admin/lawyers', l.id]" [queryParams]="{ tab: 'assignments' }">
+      <app-shape name="bar-notch"><span>Details ›</span></app-shape>
+    </a>
+  }
+</article>

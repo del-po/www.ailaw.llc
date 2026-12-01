@@ -21,7 +21,7 @@
 }
 
 <!-- ---------- The list ---------- -->
-<section class="card">
+<section [class.card]="kind !== 'lawyers'">
   <div class="list-top">
     <input
       class="input search"
@@ -58,6 +58,23 @@
     <p class="empty">Loading…</p>
   } @else if (!shown().length) {
     <p class="empty">Nothing here.</p>
+  } @else if (kind === 'lawyers') {
+    <!-- ---------- Lawyers: cards ---------- -->
+    <div class="lawyer-grid">
+      @for (row of shown(); track row.id) {
+        <div class="lawyer-cell" [class.is-picked]="isPicked(row)">
+          <label class="lawyer-pick">
+            <input
+              type="checkbox"
+              [attr.aria-label]="'Select ' + row.title"
+              [checked]="isPicked(row)"
+              (change)="pick(row, $any($event.target).checked)"
+            />
+          </label>
+          <app-admin-lawyer-card [lawyer]="row" />
+        </div>
+      }
+    </div>
   } @else {
     <div class="table-wrap">
       <table class="table">

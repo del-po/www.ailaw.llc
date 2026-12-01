@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Field, FieldValue, RecordKind, RecordRow } from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
+import { AdminLawyerCard } from '../admin-lawyer-card/admin-lawyer-card';
 
 // One section's list (Services, Clients, Orders, Lawyers, Blog), the same
 // page for all five: the section comes from the route (data.kind). The
@@ -11,7 +12,7 @@ import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 // search goes through every value.
 @Component({
   selector: 'app-admin-records-page',
-  imports: [RouterLink],
+  imports: [RouterLink, AdminLawyerCard],
   templateUrl: './admin-records-page.html',
   styleUrl: './admin-records-page.scss',
 })

@@ -43,6 +43,7 @@ import { docs, forget, recordPrice, setting } from '../../core/records.js';
 import { lawyerAuth } from '../../core/guard.js';
 import { clientFolder } from '../accounts/index.js';
 import { activateLawyer } from '../lawyer-verification/index.js';
+import { OPEN_STATUSES } from '../../core/assignment.js';
 import { notify } from '../../core/communications.js';
 
 // ---------- The sections ----------
@@ -404,7 +405,24 @@ async function list(data) {
     const leads = await leadLawyers();
     for (const r of rows) r.values.lawyer = leads.get(r.id) || 'Unassigned';
   }
+  if (kind === 'lawyers') await addWorkload(rows);
   return { fields: await fieldsOf(kind, records), records: rows };
+}
+
+// For the lawyers' cards: open lead assignments, and whether the lawyer can
+// take an order now. Available means what the order auction and automatic
+// assignment go by (core/auction.js): approved or active, not archived,
+// with a login; plus below their own maximum of open assignments, if set
+async function addWorkload(rows) {
+  for (const r of rows) {
+    const snap = await db.collectionGroup('Assignments').where('lawyerId', '==', r.id).get();
+    const open = snap.docs.filter((d) => d.data().role === 'lead' && OPEN_STATUSES.includes(d.data().status)).length;
+    const v = r.values;
+    const max = Number(v.maxOpenAssignments) || 0;
+    r.values.openAssignments = open;
+    r.values.available =
+      ['approved', 'active'].includes(String(v.status)) && !r.archived && !!v.userId && (!max || open < max);
+  }
 }
 
 // Order number → its lead lawyer's name (the one working on it now)

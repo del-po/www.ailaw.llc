@@ -31,6 +31,11 @@
           <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="verifying.set(!verifying())">Verify</button>
         }
       }
+      @if (kind === 'lawyers') {
+        <button type="button" class="btn btn--yellow" (click)="pick(tab() === 'details' ? 'assignments' : 'details')">
+          {{ tab() === 'details' ? 'Close edit' : 'Edit' }}
+        </button>
+      }
       @if (kind === 'lawyers' && (text('status') === 'approved' || text('status') === 'active')) {
         <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="sendLogin()">Send login link</button>
       }
@@ -51,6 +56,10 @@
     </div>
   }
 </header>
+
+@if (lawyerCard(); as card) {
+  <app-admin-lawyer-card class="lawyer-card" [lawyer]="card" [wide]="true" />
+}
 
 @if (error()) {
   <p class="error">{{ error() }}</p>
@@ -174,22 +183,27 @@
 
     @case ('assignments') {
       <section class="card">
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Order</th><th>Role</th><th>Status</th><th>Fee</th><th>Assigned</th></tr></thead>
-            <tbody>
-              @for (a of rows(related().assignments); track $index) {
-                <tr [routerLink]="['/admin/orders', str(a['orderNumber'])]">
-                  <td><strong>{{ str(a['orderNumber']) }}</strong></td>
-                  <td>{{ str(a['role']) }}</td>
-                  <td><span class="pill">{{ str(a['status']) }}</span></td>
-                  <td>{{ str(a['fee']) }}</td>
-                  <td>{{ str(a['assignedAt']) | date: 'dd MMM yyyy' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        @if (rows(related().assignments).length) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Order</th><th>Role</th><th>Status</th><th>Fee</th><th>Assigned</th><th>Due</th></tr></thead>
+              <tbody>
+                @for (a of rows(related().assignments); track $index) {
+                  <tr [routerLink]="['/admin/orders', str(a['orderNumber'])]">
+                    <td><strong>{{ str(a['orderNumber']) }}</strong></td>
+                    <td>{{ str(a['role']) }}</td>
+                    <td><span class="pill">{{ str(a['status']) }}</span></td>
+                    <td>{{ str(a['fee']) }}</td>
+                    <td>{{ str(a['assignedAt']) | date: 'dd MMM yyyy' }}</td>
+                    <td>{{ str(a['dueAt']) ? (str(a['dueAt']) | date: 'dd MMM yyyy') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty">No assignments yet.</p>
+        }
       </section>
     }
 

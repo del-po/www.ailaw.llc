@@ -7,6 +7,7 @@ import { AdminRecordsService } from '../../../core/services/admin-records.servic
 import { AdminService } from '../../../core/services/admin.service';
 import { readUpload } from '../../../core/services/read-upload';
 import { AdminFileBrowser } from '../admin-file-browser/admin-file-browser';
+import { AdminLawyerCard, LawyerCardData } from '../admin-lawyer-card/admin-lawyer-card';
 import { AdminRecordForm } from '../admin-record-form/admin-record-form';
 import { KIND_NAMES, adminErrorMessage } from '../admin-links';
 
@@ -20,7 +21,7 @@ type Tab = 'details' | 'files' | 'orders' | 'assignments';
 
 @Component({
   selector: 'app-admin-record-page',
-  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser],
+  imports: [RouterLink, DatePipe, AdminRecordForm, AdminFileBrowser, AdminLawyerCard],
   templateUrl: './admin-record-page.html',
   styleUrl: './admin-record-page.scss',
 })
@@ -38,7 +39,9 @@ export class AdminRecordPage {
 
   protected readonly detail = signal<RecordDetail | null>(null);
   protected readonly fields = signal<Field[]>([]);
-  protected readonly tab = signal<Tab>('details');
+  // A lawyer's page opens on their assignments; Edit opens every field
+  private readonly firstTab: Tab = this.kind === 'lawyers' ? 'assignments' : 'details';
+  protected readonly tab = signal<Tab>(this.firstTab);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -55,12 +58,30 @@ export class AdminRecordPage {
   protected readonly record = computed(() => this.detail()?.record ?? null);
   protected readonly values = computed<Record<string, FieldValue>>(() => this.record()?.values ?? {});
   protected readonly related = computed(() => this.detail()?.related ?? {});
+
+  // A lawyer's card on top of their page: open work and availability worked
+  // out the same way as on the list (plugins/records: addWorkload)
+  protected readonly lawyerCard = computed<LawyerCardData | null>(() => {
+    const r = this.record();
+    if (this.kind !== 'lawyers' || !r) return null;
+    const v = this.values();
+    const OPEN = ['assigned', 'in_progress', 'revision', 'submitted'];
+    const open = (this.related().assignments ?? []).filter(
+      (a) => a['role'] === 'lead' && OPEN.includes(String(a['status'])),
+    ).length;
+    const max = Number(v['maxOpenAssignments']) || 0;
+    const available =
+      ['approved', 'active'].includes(String(v['status'])) && !r.archived && !!v['userId'] && (!max || open < max);
+    return { id: r.id, title: r.title, values: { ...v, openAssignments: open, available } };
+  });
   // The service's slug, which its workflow is kept under
   protected readonly slug = computed(() => String(this.values()['serviceId'] ?? ''));
   // The tabs this record has
   protected readonly tabs = computed(() => {
     const list: { key: Tab; label: string }[] = [{ key: 'details', label: 'Details' }];
     if (this.creating()) return list;
+    // A lawyer's fields open with the Edit button instead of a tab
+    if (this.kind === 'lawyers') list.pop();
     const r = this.related();
     if (r.folder !== undefined && this.kind !== 'services') list.push({ key: 'files', label: 'Files' });
     if (r.orders) list.push({ key: 'orders', label: `Orders (${r.orders.length})` });
@@ -108,7 +129,7 @@ export class AdminRecordPage {
 
   protected pick(tab: Tab): void {
     this.tab.set(tab);
-    this.router.navigate([], { queryParams: { tab: tab === 'details' ? null : tab }, replaceUrl: true });
+    this.router.navigate([], { queryParams: { tab: tab === this.firstTab ? null : tab }, replaceUrl: true });
   }
 
   private async run(job: () => Promise<unknown>, done = ''): Promise<boolean> {

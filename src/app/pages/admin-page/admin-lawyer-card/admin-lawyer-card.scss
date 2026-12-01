@@ -1,0 +1,267 @@
+@use 'mixins' as *;
+
+// ==========================================================
+// Lawyer card: a see-through glass card in a stepped frame (the same look
+// as the service page and Analytics), photo in a cut square, a green or
+// red light, and a five-segment rating bar
+// ==========================================================
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.glass {
+  --frame-fill: rgb(255 255 255 / 0.45);
+  --frame-stroke: rgb(var(--black) / 0.28);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 14px 16px 16px 18px;
+  transition: transform var(--ease);
+
+  // Blurs whatever is behind the card
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    z-index: -2;
+    backdrop-filter: blur(10px) saturate(1.3);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    @include shape-octagon(10px);
+  }
+}
+
+:host(:not(.is-wide)) .glass:hover {
+  --frame-fill: rgb(255 255 255 / 0.62);
+  --frame-stroke: rgb(var(--black) / 0.5);
+  transform: translateY(-2px);
+}
+
+// ---------- Top row ----------
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.code-tag {
+  --shape-fill: rgb(var(--yellow));
+  --shape-stroke: rgb(var(--black));
+
+  width: 112px;
+  height: 18px;
+
+  span {
+    padding-bottom: 2px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: rgb(var(--black));
+  }
+}
+
+// Green and slowly dimming when they can take an order; red when not
+.light {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #b3261e;
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e5332a;
+    box-shadow: 0 0 6px 1px rgb(229 51 42 / 0.55);
+  }
+
+  &.is-on {
+    color: #1b7f3b;
+
+    .dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px 2px rgb(34 197 94 / 0.6);
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 2px 0 rgb(34 197 94 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light.is-on .dot {
+    animation: none;
+  }
+}
+
+// ---------- Photo and facts ----------
+
+.body {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.photo {
+  --shape-fill: rgb(var(--black) / 0.06);
+  --shape-stroke: rgb(var(--black) / 0.55);
+
+  width: 96px;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    clip-path: polygon(21% 0, 100% 0, 100% 79%, 79% 100%, 0 100%, 0 21%);
+  }
+}
+
+.initials {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.who {
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+
+  div {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 6px;
+  }
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-top: 2px;
+  }
+
+  dd {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+
+// ---------- Rating ----------
+
+.rating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.bar {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  max-width: 180px;
+}
+
+.seg {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  background: rgb(var(--black) / 0.1);
+  transform: skewX(-24deg);
+  overflow: hidden;
+}
+
+.seg-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(var(--yellow));
+  box-shadow: inset 0 0 0 1px rgb(var(--black) / 0.25);
+}
+
+.rating-text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+// ---------- Details button ----------
+
+.details {
+  --shape-fill: rgb(var(--black));
+  --shape-stroke: rgb(var(--black));
+
+  align-self: flex-end;
+  width: 150px;
+  color: rgb(var(--white));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    --shape-fill: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+// ---------- On the lawyer's own page ----------
+
+:host(.is-wide) {
+  .body {
+    grid-template-columns: 120px 1fr;
+  }
+
+  .photo {
+    width: 120px;
+  }
+
+  .name {
+    font-size: 22px;
+  }
+
+  .facts {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}

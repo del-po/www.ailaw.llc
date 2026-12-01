@@ -63,3 +63,37 @@ tr.is-picked {
   font-size: 12px;
   margin-right: 6px;
 }
+
+// ---------- Lawyers: cards instead of the table ----------
+
+.lawyer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
+}
+
+.lawyer-cell {
+  position: relative;
+
+  &.is-picked {
+    outline: 2px solid rgb(var(--yellow));
+    outline-offset: 2px;
+  }
+}
+
+// The tick box for archiving several at once, on the card's bottom-left
+.lawyer-pick {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: rgb(var(--black));
+  }
+}
