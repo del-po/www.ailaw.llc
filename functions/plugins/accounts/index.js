@@ -11,13 +11,12 @@
 //   listUsers, setUserStatus   accounts (clients who signed up)
 //   admin:clients              every client: users, verified and guests
 //   admin:verifyClient         after the passport check: type → verified, with
-//                              passport / ID number / address; a client
-//                              without an account gets a permanent folder
+//                              passport / ID number / address
 //   admin:unverifyClient       back to user (with an account) or guest
 //   admin:setClientNotes       AI Law's internal notes on a client (never
 //                              shown to the client)
-// Folders: clients/users/ID-… - Name or clients/verified/ID-… - Name; the
-// folder moves between the two when the type changes.
+// Folders: one per client, Clients/ID-…_Name (core/files.js), whatever the
+// type; verifying or unverifying never moves it.
 //   admin:linkAccount          joins a login to an existing client (e.g. a
 //                              verified client who signed up later): the
 //                              existing record keeps its code and folder; the
@@ -27,7 +26,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ApiError, cleanKey, cleanText, db, iso, log, newCode, now, titleCase } from '../../core/app.js';
-import { makeFolder, moveFolder } from '../../core/files.js';
+import { clientFolder, makeFolder, moveFolder } from '../../core/files.js';
 import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { clientById, clientByUid, docs } from '../../core/records.js';
@@ -66,41 +65,14 @@ function toProfile(c) {
   };
 }
 
-// "clients/users/ID-7K3Q9X - Gocha Okreshidze": the client's own Storage
-// folder, under users or verified by the client's type
-export function clientFolder(clientId, name, type) {
-  return `${clientGroup(type)}/${clientId}${name ? ' - ' + titleCase(name) : ''}`;
-}
+// Kept for the other plugins that import it from here (core/files.js has it)
+export { clientFolder };
 
-const clientGroup = (type) => (type === 'verified' ? 'clients/verified' : 'clients/users');
-
-// ---------- Moving a client's folder ----------
-
-// When a client's type changes (user ↔ verified) their folder moves to the
-// matching group, with their order folders inside; every path stored on the
-// client and their orders (folders, agreements, step results) moves with it
-async function moveClientFolder(client, type) {
-  const from = client.folder;
-  if (!from || from.startsWith('drive:')) return from;
-  // The folder keeps its name ("ID-… - Name"); only the group changes
-  const target = clientGroup(type) + '/' + from.split('/').pop();
-  if (from === target) return from;
-  await moveFolder(from, target);
-  const swap = (value) => rewritePaths(value, from, target);
-  const orders = await db.collection('Orders').where('clientId', '==', client.id).get();
-  for (const order of orders.docs) {
-    await rewriteDoc(order.ref, swap);
-    for (const sub of ['Items', 'Steps', 'Assignments']) {
-      const inner = await order.ref.collection(sub).get();
-      for (const d of inner.docs) await rewriteDoc(d.ref, swap);
-    }
-  }
-  return target;
-}
+// ---------- Paths stored on records ----------
 
 // Every text starting with the old folder (or "file:" + it) gets the new one;
 // lists and plain objects are gone through, anything else is left as it is
-function rewritePaths(value, from, to) {
+export function rewritePaths(value, from, to) {
   if (typeof value === 'string') {
     for (const head of ['', 'file:']) {
       const old = head + from;
@@ -115,7 +87,7 @@ function rewritePaths(value, from, to) {
   return value;
 }
 
-async function rewriteDoc(ref, swap) {
+export async function rewriteDoc(ref, swap) {
   const data = (await ref.get()).data() || {};
   const changes = {};
   for (const [key, value] of Object.entries(data)) {
@@ -166,7 +138,7 @@ async function syncProfile(caller, input) {
   const clientId = client?.id || (await newCode('ID', 'Clients'));
   // Records copied from Drive point to a Drive folder: they get a Storage one
   if (!record.folder || record.folder.startsWith('drive:')) {
-    record.folder = await makeFolder(clientFolder(clientId, [record.firstName, record.lastName].join(' '), record.type));
+    record.folder = await makeFolder(clientFolder(clientId, record.displayName || [record.firstName, record.lastName].join(' ')));
   }
   delete record.id;
   record.clientId = clientId;
@@ -306,11 +278,9 @@ async function verifyClient(caller, data) {
     updatedAt: now(),
   };
   if (!changes.passport && !changes.idNumber) throw new ApiError('PASSPORT_OR_ID_REQUIRED');
-  // A verified client keeps one folder for all their orders, under verified
+  // The folder stays where it is; a client without one gets it now
   if (!client.folder || client.folder.startsWith('drive:')) {
-    changes.folder = await makeFolder(clientFolder(client.id, client.displayName, 'verified'));
-  } else {
-    changes.folder = await moveClientFolder(client, 'verified');
+    changes.folder = await makeFolder(clientFolder(client.id, client.displayName));
   }
   await db.doc('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
@@ -320,9 +290,7 @@ async function unverifyClient(caller, data) {
   const client = await clientById(cleanKey(data.clientId));
   if (!client) throw new ApiError('CLIENT_NOT_FOUND');
   const changes = { type: client.userId ? 'user' : 'guest', updatedAt: now() };
-  // Back to a user: the folder returns to users. A client without an account
-  // keeps the folder where it is (their documents stay legal records)
-  if (changes.type === 'user') changes.folder = await moveClientFolder(client, 'user');
+  // The folder stays where it is (their documents stay legal records)
   await db.doc('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
@@ -352,7 +320,7 @@ async function linkAccount(data) {
 
   // The target needs a folder to take the source's files
   let folder = target.folder && !target.folder.startsWith('drive:') ? target.folder : '';
-  if (!folder) folder = await makeFolder(clientFolder(target.id, target.displayName, target.type));
+  if (!folder) folder = await makeFolder(clientFolder(target.id, target.displayName));
 
   // Orders and their files move to the target
   const from = source.folder && !source.folder.startsWith('drive:') ? source.folder : '';

@@ -1,7 +1,7 @@
 // ==========================================================
 // Small business declarations: delivering a declaration
 // The filed declaration (PDF) is saved in the client's own folder
-//   clients/verified/ID-… - Name/SmallBusinessDeclarations/yyyy.MM.pdf
+//   Clients/ID-…_Name/SmallBusinessDeclarations/yyyy.MM.pdf
 // linked to its month, and sent the way set for the client (deliveryMethod:
 // telegram or email; unset = Telegram when they have a chat id, else email).
 // A missing contact stops the delivery, never switches channel. Sending
@@ -9,7 +9,7 @@
 // ==========================================================
 
 import { ApiError, COMPANY, db, now } from '../../core/app.js';
-import { join, readFile, saveFile } from '../../core/files.js';
+import { clientFolder as folderOf, join, makeFolder, readFile, saveFile } from '../../core/files.js';
 import { notify, sentBy } from '../../core/communications.js';
 import { FOLDER, checkMonth, findClient, monthRef, requireActive, round2, settings } from './data.js';
 
@@ -21,11 +21,19 @@ export const fileName = (month) => month.replace('-', '.') + '.pdf';
 
 const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// The client's folder for this service ("" when they have no client record yet)
+// The client's folder for this service ("" when they have no client record
+// yet); a client record without a folder gets one here
 export async function clientFolder(client) {
   if (!client.clientId) return '';
-  const record = (await db.doc('Clients/' + client.clientId).get()).data();
-  return record?.folder ? join(record.folder, FOLDER) : '';
+  const ref = db.doc('Clients/' + client.clientId);
+  const record = (await ref.get()).data();
+  if (!record) return '';
+  let folder = record.folder && !record.folder.startsWith('drive:') ? record.folder : '';
+  if (!folder) {
+    folder = await makeFolder(folderOf(client.clientId, record.displayName || client.name));
+    await ref.update({ folder, updatedAt: now() });
+  }
+  return join(folder, FOLDER);
 }
 
 // ---------- The message ----------

@@ -610,7 +610,7 @@ async function create(caller, data, env) {
       emailVerified: true,
       addedBy: caller.email || 'admin',
     };
-    base.folder = await makeFolder(clientFolder(id, name, 'user'));
+    base.folder = await makeFolder(clientFolder(id, name));
   } else if (kind === 'lawyers') {
     if (!values.firstName || !values.lastName || !values.email) throw new ApiError('MISSING_NAME_OR_EMAIL');
     id = await newCode('LW', 'Staff');

@@ -9,11 +9,14 @@
 //                plugin's steps when the service has none (core/workflow.js)
 // Admin:
 //   admin:createOrder      an order taken by phone or Telegram, for an
-//                          existing client or a new guest
+//                          existing client or a new guest (always a new
+//                          client record: an email proves nothing about who
+//                          is ordering, so it is never matched to a record)
 //   admin:remakeAgreement  a fresh PDF from the order as it is now
 //   admin:resendEmail      the confirmation email again
 // After every order (setupOrder, retried by the daily job when it fails):
-//   1. its Storage folder: the client's folder/2026/…, or clients/guests/2026/…
+//   1. its Storage folder, inside the client's own folder:
+//      Clients/ID-…_Name/2026/<date> - <service> (guests too)
 //   2. the Legal Services Agreement PDF (+ invoice page when paying by invoice
 //      and something is due); ongoing services get the Ongoing agreement
 //   3. the confirmation email with the PDF attached
@@ -38,12 +41,11 @@ import {
   validEmail,
 } from '../../core/app.js';
 import { addPart, openService } from '../../core/chat.js';
-import { buildPdf, join, makeFolder, readFile, saveFile } from '../../core/files.js';
+import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile } from '../../core/files.js';
 import { pluginRecords } from '../../core/loader.js';
 import { createOrder, orderCard, paymentInfo, toOrder } from '../../core/orders.js';
 import {
   chatSettings,
-  clientByEmail,
   clientById,
   orderById,
   orderByNumber,
@@ -69,16 +71,22 @@ export async function setupOrder(orderNumber, env) {
     return;
   }
 
-  // 1. Folder (orders copied from Drive get a new one in Storage)
+  // 1. Folder: always inside the client's own folder, which is made here
+  // when the client doesn't have one yet (e.g. a guest's first order)
   if (!order.folder || order.folder.startsWith('drive:')) {
     const client = await clientById(order.clientId);
+    if (!client) {
+      await log('setup ' + orderNumber, 'Client ' + order.clientId + ' not found');
+      return;
+    }
+    let base = client.folder && !client.folder.startsWith('drive:') ? client.folder : '';
+    if (!base) {
+      base = await makeFolder(clientFolder(client.id, client.displayName || order.customerName));
+      await db.doc('Clients/' + client.id).update({ folder: base, updatedAt: now() });
+    }
     const year = formatDate(order.createdAt, 'yyyy');
     const stamp = formatDate(order.createdAt, 'yyyy-MM-dd_HH-mm-ss');
-    const service = cleanName(order.serviceName);
-    order.folder =
-      client?.folder && !client.folder.startsWith('drive:') && client.type !== 'guest'
-        ? join(client.folder, year, `${stamp} - ${service}`)
-        : join('clients/guests', year, `${stamp} - ${service} - ${order.clientId}${order.customerName ? ' - ' + cleanName(order.customerName) : ''}`);
+    order.folder = join(base, year, `${stamp} - ${cleanName(order.serviceName)}`);
     await makeFolder(order.folder);
     await ref.update({ folder: order.folder, updatedAt: now() });
   }
@@ -314,8 +322,9 @@ const startOrder = {
 
 // ---------- Admin ----------
 
-// The client an admin order is for: an existing one by code, or a new guest
-// (a guest with that email already on file is reused)
+// The client an admin order is for: an existing one by code, or a new guest.
+// A new guest is always a new record with its own folder, even when the
+// email is already on file (the email is only where things are sent)
 async function orderClient(data) {
   if (data.clientId) {
     const client = await clientById(cleanKey(data.clientId));
@@ -325,9 +334,6 @@ async function orderClient(data) {
   const guest = data.guest || {};
   const email = String(guest.email || '').trim().toLowerCase();
   if (!validEmail(email)) throw new ApiError('INVALID_EMAIL');
-  const known = await clientByEmail(email);
-  if (known) return known;
-
   const firstName = titleCase(cleanText(guest.firstName, 80));
   const lastName = titleCase(cleanText(guest.lastName, 80));
   if (!firstName) throw new ApiError('MISSING_NAME');
@@ -355,6 +361,7 @@ async function orderClient(data) {
     updatedAt: now(),
     lastLoginAt: null,
   };
+  record.folder = await makeFolder(clientFolder(clientId, record.displayName));
   await db.doc('Clients/' + clientId).set(record);
   return { id: clientId, ...record };
 }

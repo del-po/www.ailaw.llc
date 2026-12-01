@@ -10,7 +10,7 @@
 import PDFDocument from 'pdfkit';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ApiError, bucket, formatDate } from './app.js';
+import { ApiError, bucket, formatDate, titleCase } from './app.js';
 
 const FONT = fileURLToPath(new URL('../assets/DejaVuSans.ttf', import.meta.url));
 const FONT_BOLD = fileURLToPath(new URL('../assets/DejaVuSans-Bold.ttf', import.meta.url));
@@ -123,15 +123,26 @@ export async function moveFolder(from, to) {
 }
 
 // ---------- Where people's and services' folders live ----------
-// clients/…    each client's folder (core/records.js: clientFolder)
-// lawyers/     "LW-XXXXXX - Full Name" per lawyer, with a dated
+// Clients/     one folder per client, "ID-XXXXXX_Full Name", for everyone:
+//              website users, verified clients and guests alike. Made when
+//              someone registers or places their first order; every order
+//              of theirs goes inside it (yyyy/<date> - <service>)
+// lawyers/   "LW-XXXXXX - Full Name" per lawyer, with a dated
 //              "yyyy.MM.dd_Registration Documents" folder holding what they
 //              sent with their application
 // admins/      "AD-XXXXXX - Full Name" per admin (superadmins too)
 // services/    "<service id>" per service: its picture and documents
 // (staff/ holds lawyers' folders from before lawyers/ existed)
 
-export const lawyerFolder = (lawyerId, name) => `lawyers/${lawyerId} - ${String(name).trim()}`;
+// The client is found by the ID; the name is only there to make the folder
+// readable, and is never used to look a client up
+export const CLIENTS_ROOT = 'Clients';
+export const clientFolder = (clientId, name) => {
+  const label = titleCase(name || '');
+  return `${CLIENTS_ROOT}/${clientId}${label ? '_' + label : ''}`;
+};
+
+export const lawyerFolder =(lawyerId, name) => `lawyers/${lawyerId} - ${String(name).trim()}`;
 export const adminFolder = (adminId, name) => `admins/${adminId}${name ? ' - ' + String(name).trim() : ''}`;
 export const serviceFolder = (serviceId) => `services/${serviceId}`;
 

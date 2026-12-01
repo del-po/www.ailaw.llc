@@ -21,7 +21,7 @@
 // ==========================================================
 
 import { ApiError, cleanText, db, formatDate, newCode, now } from '../../core/app.js';
-import { makeFolder, removeFolder } from '../../core/files.js';
+import { clientFolder, makeFolder, removeFolder } from '../../core/files.js';
 
 export const TOOL = db.doc('ServiceTools/SmallBusinessDeclarations');
 export const FOLDER = 'SmallBusinessDeclarations';
@@ -179,7 +179,7 @@ export async function verify(key) {
   if (!clientId) {
     clientId = await newCode('ID', 'Clients');
     const words = client.name.split(/\s+/);
-    const folder = `clients/verified/${clientId} - ${client.name}`;
+    const folder = clientFolder(clientId, client.name);
     await db.doc('Clients/' + clientId).set({
       clientId,
       type: 'verified',
@@ -217,7 +217,7 @@ export async function verify(key) {
 async function newClientRecord(name, idNumber, email, note) {
   const clientId = await newCode('ID', 'Clients');
   const words = name.split(/\s+/);
-  const folder = `clients/verified/${clientId} - ${name}`;
+  const folder = clientFolder(clientId, name);
   await db.doc('Clients/' + clientId).set({
     clientId,
     type: 'verified',
