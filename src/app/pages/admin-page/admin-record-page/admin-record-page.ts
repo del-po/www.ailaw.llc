@@ -2,7 +2,13 @@ import { Component, PLATFORM_ID, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Field, FieldValue, RecordDetail, RecordKind, RecordRow } from '../../../core/models/records';
+import {
+  Field,
+  FieldValue,
+  RecordDetail,
+  RecordKind,
+  RecordRow,
+} from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { readUpload } from '../../../core/services/read-upload';
@@ -41,7 +47,9 @@ export class AdminRecordPage {
   protected readonly fields = signal<Field[]>([]);
   // A lawyer's page opens on their assignments; Edit opens every field
   private readonly firstTab: Tab = this.kind === 'lawyers' ? 'assignments' : 'details';
-  protected readonly tab = signal<Tab>(this.firstTab);
+  protected readonly tab = signal<Tab>(
+    this.kind === 'lawyers' && this.id() !== 'new' ? 'assignments' : 'details',
+  );
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -56,7 +64,9 @@ export class AdminRecordPage {
   protected readonly serviceOptions = signal<RecordRow[]>([]);
 
   protected readonly record = computed(() => this.detail()?.record ?? null);
-  protected readonly values = computed<Record<string, FieldValue>>(() => this.record()?.values ?? {});
+  protected readonly values = computed<Record<string, FieldValue>>(
+    () => this.record()?.values ?? {},
+  );
   protected readonly related = computed(() => this.detail()?.related ?? {});
 
   // A lawyer's card on top of their page: open work and availability worked
@@ -71,7 +81,10 @@ export class AdminRecordPage {
     ).length;
     const max = Number(v['maxOpenAssignments']) || 0;
     const available =
-      ['approved', 'active'].includes(String(v['status'])) && !r.archived && !!v['userId'] && (!max || open < max);
+      ['approved', 'active'].includes(String(v['status'])) &&
+      !r.archived &&
+      !!v['userId'] &&
+      (!max || open < max);
     return { id: r.id, title: r.title, values: { ...v, openAssignments: open, available } };
   });
   // The service's slug, which its workflow is kept under
@@ -83,9 +96,11 @@ export class AdminRecordPage {
     // A lawyer's fields open with the Edit button instead of a tab
     if (this.kind === 'lawyers') list.pop();
     const r = this.related();
-    if (r.folder !== undefined && this.kind !== 'services') list.push({ key: 'files', label: 'Files' });
+    if (r.folder !== undefined && this.kind !== 'services')
+      list.push({ key: 'files', label: 'Files' });
     if (r.orders) list.push({ key: 'orders', label: `Orders (${r.orders.length})` });
-    if (r.assignments && this.kind === 'lawyers') list.push({ key: 'assignments', label: `Assignments (${r.assignments.length})` });
+    if (r.assignments && this.kind === 'lawyers')
+      list.push({ key: 'assignments', label: `Assignments (${r.assignments.length})` });
     return list;
   });
 
@@ -111,7 +126,10 @@ export class AdminRecordPage {
     try {
       if (this.creating()) {
         if (this.kind === 'orders') {
-          const [clients, services] = await Promise.all([this.records.list('clients'), this.records.list('services')]);
+          const [clients, services] = await Promise.all([
+            this.records.list('clients'),
+            this.records.list('services'),
+          ]);
           this.clientOptions.set(clients.records.sort((a, b) => a.title.localeCompare(b.title)));
           this.serviceOptions.set(services.records.filter((s) => s.values['status'] === 'active'));
         } else {
@@ -129,7 +147,10 @@ export class AdminRecordPage {
 
   protected pick(tab: Tab): void {
     this.tab.set(tab);
-    this.router.navigate([], { queryParams: { tab: tab === this.firstTab ? null : tab }, replaceUrl: true });
+    this.router.navigate([], {
+      queryParams: { tab: tab === this.firstTab ? null : tab },
+      replaceUrl: true,
+    });
   }
 
   private async run(job: () => Promise<unknown>, done = ''): Promise<boolean> {
@@ -202,7 +223,10 @@ export class AdminRecordPage {
   }
 
   protected restore(): void {
-    this.run(async () => this.detail.set(await this.records.restore(this.kind, this.id())), 'Restored.');
+    this.run(
+      async () => this.detail.set(await this.records.restore(this.kind, this.id())),
+      'Restored.',
+    );
   }
 
   // ---------- Buttons of their own ----------
@@ -214,14 +238,16 @@ export class AdminRecordPage {
     if (!file) return;
     this.run(async () => {
       const upload = await readUpload(file);
-      if (this.kind === 'services') await this.admin.uploadServiceImage(Number(this.values()['number']), upload);
+      if (this.kind === 'services')
+        await this.admin.uploadServiceImage(Number(this.values()['number']), upload);
       if (this.kind === 'blog') await this.admin.uploadCover(this.id(), upload);
       await this.load();
     }, 'Picture saved.');
   }
 
   protected verify(form: HTMLFormElement): void {
-    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+    const field = (name: string) =>
+      (form.elements.namedItem(name) as HTMLInputElement).value.trim();
     this.run(async () => {
       await this.admin.verifyClient(this.id(), {
         passport: field('passport'),
@@ -271,7 +297,9 @@ export class AdminRecordPage {
 
   protected placeOrder(form: HTMLFormElement): void {
     const field = (name: string) =>
-      ((form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '').trim();
+      (
+        (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value ?? ''
+      ).trim();
     const clientId = field('clientId');
     this.run(async () => {
       const order = await this.admin.createOrder({
@@ -304,6 +332,10 @@ export class AdminRecordPage {
   }
 
   protected str(v: FieldValue | undefined): string {
-    return v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return v === null || v === undefined
+      ? ''
+      : typeof v === 'object'
+        ? JSON.stringify(v)
+        : String(v);
   }
 }

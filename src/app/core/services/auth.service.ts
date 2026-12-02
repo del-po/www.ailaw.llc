@@ -262,7 +262,11 @@ export class AuthService {
     return verifyPasswordResetCode(auth, code);
   }
 
-  async resetPassword(code: string, password: string, tenantId: string | null = null): Promise<void> {
+  async resetPassword(
+    code: string,
+    password: string,
+    tenantId: string | null = null,
+  ): Promise<void> {
     const { auth, confirmPasswordReset } = await this.sdk();
     auth.tenantId = tenantId;
     await confirmPasswordReset(auth, code, password);
