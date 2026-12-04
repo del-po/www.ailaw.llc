@@ -56,18 +56,11 @@
                 [disabled]="telegram().busy"
                 (click)="connectTelegram()"
               >
-                <app-shape name="field"
-                  ><app-icon class="btn-icon" name="telegram" />Connect Telegram</app-shape
-                >
+                <app-shape name="field">Connect Telegram</app-shape>
               </button>
-              <button
-                type="button"
-                class="action"
-                [disabled]="telegram().busy"
-                (click)="refreshChannels()"
-              >
-                I've pressed Start · Refresh
-              </button>
+              @if (waiting()) {
+                <span class="small">Press Start in Telegram; this updates by itself.</span>
+              }
             }
           </div>
         </div>
@@ -87,14 +80,15 @@
 
 <!-- ---------- Delete account ---------- -->
 <section class="block block--danger" aria-labelledby="delete-title">
-  <h2 class="block-title" id="delete-title">Delete account</h2>
-  <p class="small">
-    Your login and profile are removed for good. Orders, invoices and legal documents we're required
-    to keep are not deleted.
+  <h2 class="block-title" id="delete-title">⚠️ Delete account</h2>
+  <p class="danger-text">
+    This can't be undone. Your login and profile are removed for good, and you lose access to your
+    orders and documents here. Orders, invoices and legal documents we're required to keep are not
+    deleted.
   </p>
 
   @if (!confirmingDelete()) {
-    <button type="button" class="btn btn--light" (click)="confirmingDelete.set(true)">
+    <button type="button" class="btn btn--danger" (click)="confirmingDelete.set(true)">
       <app-shape name="field">Delete my account</app-shape>
     </button>
   } @else {

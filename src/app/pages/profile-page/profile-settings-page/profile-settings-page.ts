@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -40,6 +40,15 @@ export class ProfileSettingsPage implements OnInit {
   // Channels: email always; Telegram through the AI Law bot
   protected readonly channels = signal<MyChannels | null>(null);
   protected readonly telegram = signal<FormState>(IDLE);
+  // After Connect: their Telegram status refreshes by itself until it is connected
+  protected readonly waiting = signal(false);
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly onFocus = () => this.refreshChannels();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopWaiting());
+  }
+
   protected readonly telegramOn = computed(
     () => !!this.channels()?.channels.some((c) => c.key === 'telegram' && c.enabled),
   );
@@ -53,24 +62,50 @@ export class ProfileSettingsPage implements OnInit {
 
   // ---------- How we reach you ----------
 
-  // Opens the bot with a one-time link; once they press Start, Refresh shows it
+  // Opens the bot with a one-time link; once they press Start there, the
+  // card shows it: checked every few seconds (for 3 minutes) and whenever
+  // they come back to this tab
   protected connectTelegram(): void {
     const tab = window.open('', '_blank');
-    this.run(
-      this.telegram,
-      'Press Start in Telegram, then come back and press Refresh.',
-      async () => {
-        const { url } = await this.comms.telegramLink();
-        if (tab) tab.location.href = url;
-        else window.location.href = url;
-      },
-    ).then(() => {
+    this.run(this.telegram, null, async () => {
+      const { url } = await this.comms.telegramLink();
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    }).then(() => {
       if (this.telegram().error) tab?.close();
+      else this.startWaiting();
     });
   }
 
-  protected refreshChannels(): void {
-    this.run(this.telegram, null, async () => this.channels.set(await this.comms.mine()));
+  private startWaiting(): void {
+    this.stopWaiting();
+    this.waiting.set(true);
+    const until = Date.now() + 3 * 60 * 1000;
+    this.timer = setInterval(() => {
+      if (Date.now() > until) this.stopWaiting();
+      else this.refreshChannels();
+    }, 4000);
+    window.addEventListener('focus', this.onFocus);
+  }
+
+  private stopWaiting(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.waiting.set(false);
+    window.removeEventListener('focus', this.onFocus);
+  }
+
+  private async refreshChannels(): Promise<void> {
+    try {
+      const channels = await this.comms.mine();
+      this.channels.set(channels);
+      if (channels.telegram) {
+        this.stopWaiting();
+        this.telegram.set({ ...IDLE, done: 'Telegram is connected.' });
+      }
+    } catch {
+      // The next check tries again
+    }
   }
 
   protected disconnectTelegram(): void {

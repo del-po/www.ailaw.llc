@@ -15,11 +15,12 @@
   }
 }
 
-// Icon, name and address, status on the right; its buttons underneath
+// Icon, name and address, the status in the top right corner; its
+// buttons underneath
 .channel {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: 8px 14px;
   padding: 18px;
   border: 1px solid var(--line);
@@ -57,6 +58,7 @@
 }
 
 .channel-status {
+  align-self: start;
   padding: 2px 8px;
   border: 1px solid var(--line);
   font-family: var(--font-mono);
@@ -86,13 +88,6 @@
   }
 }
 
-.btn-icon {
-  width: 16px;
-  height: 16px;
-  margin-right: 8px;
-  vertical-align: -3px;
-}
-
 .action {
   border: none;
   background: none;
@@ -110,5 +105,51 @@
   &:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+}
+
+// ---------- Delete account: red, so it reads as dangerous ----------
+
+:host {
+  --danger: #c0392b;
+}
+
+:host-context(body.dark) {
+  --danger: #ff6b5b;
+}
+
+.block--danger {
+  padding: 24px;
+  border: 1px solid var(--danger);
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+
+  .block-title {
+    color: var(--danger);
+  }
+
+  // Never a full-width button here
+  > .btn {
+    align-self: flex-start;
+    width: 220px;
+  }
+}
+
+.danger-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--danger);
+}
+
+.btn--danger {
+  --shape-fill: var(--danger);
+  --shape-stroke: var(--danger);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    --shape-fill: var(--ink-bg);
+    --shape-stroke: var(--ink-bg);
+    color: var(--ink-text);
   }
 }

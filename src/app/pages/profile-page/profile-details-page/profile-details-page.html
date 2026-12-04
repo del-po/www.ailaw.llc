@@ -4,6 +4,45 @@
   <p class="lead">Your personal and contact information.</p>
 </section>
 
+<!-- ---------- Photo ---------- -->
+@if (auth.profile(); as profile) {
+  <section class="block photo-block" aria-labelledby="photo-title">
+    <h2 class="block-title" id="photo-title">Photo</h2>
+    <div class="photo-row">
+      <span class="avatar" [class.is-busy]="photo().busy">
+        @if (profile.PhotoURL) {
+          <img [src]="profile.PhotoURL" alt="Your photo" referrerpolicy="no-referrer" />
+        } @else {
+          <span aria-hidden="true">{{ (profile.DisplayName || profile.Email).charAt(0) }}</span>
+        }
+      </span>
+      <div class="photo-actions">
+        <label class="btn btn--light photo-upload" [class.is-disabled]="photo().busy">
+          <app-shape name="field">{{
+            photo().busy ? 'Saving…' : profile.PhotoURL ? 'Replace photo' : 'Upload photo'
+          }}</app-shape>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            [disabled]="photo().busy"
+            (change)="pickPhoto($any($event.target))"
+          />
+        </label>
+        @if (profile.PhotoURL) {
+          <button type="button" class="link-btn" [disabled]="photo().busy" (click)="removePhoto()">
+            Remove photo
+          </button>
+        }
+        <p class="small">JPG, PNG or WebP, up to 5 MB.</p>
+      </div>
+    </div>
+    @if (photo().error) {
+      <p class="message" role="alert">{{ photo().error }}</p>
+    }
+  </section>
+}
+
 <!-- ---------- Personal and contact information ---------- -->
 <section class="block" aria-labelledby="details-title">
   <h2 class="block-title" id="details-title">Personal and contact information</h2>

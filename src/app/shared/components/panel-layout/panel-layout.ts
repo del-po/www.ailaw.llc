@@ -57,27 +57,7 @@ export class PanelLayout {
   readonly light = input(false, { transform: booleanAttribute });
   // A header sits right above: the top edges interlock with it
   readonly belowHeader = input(true, { transform: booleanAttribute });
-  // The photo opens a menu (upload, replace, remove) instead of the link;
-  // the layout saves it and passes photoBusy while it does
-  readonly photoMenu = input(false, { transform: booleanAttribute });
-  readonly photoBusy = input(false);
   readonly signOut = output<void>();
-  readonly photoPick = output<File>();
-  readonly photoRemove = output<void>();
-
-  protected readonly photoOpen = signal(false);
-
-  protected pick(input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    input.value = '';
-    this.photoOpen.set(false);
-    if (file) this.photoPick.emit(file);
-  }
-
-  protected remove(): void {
-    this.photoOpen.set(false);
-    this.photoRemove.emit();
-  }
 
   // Phones: the sidebar sits above the main area, so their frames join top to bottom
   protected readonly narrow = signal(false);

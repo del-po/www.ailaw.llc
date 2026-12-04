@@ -1,23 +1,11 @@
 <div class="panel-page">
   <app-header />
-  <app-panel-layout
-    brandLink="/"
-    [items]="items"
-    [person]="person()"
-    photoMenu
-    [photoBusy]="photoBusy()"
-    (photoPick)="setPhoto($event)"
-    (photoRemove)="removePhoto()"
-    (signOut)="signOut()"
-  >
+  <app-panel-layout brandLink="/" [items]="items" [person]="person()" (signOut)="signOut()">
     @if (loadError()) {
       <div class="message" role="alert">
         {{ loadError() }}
         <button type="button" class="retry" (click)="load()">Try again</button>
       </div>
-    }
-    @if (photoError()) {
-      <div class="message" role="alert">{{ photoError() }}</div>
     }
     <router-outlet />
   </app-panel-layout>
