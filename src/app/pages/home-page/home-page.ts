@@ -63,8 +63,8 @@ export class HomePage {
   // (top links, cart, account and burger live in the shared header)
 
   protected readonly sideLinks: NavLink[] = [
-    { label: 'Services', link: '/services', icon: 'scales' },
-    { label: 'Chat', link: '/chat', icon: 'chat' },
+    { label: 'About', link: '/about', icon: 'info' },
+    { label: 'Bio', link: '/bio', icon: 'user' },
   ];
 
   // Side menu: hovered item is highlighted, otherwise the selected one
