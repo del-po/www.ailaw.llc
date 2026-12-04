@@ -237,24 +237,11 @@ export const routes: Routes = [
             (m) => m.WorkspaceLayout,
           ),
         children: [
-          // The list moved to its own page (/assignments, in the header)
+          // Assignments moved to their own pages (/assignments, in the header);
+          // older links (emails) lead there
           { path: 'assignments', pathMatch: 'full', redirectTo: '/assignments' },
-          {
-            path: 'assignments/:id',
-            loadComponent: () =>
-              import('./pages/workspace-page/workspace-assignment-page/workspace-assignment-page').then(
-                (m) => m.WorkspaceAssignmentPage,
-              ),
-          },
-          // A service given to the lawyer as a whole (service-based), e.g.
-          // 1% Declarations: their clients as a sheet
-          {
-            path: 'services/:slug',
-            loadComponent: () =>
-              import('./pages/workspace-page/workspace-service-page/workspace-service-page').then(
-                (m) => m.WorkspaceServicePage,
-              ),
-          },
+          { path: 'assignments/:id', redirectTo: '/assignments/:id' },
+          { path: 'services/:slug', redirectTo: '/assignments/services/:slug' },
           // New orders to bid on (order auctions)
           {
             path: 'auctions',
@@ -294,9 +281,33 @@ export const routes: Routes = [
     path: 'assignments',
     canMatch: [staffGuard],
     loadComponent: () =>
-      import('./pages/lawyer-page/lawyer-assignments-page/lawyer-assignments-page').then(
-        (m) => m.LawyerAssignmentsPage,
-      ),
+      import('./pages/lawyer-page/lawyer-layout/lawyer-layout').then((m) => m.LawyerLayout),
+    children: [
+      // Their services (e.g. 1% Declarations) and every assignment of theirs
+      {
+        path: '',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-assignments-page/workspace-assignments-page').then(
+            (m) => m.WorkspaceAssignmentsPage,
+          ),
+      },
+      // A service given to the lawyer as a whole (service-based), e.g.
+      // 1% Declarations: their clients as a sheet
+      {
+        path: 'services/:slug',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-service-page/workspace-service-page').then(
+            (m) => m.WorkspaceServicePage,
+          ),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./pages/workspace-page/workspace-assignment-page/workspace-assignment-page').then(
+            (m) => m.WorkspaceAssignmentPage,
+          ),
+      },
+    ],
   },
   {
     path: 'auction',

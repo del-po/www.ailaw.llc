@@ -100,7 +100,7 @@
     <section class="panel">
       <h2 class="block-title">Financial history</h2>
       @for (row of d.earnings.rows; track row.assignmentId) {
-        <a class="row" [routerLink]="['/workspace/assignments', row.assignmentId]">
+        <a class="row" [routerLink]="['/assignments', row.assignmentId]">
           <span class="row-main">
             <span class="file-name">{{ row.service }}</span>
             <span class="small">

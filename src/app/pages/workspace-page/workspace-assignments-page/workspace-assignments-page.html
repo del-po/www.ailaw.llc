@@ -10,7 +10,7 @@
   @if (services().length) {
     <div class="cards" aria-label="Your services">
       @for (s of services(); track s.slug) {
-        <a class="card" [routerLink]="['/workspace/services', s.slug]">
+        <a class="card" [routerLink]="['/assignments/services', s.slug]">
           <span class="card-title">{{ s.name }}</span>
           <span class="card-sub">{{
             s.clients === null
@@ -70,7 +70,7 @@
         <a
           class="card"
           [class.card--done]="a.status === 'done'"
-          [routerLink]="['/workspace/assignments', a.assignmentId]"
+          [routerLink]="['/assignments', a.assignmentId]"
         >
           <span class="card-title">{{ a.service }}</span>
           <span class="card-sub">{{ a.client || '—' }} · {{ a.orderNumber }}</span>

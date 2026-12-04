@@ -47,7 +47,7 @@ export async function incomeChanged(key, before, after, env) {
   const lawyerId = await lawyerOf(client);
   if (lawyerId) {
     const slug = (await declarationsService())?.serviceId || '';
-    const link = `${env.origin}/workspace/${slug ? 'services/' + slug : 'assignments'}`;
+    const link = `${env.origin}/assignments${slug ? '/services/' + slug : ''}`;
     await notify({ ...n, audience: 'lawyer', to: lawyerId, type: 'declaration.income', link }, env);
   } else {
     for (const a of await activeAdmins()) {

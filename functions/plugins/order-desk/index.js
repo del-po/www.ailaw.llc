@@ -316,7 +316,7 @@ async function reopenLead(order, s, note, env, caller) {
     await addHistory(d.ref, 'revision', note, caller?.email);
     const lawyer = await lawyerById(a.lawyerId);
     if (!lawyer) continue;
-    const link = `${env.origin}/workspace/assignments/${d.id}`;
+    const link = `${env.origin}/assignments/${d.id}`;
     await notify(
       {
         audience: 'lawyer',
@@ -357,7 +357,7 @@ async function approveLead(order, s, env, caller) {
         type: 'assignment.approved',
         title: `Approved: ${order.serviceName}`,
         body: `Your result for "${s.clientLabel}" (order ${order.orderNumber}) was approved.`,
-        link: `${env.origin}/workspace/assignments/${d.id}`,
+        link: `${env.origin}/assignments/${d.id}`,
       },
       env,
     );

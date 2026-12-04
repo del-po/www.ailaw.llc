@@ -281,7 +281,7 @@ async function remindDeadlines(orders, env) {
             type: 'assignment.deadline',
             title: `${late ? 'Past deadline' : 'Due tomorrow'}: ${order.serviceName}`,
             body: `Order ${order.orderNumber} · deadline ${due.toISOString().slice(0, 10)}`,
-            link: `${env.origin}/workspace/assignments/${d.id}`,
+            link: `${env.origin}/assignments/${d.id}`,
           },
           env,
         );

@@ -155,7 +155,7 @@ export async function assignLawyer(order, lawyer, options, env) {
   await db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).set(record);
   await db.doc('Orders/' + order.orderNumber).update({ internalFolder: internal, updatedAt: now() });
 
-  const link = `${env.origin}/workspace/assignments/${assignmentId}`;
+  const link = `${env.origin}/assignments/${assignmentId}`;
   const due = record.dueAt ? record.dueAt.toISOString().slice(0, 10) : '';
   const sent = await notify(
     {
