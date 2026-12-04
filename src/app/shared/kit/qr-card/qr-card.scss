@@ -52,7 +52,7 @@
 // Always on white so it scans in both themes
 .qr {
   display: block;
-  width: var(--qr-size, 76px);
+  width: calc(var(--qr-size, 76px) * 0.9);
   aspect-ratio: 1;
   padding: 6px;
   background: #ffffff;
