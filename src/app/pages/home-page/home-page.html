@@ -92,7 +92,7 @@
             class="menu-item"
             [class.is-active]="activeSide() === i"
             [routerLink]="item.link"
-            (mouseenter)="hoveredSide.set(i)"
+            (mouseenter)="selectedSide.set(i)"
             (click)="selectedSide.set(i)"
           >
             <span class="menu-label">{{ item.label }}</span>
