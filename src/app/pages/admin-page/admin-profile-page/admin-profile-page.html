@@ -38,22 +38,6 @@
         }
       </div>
     </section>
-
-    <!-- ---------- Permissions ---------- -->
-    <section class="card">
-      <h2 class="card-title">Permissions</h2>
-      <ul class="perms">
-        @for (p of m.permissionList; track p.key) {
-          <li>
-            <span class="pill" [class.pill--yellow]="m.permissions[p.key]">{{ m.permissions[p.key] ? 'Yes' : 'No' }}</span>
-            {{ p.label }}
-          </li>
-        }
-      </ul>
-      @if (m.adminLevel === 'superadmin') {
-        <p class="hint">As superadmin you can do everything.</p>
-      }
-    </section>
   </div>
 
   <!-- ---------- Personal information ---------- -->
@@ -62,17 +46,38 @@
     <div class="row-fields">
       <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
       <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
-      <div><label class="label" for="p-display">Full name</label><input class="input" id="p-display" name="displayName" [value]="m.displayName" /></div>
       <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
-      <div>
-        <label class="label" for="p-email">Email</label>
-        <input class="input" id="p-email" [value]="m.email" readonly />
-        <p class="hint">Your admin login's email</p>
-      </div>
     </div>
     <div class="p-actions">
       <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
     </div>
+  </form>
+
+  <!-- ---------- Email: the admin login's ---------- -->
+  <form class="card form" (submit)="$event.preventDefault(); changeEmail(ef)" #ef>
+    <h2 class="card-title">Email</h2>
+    @if (emailSent(); as sent) {
+      <p class="notice">
+        We sent a link to {{ sent }}. Open it to confirm: your email changes then, and you log in
+        again with the new one. Until then, {{ m.email }} stays.
+      </p>
+    } @else {
+      <p class="hint">You sign in with {{ m.email }}. A new email is confirmed with a link sent to it.</p>
+      <input type="email" class="visually-hidden" [value]="m.email" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+      <div class="row-fields">
+        <div>
+          <label class="label" for="e-new">New email</label>
+          <input class="input" id="e-new" name="newEmail" type="email" autocomplete="email" maxlength="200" required />
+        </div>
+        <div>
+          <label class="label" for="e-pass">Current password</label>
+          <input class="input" id="e-pass" name="password" type="password" autocomplete="current-password" required />
+        </div>
+      </div>
+      <div class="p-actions">
+        <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change email</button>
+      </div>
+    }
   </form>
 
   <!-- ---------- Admins (superadmin only) ---------- -->

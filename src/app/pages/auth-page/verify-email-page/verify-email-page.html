@@ -38,7 +38,7 @@
           </a>
         }
         @case ('changed') {
-          <a class="btn" routerLink="/login">
+          <a class="btn" [routerLink]="loginUrl()">
             <app-shape name="field">Log in</app-shape>
           </a>
         }

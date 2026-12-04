@@ -3,11 +3,13 @@ import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { AdminAccount, Permission } from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { readUpload } from '../../../core/services/read-upload';
+import { AuthService } from '../../../core/services/auth.service';
 import { AdminLayout } from '../admin-layout/admin-layout';
 import { adminErrorMessage } from '../admin-links';
 
-// Admin Profile: the signed-in admin's own details (photo, name, phone;
-// the email is the admin login's), their level and permissions. A
+// Admin Profile: the signed-in admin's own details (photo, first and last
+// name, phone) and their email: the admin login's, changed with a link sent
+// to the new address. A
 // superadmin also sees every admin here, adds new ones (each gets an admin
 // login of their own, separate from any client account) and sets their
 // level and permissions.
@@ -20,6 +22,7 @@ import { adminErrorMessage } from '../admin-links';
 export class AdminProfilePage {
   private readonly records = inject(AdminRecordsService);
   private readonly layout = inject(AdminLayout);
+  private readonly auth = inject(AuthService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly me = signal<(AdminAccount & { permissionList: Permission[] }) | null>(null);
@@ -72,11 +75,26 @@ export class AdminProfilePage {
         await this.records.updateMe({
           firstName: field('firstName'),
           lastName: field('lastName'),
-          displayName: field('displayName'),
           phone: field('phone'),
         }),
       );
     }, 'Profile saved.');
+  }
+
+  // The new address gets a link; the email changes once it is opened
+  protected readonly emailSent = signal<string | null>(null);
+
+  protected changeEmail(form: HTMLFormElement): void {
+    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+    const email = field('newEmail').toLowerCase();
+    if (email === (this.me()?.email ?? '').toLowerCase()) {
+      this.error.set('That is already your email.');
+      return;
+    }
+    this.run(async () => {
+      await this.auth.changeEmail(field('password'), email);
+      this.emailSent.set(email);
+    }, `A confirmation link is on its way to ${email}.`);
   }
 
   protected photo(input: HTMLInputElement): void {

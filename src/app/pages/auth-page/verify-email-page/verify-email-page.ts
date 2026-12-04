@@ -1,6 +1,6 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { ADMIN_TENANT, AuthService, LAWYER_TENANT } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
@@ -32,11 +32,21 @@ export class VerifyEmailPage {
   protected readonly message = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly resendIn = signal(0);
+  // An admin's or lawyer's link carries its tenant; "Log in" then goes to their login page
+  private tenantId: string | null = null;
+  protected loginUrl(): string {
+    return this.tenantId === ADMIN_TENANT
+      ? '/admin/login'
+      : this.tenantId === LAWYER_TENANT
+        ? '/lawyer/login'
+        : '/login';
+  }
 
   constructor() {
     afterNextRender(() => {
       const code = this.route.snapshot.queryParamMap.get('oobCode');
       const mode = this.route.snapshot.queryParamMap.get('mode') ?? '';
+      this.tenantId = this.route.snapshot.queryParamMap.get('tenantId');
       if (code) this.verify(code, CHANGE_MODES.includes(mode));
     });
   }
@@ -45,7 +55,7 @@ export class VerifyEmailPage {
     this.state.set('checking');
     try {
       if (change) {
-        await this.auth.applyEmailChange(code);
+        await this.auth.applyEmailChange(code, this.tenantId);
         this.state.set('changed');
         return;
       }

@@ -3,8 +3,11 @@
 // Admins have a collection of their own, Admins/{login UID}, and logins of
 // their own: the "admins" tenant of Identity Platform (core/guard.js). A
 // client record or a lawyer record never makes anyone an admin.
-//   admins:me        the signed-in admin's own profile
-//   admins:updateMe  their own name, phone, photo
+//   admins:me        the signed-in admin's own profile; an email changed on
+//                    their login (Admin Profile → Email, confirmed by link)
+//                    is copied to their record here
+//   admins:updateMe  their own name, phone, photo (the full name is made
+//                    from first and last name)
 //   admins:list      every admin                               (superadmin)
 //   admins:add       { email, firstName?, lastName?, adminLevel? }: an admin
 //                    login and record; they are emailed a link to set their
@@ -23,7 +26,7 @@ import { docs } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
 
 const LEVELS = ['superadmin', 'admin'];
-const OWN_FIELDS = { firstName: 80, lastName: 80, displayName: 160, phone: 40 };
+const OWN_FIELDS = { firstName: 80, lastName: 80, phone: 40 };
 
 function toAdmin(a) {
   return {
@@ -56,9 +59,12 @@ async function adminById(adminId) {
 
 async function me(caller) {
   if (!caller.admin) throw new ApiError('PROFILE_NOT_FOUND');
-  // Seen now: the panel's "last login"
-  await db.doc('Admins/' + caller.admin.id).update({ lastLoginAt: now() });
-  return { ...toAdmin({ ...caller.admin, lastLoginAt: now() }), permissionList: permissionList() };
+  // Seen now: the panel's "last login"; the login's email, if it changed
+  const changes = { lastLoginAt: now() };
+  const email = String(caller.email || '').toLowerCase();
+  if (email && email !== String(caller.admin.email || '').toLowerCase()) changes.email = email;
+  await db.doc('Admins/' + caller.admin.id).update(changes);
+  return { ...toAdmin({ ...caller.admin, ...changes }), permissionList: permissionList() };
 }
 
 async function updateMe(caller, data) {
@@ -66,6 +72,11 @@ async function updateMe(caller, data) {
   const changes = {};
   for (const [key, max] of Object.entries(OWN_FIELDS)) {
     if (data[key] !== undefined) changes[key] = cleanText(data[key], max, 'INVALID_PROFILE_DATA');
+  }
+  if (changes.firstName !== undefined || changes.lastName !== undefined) {
+    const first = changes.firstName ?? caller.admin.firstName ?? '';
+    const last = changes.lastName ?? caller.admin.lastName ?? '';
+    changes.displayName = [first, last].filter(Boolean).join(' ');
   }
   // A new photo: "Profile Picture" in their folder, replacing the old one;
   // the record keeps its public link. Removing it deletes the file too.

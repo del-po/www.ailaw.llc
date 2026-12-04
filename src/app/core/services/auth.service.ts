@@ -246,8 +246,10 @@ export class AuthService {
   // A new email confirmed (or an unwanted change undone from the old
   // address): Firebase ends the session, so they sign in again with the
   // email now on the account, and that sign-in updates their record
-  async applyEmailChange(code: string): Promise<void> {
+  // tenantId: from the link (?tenantId=…), for an admin or lawyer login
+  async applyEmailChange(code: string, tenantId: string | null = null): Promise<void> {
     const { auth, applyActionCode } = await this.sdk();
+    auth.tenantId = tenantId;
     await applyActionCode(auth, code);
     await this.signOut();
   }
@@ -338,11 +340,12 @@ export class AuthService {
 
   // Firebase emails a link to the new address; the email changes only once
   // it is opened (/auth/action → /verify-email), and the next sign-in
-  // brings it to the client record
+  // brings it to the client's (or the admin's) record. Clients and admins
+  // alike: the link leads back to their own login page
   async changeEmail(currentPassword: string, newEmail: string): Promise<void> {
     const { auth, verifyBeforeUpdateEmail } = await this.sdk();
     await this.reauthenticate(currentPassword);
-    await verifyBeforeUpdateEmail(auth.currentUser!, newEmail, this.linkSettings());
+    await verifyBeforeUpdateEmail(auth.currentUser!, newEmail, this.linkSettings(this.portal()));
   }
 
   // ---------- Password + account (email accounts confirm with their password) ----------
