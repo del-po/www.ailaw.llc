@@ -4,12 +4,13 @@ import { AdminAccount, Permission } from '../../../core/models/records';
 import { AdminRecordsService } from '../../../core/services/admin-records.service';
 import { readUpload } from '../../../core/services/read-upload';
 import { AuthService } from '../../../core/services/auth.service';
+import { MIN_PASSWORD } from '../../auth-page/auth-utils';
 import { AdminLayout } from '../admin-layout/admin-layout';
 import { adminErrorMessage } from '../admin-links';
 
 // Admin Profile: the signed-in admin's own details (photo, first and last
-// name, phone) and their email: the admin login's, changed with a link sent
-// to the new address. A
+// name, phone, email) and their login: the email, changed with a link sent
+// to the new address, and the password. A
 // superadmin also sees every admin here, adds new ones (each gets an admin
 // login of their own, separate from any client account) and sets their
 // level and permissions.
@@ -95,6 +96,26 @@ export class AdminProfilePage {
       await this.auth.changeEmail(field('password'), email);
       this.emailSent.set(email);
     }, `A confirmation link is on its way to ${email}.`);
+  }
+
+  // Current password, then the new one twice; the same password next sign-in on
+  protected readonly minPassword = MIN_PASSWORD;
+
+  protected changePassword(form: HTMLFormElement): void {
+    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value;
+    const next = field('next');
+    if (next.length < MIN_PASSWORD) {
+      this.error.set(`The new password needs at least ${MIN_PASSWORD} characters.`);
+      return;
+    }
+    if (next !== field('repeat')) {
+      this.error.set("The two new passwords don't match.");
+      return;
+    }
+    this.run(async () => {
+      await this.auth.changePassword(field('current'), next);
+      form.reset();
+    }, 'Your password is changed.');
   }
 
   protected photo(input: HTMLInputElement): void {

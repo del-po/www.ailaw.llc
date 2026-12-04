@@ -47,6 +47,11 @@
       <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
       <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
       <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
+      <div>
+        <label class="label" for="p-email">Email</label>
+        <input class="input" id="p-email" [value]="m.email" readonly />
+        <p class="hint">Changed below, under Email</p>
+      </div>
     </div>
     <div class="p-actions">
       <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
@@ -62,9 +67,12 @@
         again with the new one. Until then, {{ m.email }} stays.
       </p>
     } @else {
-      <p class="hint">You sign in with {{ m.email }}. A new email is confirmed with a link sent to it.</p>
-      <input type="email" class="visually-hidden" [value]="m.email" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+      <p class="hint">You sign in with your email. A new one is confirmed with a link sent to it.</p>
       <div class="row-fields">
+        <div>
+          <label class="label" for="e-current">Current email</label>
+          <input class="input" id="e-current" type="email" [value]="m.email" autocomplete="username" readonly />
+        </div>
         <div>
           <label class="label" for="e-new">New email</label>
           <input class="input" id="e-new" name="newEmail" type="email" autocomplete="email" maxlength="200" required />
@@ -78,6 +86,29 @@
         <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change email</button>
       </div>
     }
+  </form>
+
+  <!-- ---------- Password: the admin login's ---------- -->
+  <form class="card form" (submit)="$event.preventDefault(); changePassword(pw)" #pw>
+    <h2 class="card-title">Password</h2>
+    <input type="email" class="visually-hidden" [value]="m.email" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+    <div class="row-fields">
+      <div>
+        <label class="label" for="w-current">Current password</label>
+        <input class="input" id="w-current" name="current" type="password" autocomplete="current-password" required />
+      </div>
+      <div>
+        <label class="label" for="w-new">New password · at least {{ minPassword }} characters</label>
+        <input class="input" id="w-new" name="next" type="password" autocomplete="new-password" [minLength]="minPassword" required />
+      </div>
+      <div>
+        <label class="label" for="w-repeat">Repeat new password</label>
+        <input class="input" id="w-repeat" name="repeat" type="password" autocomplete="new-password" required />
+      </div>
+    </div>
+    <div class="p-actions">
+      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change password</button>
+    </div>
   </form>
 
   <!-- ---------- Admins (superadmin only) ---------- -->
