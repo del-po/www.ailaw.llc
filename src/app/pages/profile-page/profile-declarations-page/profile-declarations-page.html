@@ -222,6 +222,25 @@
         }
       </section>
     }
+
+    <!-- ==================== Cancel the service ==================== -->
+    @if (d.status === 'ended') {
+      @if (d.endsFrom) {
+        <p class="small">Cancelled: no declarations from {{ monthName(d.endsFrom) }} on.</p>
+      }
+    } @else {
+      <section class="cancel" aria-labelledby="cancel-title">
+        <h2 class="block-title" id="cancel-title">⚠️ Cancel service</h2>
+        <p class="cancel-text">
+          You can cancel any time. It takes effect from {{ monthName(d.endsFrom) }}, the first month
+          whose declaration we haven't delivered yet: we file nothing from then on. Declarations
+          already delivered stay yours, here and in your documents.
+        </p>
+        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="cancel(d)">
+          <app-shape name="field">{{ busy() ? 'Cancelling…' : 'Cancel service' }}</app-shape>
+        </button>
+      </section>
+    }
   } @else if (!error()) {
     <div class="skeleton" aria-busy="true"></div>
   }

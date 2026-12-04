@@ -273,6 +273,31 @@ export class ProfileDeclarationsPage {
     }
   }
 
+  // ---------- Cancelling ----------
+
+  protected async cancel(d: MyDeclarations): Promise<void> {
+    const from = this.monthName(d.endsFrom);
+    if (
+      !confirm(
+        `Cancel your 1% Declarations service?\n\nWe file no declarations from ${from} on. ` +
+          'Declarations already delivered stay yours. To start again later, order the service again.',
+      )
+    )
+      return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const result = await this.declarations.cancel();
+      this.month.set('');
+      this.notice.set(`Your service is cancelled from ${this.monthName(result.endsFrom)}.`);
+      await this.load();
+    } catch (error) {
+      this.error.set(authErrorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   // ---------- The declaration ----------
 
   protected async download(month: MyDeclarationMonth): Promise<void> {

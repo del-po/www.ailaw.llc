@@ -159,6 +159,46 @@ export async function setLawyer(key, lawyerId) {
   return { ...client, ...changes };
 }
 
+// ---------- The client ends the service ----------
+
+const nextMonth = (month) => {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
+
+// The first month not covered once they cancel: the first month from the
+// service's start (up to the month reported now) whose declaration hasn't
+// been delivered; with every one delivered, the month after.
+export async function endsFrom(client) {
+  const latest = reportingMonth();
+  const done = new Set(
+    (await months(client.id))
+      .filter((m) => m.deliveredAt || m.declarationFile)
+      .map((m) => m.month),
+  );
+  let month = client.serviceStart || latest;
+  while (month <= latest && done.has(month)) month = nextMonth(month);
+  return month;
+}
+
+// The client cancels (their agreement lets them, any time): the service
+// ends from that month; declarations already delivered stay theirs, and the
+// enrolment order is cancelled. → the client with status, endsFrom
+export async function cancelByClient(client) {
+  requireActive(client);
+  const from = await endsFrom(client);
+  const changes = { status: 'ended', endedAt: now(), endedBy: 'client', endsFrom: from, updatedAt: now() };
+  await clientRef(client.id).update(changes);
+  if (client.orderNumber) {
+    const ref = db.doc('Orders/' + client.orderNumber);
+    const order = (await ref.get()).data();
+    if (order && !['completed', 'cancelled'].includes(order.orderStatus)) {
+      await ref.update({ orderStatus: 'cancelled', cancelledAt: now(), cancelledBy: 'client', updatedAt: now() });
+    }
+  }
+  return { ...client, ...changes };
+}
+
 // ---------- A month's figures, typed in ----------
 
 const amountOf = (value) => {

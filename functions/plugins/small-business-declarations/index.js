@@ -18,7 +18,9 @@
 //   declarations:draft     a chat draft, to fill the form ("Edit")
 //   declarations:confirm   the client presses Confirm on a chat draft
 //   declarations:cancelMine  the client ends their ongoing service (their
-//                          agreement lets either side cancel any time)
+//                          agreement lets either side cancel any time): from
+//                          the first month not yet delivered (data.js
+//                          endsFrom); their lawyer is told (alerts.js)
 // The chat never saves income itself: it drafts, shows a card with every
 // entry and the total, and only the client's Confirm saves it.
 // Admin (a client is named by key: registration ID, or ID-… code):
@@ -46,7 +48,7 @@
 // actions are on the lawyer door, plugins/assignments).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, now, validEmail } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, db, log, now, validEmail } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { join, makeFolder } from '../../core/files.js';
@@ -57,8 +59,10 @@ import {
   ORDER_FOLDER,
   TOOL,
   allClients,
+  cancelByClient,
   checkMonth,
   addClient,
+  endsFrom,
   declarationsService,
   clientRef,
   deleteClient,
@@ -77,6 +81,7 @@ import {
   verify,
 } from './data.js';
 import { deliver, methodOf, monthName } from './delivery.js';
+import { serviceEnded } from './alerts.js';
 import { CURRENCIES, gelRate } from './rates.js';
 import { sendMessage } from './telegram-api.js';
 // The steps of the service's workflow that tick themselves
@@ -267,6 +272,9 @@ async function myDeclarations(caller, data) {
     reportingMonth: reportingMonth(),
     serviceStart: c.serviceStart,
     status: c.status,
+    // Cancelled: the first month not covered; still active: the month a
+    // cancellation would take effect from
+    endsFrom: client.status === 'ended' ? client.endsFrom || '' : await endsFrom(client),
     name: c.name,
     registrationId: c.registrationId,
     outstandingDebt: c.outstandingDebt,
@@ -749,10 +757,14 @@ export default {
         return { month: d.month, status: d.status, entries: d.entries.map(({ date, currency, amount }) => ({ date, currency, amount })) };
       },
       'declarations:confirm': (caller, data) => confirmDraft(caller, data),
-      'declarations:cancelMine': async (caller) => {
-        const client = await ownClient(caller);
-        await clientRef(client.id).update({ status: 'ended', endedAt: now(), endedBy: 'client', updatedAt: now() });
-        return { status: 'ended' };
+      'declarations:cancelMine': async (caller, data, env) => {
+        const client = await cancelByClient(await ownClient(caller));
+        try {
+          await serviceEnded(client, env);
+        } catch (err) {
+          await log('declarations cancel ' + client.id, err);
+        }
+        return { status: 'ended', endsFrom: client.endsFrom };
       },
     },
     admin: {
@@ -785,13 +797,14 @@ export default {
         if (!ctx.caller.signedIn) return { error: 'SIGN_IN_REQUIRED' };
         try {
           const client = await ownClient(ctx.caller);
+          const from = await endsFrom(client);
           return proposeAction(ctx, {
             action: 'declarations:cancelMine',
             data: {},
             title: 'End your 1% declarations service',
             lines: [
               `For ${client.name}${client.registrationId ? ' (' + client.registrationId + ')' : ''}`,
-              'We stop filing your monthly declarations. Declarations already filed stay in your documents.',
+              `From ${monthName(from)} on, we file no more declarations. Declarations already delivered stay in your documents.`,
             ],
             danger: true,
           });

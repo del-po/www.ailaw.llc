@@ -22,6 +22,11 @@ export class DeclarationsService {
     return this.call('declarations:report', input);
   }
 
+  // The client ends the service, from the first month not yet delivered
+  cancel(): Promise<{ status: 'ended'; endsFrom: string }> {
+    return this.call('declarations:cancelMine');
+  }
+
   // What the chat read from the client's message, to fill the form
   draft(draftId: string): Promise<{ month: string; status: string; entries: IncomeEntry[] }> {
     return this.call('declarations:draft', { draftId });

@@ -116,6 +116,9 @@ export interface MyDeclarations {
   reportingMonth: string; // the latest month that can be reported
   serviceStart: string; // the first month covered ('' = not set)
   status: 'active' | 'ended';
+  // Ended: the first month not covered. Active: the month a cancellation
+  // would take effect from (the first one not yet delivered)
+  endsFrom: string;
   name: string;
   registrationId: string;
   outstandingDebt: number;

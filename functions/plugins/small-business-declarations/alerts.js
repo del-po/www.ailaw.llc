@@ -15,6 +15,24 @@ import { declarationsService, findClient, round2 } from './data.js';
 import { monthName } from './delivery.js';
 import { lawyerOf } from './reminders.js';
 
+// The client ended the service: their lawyer (or, without one, the admins)
+// hears from which month nothing more is filed
+export async function serviceEnded(client, env) {
+  const who = `${client.name}${client.registrationId ? ' (' + client.registrationId + ')' : ''}`;
+  const n = {
+    title: `${client.name} cancelled 1% Declarations`,
+    body: `${who} cancelled the service. From ${monthName(client.endsFrom)} on, no declarations are filed for them.`,
+  };
+  const lawyerId = await lawyerOf(client);
+  if (lawyerId) {
+    await notify({ ...n, audience: 'lawyer', to: lawyerId, type: 'declaration.ended', link: `${env.origin}/assignments` }, env);
+  } else {
+    for (const a of await activeAdmins()) {
+      await notify({ ...n, audience: 'admin', to: a.id, type: 'declaration.ended.admin', link: `${env.origin}/admin/declarations` }, env);
+    }
+  }
+}
+
 const CLIENT_SOURCES = ['website', 'chat', 'telegram'];
 const gel = (n) => `${round2(n).toFixed(2)} GEL`;
 
