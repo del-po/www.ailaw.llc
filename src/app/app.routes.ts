@@ -11,7 +11,6 @@ export const routes: Routes = [
   // Main
   {
     path: '',
-    canActivate: [notLawyerGuard],
     loadComponent: () => import('./pages/home-page/home-page').then((m) => m.HomePage),
   },
   {

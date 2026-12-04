@@ -2,7 +2,7 @@
   @if (framed()) {
     <app-stepped-frame class="header-frame" top="deco" bottom="bump" />
   }
-  <a class="logo-link" [routerLink]="auth.isStaff() ? '/workspace' : '/'" aria-label="AI Law home">
+  <a class="logo-link" routerLink="/" aria-label="AI Law home">
     <app-logo class="logo" />
   </a>
 
