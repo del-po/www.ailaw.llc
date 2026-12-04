@@ -9,11 +9,7 @@
   <div class="nav">
     <nav class="nav-links" aria-label="Site">
       @for (item of links(); track item.link) {
-        <a
-          class="nav-link"
-          [routerLink]="item.link"
-          routerLinkActive="is-active"
-        >{{
+        <a class="nav-link" [routerLink]="item.link" routerLinkActive="is-active">{{
           item.label
         }}</a>
       }
@@ -34,48 +30,39 @@
           }
         </a>
       } @else if (auth.user()) {
-        <a class="nav-btn nav-cart" routerLink="/cart" routerLinkActive="is-active" aria-label="Cart">
+        <a
+          class="nav-btn nav-cart"
+          routerLink="/cart"
+          routerLinkActive="is-active"
+          aria-label="Cart"
+        >
           <app-shape name="square-cut"><app-icon name="cart" /></app-shape>
           @if (cartCount()) {
             <span class="nav-badge">{{ cartCount() }}</span>
           }
         </a>
       }
-      @if (auth.user(); as user) {
-        <!-- The administrator's profile icon opens the Admin Control Panel,
-             a lawyer's their profile -->
-        @if (auth.isAdmin() || auth.isStaff()) {
-          <a
-            class="nav-btn nav-profile"
-            [routerLink]="auth.isStaff() ? '/workspace/profile' : '/admin'"
-            routerLinkActive="is-active"
-            [attr.aria-label]="auth.isStaff() ? 'My Profile' : 'Admin Control Panel'"
-          >
-            <app-shape name="square-cut" [front]="!!photo()">
-              @if (photo()) {
-                <img class="avatar-img" [src]="photo()" alt="" referrerpolicy="no-referrer" />
-              } @else {
-                <span class="avatar-initials">{{ initials() }}</span>
-              }
-            </app-shape>
-          </a>
-        } @else {
-          <button
-            class="nav-btn nav-profile"
-            type="button"
-            aria-label="Account menu"
-            [attr.aria-expanded]="accountOpen()"
-            (click)="toggleAccount($event)"
-          >
-            <app-shape name="square-cut" [front]="!!user.photoURL">
-              @if (user.photoURL) {
-                <img class="avatar-img" [src]="user.photoURL" alt="" referrerpolicy="no-referrer" />
-              } @else {
-                <span class="avatar-initials">{{ initials() }}</span>
-              }
-            </app-shape>
-          </button>
-        }
+      @if (auth.user()) {
+        <!-- The profile icon goes straight to the right place: Admin Control
+             Panel (admin), the lawyer's profile, or the client's profile -->
+        <a
+          class="nav-btn nav-profile"
+          [routerLink]="
+            auth.isStaff() ? '/workspace/profile' : auth.isAdmin() ? '/admin' : '/profile'
+          "
+          routerLinkActive="is-active"
+          [attr.aria-label]="
+            auth.isAdmin() && !auth.isStaff() ? 'Admin Control Panel' : 'My Profile'
+          "
+        >
+          <app-shape name="square-cut" [front]="!!photo()">
+            @if (photo()) {
+              <img class="avatar-img" [src]="photo()" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              <span class="avatar-initials">{{ initials() }}</span>
+            }
+          </app-shape>
+        </a>
       } @else {
         <a class="nav-btn nav-profile" routerLink="/login" aria-label="Log in">
           <app-shape name="square-cut"><app-icon name="user" /></app-shape>
