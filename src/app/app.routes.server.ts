@@ -14,7 +14,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'workspace/**', renderMode: RenderMode.Client },
   { path: 'assignments', renderMode: RenderMode.Client },
   { path: 'assignments/**', renderMode: RenderMode.Client },
-  { path: 'auction', renderMode: RenderMode.Client },
 
   // Sign-in pages: they depend on who is signed in, which only the browser knows
   { path: 'login', renderMode: RenderMode.Client },
