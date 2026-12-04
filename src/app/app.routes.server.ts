@@ -12,9 +12,12 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'admin/**', renderMode: RenderMode.Client },
   { path: 'workspace', renderMode: RenderMode.Client },
   { path: 'workspace/**', renderMode: RenderMode.Client },
+  { path: 'assignments', renderMode: RenderMode.Client },
+  { path: 'auction', renderMode: RenderMode.Client },
 
   // Sign-in pages: they depend on who is signed in, which only the browser knows
   { path: 'login', renderMode: RenderMode.Client },
+  { path: 'lawyer/login', renderMode: RenderMode.Client },
   { path: 'register', renderMode: RenderMode.Client },
   { path: 'verify-email', renderMode: RenderMode.Client },
   { path: 'forgot-password', renderMode: RenderMode.Client },
