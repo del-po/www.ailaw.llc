@@ -52,7 +52,7 @@
         <a
           class="nav-btn nav-profile"
           [routerLink]="
-            auth.isStaff() ? '/workspace/profile' : auth.isAdmin() ? '/admin' : '/profile'
+            auth.isStaff() ? '/workspace/profile' : auth.isAdmin() ? '/admin/profile' : '/profile'
           "
           routerLinkActive="is-active"
           [attr.aria-label]="

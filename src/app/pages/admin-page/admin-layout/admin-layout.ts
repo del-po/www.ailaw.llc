@@ -40,9 +40,15 @@ export class AdminLayout {
   protected readonly me = signal<AdminAccount | null>(null);
 
   protected readonly name = computed(
-    () => this.me()?.displayName || this.auth.profile()?.DisplayName || this.auth.user()?.displayName || 'Admin',
+    () =>
+      this.me()?.displayName ||
+      this.auth.profile()?.DisplayName ||
+      this.auth.user()?.displayName ||
+      'Admin',
   );
-  protected readonly photo = computed(() => this.me()?.photoUrl || this.auth.profile()?.PhotoURL || '');
+  protected readonly photo = computed(
+    () => this.me()?.photoUrl || this.auth.profile()?.PhotoURL || '',
+  );
   protected readonly level = computed(() =>
     this.me()?.adminLevel === 'superadmin' ? 'Superadmin' : 'Administrator',
   );
@@ -79,7 +85,10 @@ export class AdminLayout {
   loadMe(): void {
     this.records
       .me()
-      .then((me) => this.me.set(me))
+      .then((me) => {
+        this.me.set(me);
+        this.auth.admin.set(me);
+      })
       .catch(() => undefined);
   }
 

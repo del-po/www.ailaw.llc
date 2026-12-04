@@ -78,6 +78,8 @@ export class Header {
   protected readonly photo = computed(() => {
     if (this.auth.isStaff())
       return this.workspace.current()?.photoUrl || this.auth.user()?.photoURL || '';
+    // An admin session: the admin's own photo (Admin Profile)
+    if (this.auth.isAdmin()) return this.auth.admin()?.photoUrl || '';
     const profile = this.auth.profile();
     return profile ? profile.PhotoURL : this.auth.user()?.photoURL || '';
   });
