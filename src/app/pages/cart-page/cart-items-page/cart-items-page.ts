@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../../core/services/auth.service';
 import { CartService, MAX_QUANTITY } from '../../../core/services/cart.service';
 import { CatalogueService } from '../../../core/services/catalogue.service';
 import { Header } from '../../../shared/components/header/header';
@@ -35,6 +36,13 @@ export class CartItemsPage {
   protected readonly available = computed(() => this.lines().filter((line) => line.service));
   protected readonly unavailable = computed(() => this.lines().filter((line) => !line.service));
   protected readonly totals = computed(() => cartTotals(this.lines()));
+
+  // Why checkout must wait: a service needing a sign-in (or verification)
+  protected readonly auth = inject(AuthService);
+  protected readonly blocked = computed(() => {
+    const reasons = this.available().map((l) => this.auth.orderBlock(l.service!.requires));
+    return reasons.includes('sign-in') ? 'sign-in' : reasons.includes('verified') ? 'verified' : '';
+  });
 
   protected changeQuantity(line: CartLine, step: number): void {
     this.cart.setQuantity(line.slug, line.quantity + step);

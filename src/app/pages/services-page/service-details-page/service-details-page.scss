@@ -152,6 +152,13 @@
   gap: 10px;
 }
 
+// A service they can't order yet: why, instead of the buttons
+.needs {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .qty {
   display: flex;
   gap: 6px;

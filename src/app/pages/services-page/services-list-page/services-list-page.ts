@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { CatalogueService } from '../../../core/services/catalogue.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
 import { LegalService } from '../../../core/models/legal-service';
 import { Header } from '../../../shared/components/header/header';
@@ -22,6 +23,8 @@ const ALL = 'All';
 export class ServicesListPage {
   private readonly catalogue = inject(CatalogueService);
   private readonly cart = inject(CartService);
+  // Who may order what: a service they can't order yet is faded, with why
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 

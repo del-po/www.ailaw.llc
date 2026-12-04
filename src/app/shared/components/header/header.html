@@ -20,7 +20,7 @@
     </nav>
 
     <div class="nav-icons">
-      <!-- The cart only for signed-in clients; lawyers get the bell -->
+      <!-- The cart for everyone (guests too); lawyers get the bell -->
       @if (auth.isStaff()) {
         <a
           class="nav-btn nav-cart"
@@ -33,7 +33,7 @@
             <span class="nav-badge">{{ workspace.unread() }}</span>
           }
         </a>
-      } @else if (auth.user()) {
+      } @else {
         <a
           class="nav-btn nav-cart"
           routerLink="/cart"

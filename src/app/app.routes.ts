@@ -65,7 +65,7 @@ export const routes: Routes = [
   },
   {
     path: 'checkout',
-    canActivate: [notLawyerGuard, authGuard],
+    canActivate: [notLawyerGuard],
     loadComponent: () =>
       import('./pages/cart-page/checkout-page/checkout-page').then((m) => m.CheckoutPage),
   },

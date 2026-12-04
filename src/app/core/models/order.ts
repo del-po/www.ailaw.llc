@@ -13,6 +13,8 @@ export interface OrderRequest {
   fields: Record<string, string>;
   customerNotes: string;
   paymentMethod: 'invoice';
+  // A visitor without a login: their name, email and the code sent to it
+  guest?: { name: string; email: string; code: string };
 }
 
 export interface BankTransfer {

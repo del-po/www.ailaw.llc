@@ -90,7 +90,10 @@ export async function orderFolderReady(order, lines) {
 
 // items: [{ slug, quantity }]; extra: { source, conversationId, details, customerNotes, … }
 // An admin ordering for someone passes extra.client (the client record):
-// then the caller's own login, email check and verification level don't apply
+// then the caller's own login, email check and verification level don't apply.
+// A guest's order (no login; their email confirmed with a code, plugins/
+// ordering) passes extra.client too, with extra.guest: only services anyone
+// may order, and only while ordering is open
 // "blog:my-article", "google", "utm:spring-offer": short, plain text only
 export function cleanReferral(value) {
   const text = String(value ?? '').trim().slice(0, 120);
@@ -107,21 +110,24 @@ function dueFrom(serviceList) {
 }
 
 export async function createOrder(caller, items, extra = {}) {
-  const byAdmin = !!extra.client;
-  if (!byAdmin && !caller.signedIn) throw new ApiError('AUTH_REQUIRED');
-  if (!byAdmin && !caller.emailVerified) throw new ApiError('EMAIL_NOT_VERIFIED');
+  const guest = extra.guest === true && !!extra.client;
+  // For someone else's record: the admin's, or a guest's
+  const forRecord = !!extra.client;
+  const byAdmin = forRecord && !guest;
+  if (!forRecord && !caller.signedIn) throw new ApiError('AUTH_REQUIRED');
+  if (!forRecord && !caller.emailVerified) throw new ApiError('EMAIL_NOT_VERIFIED');
   // New orders paused in System Settings; AI Law can still place orders itself
   if (!byAdmin && !(await platform()).orderingOpen) throw new ApiError('ORDERING_PAUSED');
   if (!Array.isArray(items) || !items.length) throw new ApiError('CART_EMPTY');
   if (items.length > 50) throw new ApiError('CART_LIMIT');
 
   // Only a client login orders for itself (an admin or lawyer login has no client record)
-  if (!byAdmin && caller.pool !== 'client') throw new ApiError('CLIENT_LOGIN_REQUIRED');
+  if (!forRecord && caller.pool !== 'client') throw new ApiError('CLIENT_LOGIN_REQUIRED');
   // A client login whose record wasn't made at sign-in gets it now
   const client = extra.client || caller.client || (await clientByUid(caller.uid)) || (await ensureClient(caller));
   if (!client) throw new ApiError('PROFILE_REQUIRED');
   if (client.status && client.status !== 'active') throw new ApiError('ACCOUNT_INACTIVE');
-  const level = byAdmin ? LEVELS.verified : clientLevel(client);
+  const level = byAdmin ? LEVELS.verified : guest ? LEVELS.guest : clientLevel(client);
 
   const seen = new Set();
   const serviceList = [];
@@ -135,7 +141,9 @@ export async function createOrder(caller, items, extra = {}) {
     if (!service || service.status !== 'active') throw new ApiError('PRODUCT_UNAVAILABLE');
     if (seen.has(service.serviceId)) throw new ApiError('DUPLICATE_ITEM');
     seen.add(service.serviceId);
-    if (level < (LEVELS[service.requires || 'user'] ?? 1)) throw new ApiError('VERIFICATION_REQUIRED');
+    if (level < (LEVELS[service.requires || 'user'] ?? 1)) {
+      throw new ApiError(guest ? 'SIGN_IN_REQUIRED' : 'VERIFICATION_REQUIRED');
+    }
     const quantity = Number(item.quantity ?? 1);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) throw new ApiError('INVALID_QUANTITY');
     const ongoing = service.billing === 'ongoing';
@@ -203,9 +211,9 @@ export async function createOrder(caller, items, extra = {}) {
     serviceId: lines.length === 1 ? lines[0].serviceId : '',
     serviceName: lines.length === 1 ? lines[0].name : lines.length + ' services',
     clientId: client.id,
-    userId: byAdmin ? client.userId || '' : caller.uid,
+    userId: forRecord ? client.userId || '' : caller.uid,
     customerName: cleanText(extra.customerName || client.displayName || caller.name || '', 120),
-    customerEmail: String((byAdmin ? client.email : caller.email) || '').toLowerCase(),
+    customerEmail: String((forRecord ? client.email : caller.email) || '').toLowerCase(),
     customerPhone: asked.customerPhone || cleanText(extra.customerPhone || client.phone || '', 40),
     passport: asked.passport || client.passport || '',
     idNumber: asked.idNumber || client.idNumber || '',

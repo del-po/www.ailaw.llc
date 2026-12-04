@@ -3,9 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { ActionState, ChatMessage, Conversation, LawyerTask, MessagePart } from '../models/chat';
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
-
-// Visitors who aren't signed in get a random id, kept in this browser
-const GUEST_KEY = 'ailaw.guest';
+import { guestId } from './guest-id';
 
 interface ServerConversation {
   id: string;
@@ -305,24 +303,11 @@ export class ChatService {
     this.conversations.update((list) => list.map((c) => (c.id === id ? change(c) : c)));
   }
 
-  private guestId(): string {
-    try {
-      let id = localStorage.getItem(GUEST_KEY);
-      if (!id) {
-        id = crypto.randomUUID();
-        localStorage.setItem(GUEST_KEY, id);
-      }
-      return id;
-    } catch {
-      return crypto.randomUUID(); // storage blocked: a new guest each visit
-    }
-  }
-
   private async body(action: string, data: object): Promise<string> {
     await this.auth.whenReady();
     const idToken = this.auth.user() ? await this.auth.idToken() : null;
     return JSON.stringify(
-      idToken ? { action, idToken, data } : { action, guestId: this.guestId(), data },
+      idToken ? { action, idToken, data } : { action, guestId: guestId(), data },
     );
   }
 

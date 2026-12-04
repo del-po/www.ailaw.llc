@@ -71,6 +71,19 @@ export class AuthService {
     () => this.user()?.providerData.some((p) => p.providerId === 'password') ?? false,
   );
 
+  // What the visitor may order: 0 no login (guest), 1 signed-in client,
+  // 2 verified client
+  readonly orderLevel = computed(() =>
+    !this.user() ? 0 : this.profile()?.Type === 'verified' ? 2 : 1,
+  );
+
+  // Why a service can't be ordered now: 'sign-in', 'verified', or '' (it can)
+  orderBlock(requires: 'guest' | 'user' | 'verified'): '' | 'sign-in' | 'verified' {
+    const needed = requires === 'guest' ? 0 : requires === 'verified' ? 2 : 1;
+    if (this.orderLevel() >= needed) return '';
+    return needed === 1 || !this.user() ? 'sign-in' : 'verified';
+  }
+
   // Email/password accounts must confirm their email; Google ones already have
   readonly needsVerification = computed(() => {
     const user = this.user();

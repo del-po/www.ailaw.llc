@@ -6,6 +6,7 @@ import { DocumentDownload, FolderView } from '../models/document';
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
 import { firstVisit } from './first-visit';
+import { guestId } from './guest-id';
 
 @Service()
 export class OrderService {
@@ -14,9 +15,15 @@ export class OrderService {
 
   // ---------- Client ----------
 
-  // With where the visitor first came from, for Analytics
+  // With where the visitor first came from, for Analytics. A visitor
+  // without a login orders as a guest (order.guest: name, email, code)
   place(order: OrderRequest): Promise<OrderPlaced> {
     return this.call('placeOrder', { ...order, referral: firstVisit() });
+  }
+
+  // A guest's email gets a 6-digit code to confirm it before ordering
+  guestCode(name: string, email: string): Promise<{ sent: boolean; minutes: number }> {
+    return this.call('checkout:guestCode', { name, email });
   }
 
   // The signed-in client's orders, newest first (without their lines)
@@ -29,7 +36,11 @@ export class OrderService {
   }
 
   // 1–5 stars for a completed order
-  rate(orderId: string, rating: number, comment = ''): Promise<{ rating: number; comment: string }> {
+  rate(
+    orderId: string,
+    rating: number,
+    comment = '',
+  ): Promise<{ rating: number; comment: string }> {
     return this.call('orders:rate', { orderId, rating, comment });
   }
 
@@ -62,8 +73,17 @@ export class OrderService {
 
   // ---------- Helpers ----------
 
-  private async call<T>(action: string, data: object = {}, door: string = DOORS.client): Promise<T> {
-    const body = { action, idToken: await this.auth.idToken(), data };
+  // Signed in: the login; on the client door without one, the guest id
+  private async call<T>(
+    action: string,
+    data: object = {},
+    door: string = DOORS.client,
+  ): Promise<T> {
+    await this.auth.whenReady();
+    const body =
+      !this.auth.user() && door === DOORS.client
+        ? { action, guestId: guestId(), data }
+        : { action, idToken: await this.auth.idToken(), data };
     return firstValueFrom(
       this.http.post<DoorResult<T>>(door, body).pipe(
         map((result) => {

@@ -72,9 +72,23 @@ export class CheckoutPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  // Guests (no login): their email is confirmed with a code before ordering
+  protected readonly guest = computed(() => !this.auth.user());
+  // The address the code went to ('' = none sent yet)
+  protected readonly codeSentTo = signal('');
+  protected readonly notice = signal<string | null>(null);
+  // A service in the cart that needs a sign-in (or verification) first
+  protected readonly blocked = computed(() => {
+    const reasons = this.lines().map((l) => this.auth.orderBlock(l.service!.requires));
+    return reasons.includes('sign-in') ? 'sign-in' : reasons.includes('verified') ? 'verified' : '';
+  });
+
   constructor() {
-    // Name and details are filled in from the profile
-    afterNextRender(() => this.auth.loadProfile().catch(() => undefined));
+    // Name and details are filled in from the profile (signed in)
+    afterNextRender(async () => {
+      await this.auth.whenReady();
+      if (this.auth.user()) this.auth.loadProfile().catch(() => undefined);
+    });
   }
 
   // What the profile already knows for a field
@@ -97,13 +111,31 @@ export class CheckoutPage {
     const name = field('name');
     const fields: Record<string, string> = {};
     for (const f of this.fields()) fields[f.key] = field(f.key);
+    const guest = this.guest();
+    const email = guest ? field('email').toLowerCase() : '';
 
     this.busy.set(true);
     this.error.set(null);
+    this.notice.set(null);
+
+    // A guest's first press (or a new address) sends the code
+    if (guest && this.codeSentTo() !== email) {
+      try {
+        const sent = await this.orders.guestCode(name, email);
+        this.codeSentTo.set(email);
+        this.notice.set(
+          `We sent a 6-digit code to ${email}. Type it in below to place your order (it works for ${sent.minutes} minutes).`,
+        );
+      } catch (error) {
+        this.error.set(authErrorMessage(error));
+      }
+      this.busy.set(false);
+      return;
+    }
 
     try {
       // A phone given here is kept in the profile for next time
-      if (fields['phone'] && !this.auth.profile()?.Phone) {
+      if (!guest && fields['phone'] && !this.auth.profile()?.Phone) {
         await this.auth.updateProfile({ phone: fields['phone'] }).catch(() => undefined);
       }
 
@@ -113,6 +145,7 @@ export class CheckoutPage {
         fields,
         customerNotes: field('note'),
         paymentMethod: 'invoice',
+        ...(guest ? { guest: { name, email, code: field('code') } } : {}),
       });
 
       // The confirmation page shows the transfer details and empties the cart

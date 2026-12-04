@@ -46,6 +46,14 @@
                   {{ line.service!.finalPrice | number: '1.0-2' }} {{ line.service!.currency }}
                   {{ line.service!.billing === 'ongoing' ? line.service!.unitLabel : 'each' }}
                 </p>
+                @switch (auth.orderBlock(line.service!.requires)) {
+                  @case ('sign-in') {
+                    <p class="line-needs">Needs you signed in</p>
+                  }
+                  @case ('verified') {
+                    <p class="line-needs">Verified clients only</p>
+                  }
+                }
               </div>
 
               <div class="qty" role="group" [attr.aria-label]="'Quantity of ' + line.service!.name">
@@ -135,9 +143,24 @@
             </div>
           </dl>
 
-          <a class="btn" routerLink="/checkout" [class.is-disabled]="!available().length">
-            <app-shape name="field">Checkout</app-shape>
-          </a>
+          @if (blocked() === 'sign-in') {
+            <a class="btn" routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">
+              <app-shape name="field">Sign in to check out</app-shape>
+            </a>
+            <p class="small">
+              A service in your cart is for signed-in clients. Sign in, or remove it to check out as
+              a guest.
+            </p>
+          } @else if (blocked() === 'verified') {
+            <p class="small">
+              A service in your cart is for verified clients only. Contact AI Law to get verified,
+              or remove it to check out.
+            </p>
+          } @else {
+            <a class="btn" routerLink="/checkout" [class.is-disabled]="!available().length">
+              <app-shape name="field">Checkout</app-shape>
+            </a>
+          }
 
           <p class="small">
             Fixed prices. The final amount is confirmed at checkout before you pay.

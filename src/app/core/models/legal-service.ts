@@ -20,6 +20,8 @@ export interface LegalService {
   billing: 'once' | 'ongoing';
   unitLabel: string;
   checkoutFields: CheckoutRules;
+  // Who can order it: guest (anyone), user (signed in), verified
+  requires: 'guest' | 'user' | 'verified';
 }
 
 export interface ServiceCategory {

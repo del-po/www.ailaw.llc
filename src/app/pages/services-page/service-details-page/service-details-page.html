@@ -87,13 +87,31 @@
             </div>
 
             <div class="buy-buttons">
-              <button type="button" class="btn" (click)="addToCart()">
-                <app-shape name="bar-notch">{{ added() ? 'Added ✓' : 'Add to cart' }}</app-shape>
-              </button>
+              @switch (auth.orderBlock(item.requires)) {
+                @case ('sign-in') {
+                  <a
+                    class="btn"
+                    routerLink="/login"
+                    [queryParams]="{ returnUrl: '/services/' + item.slug }"
+                  >
+                    <app-shape name="bar-notch">Sign in to order</app-shape>
+                  </a>
+                }
+                @case ('verified') {
+                  <p class="needs">Verified clients only: contact AI Law to get verified.</p>
+                }
+                @default {
+                  <button type="button" class="btn" (click)="addToCart()">
+                    <app-shape name="bar-notch">{{
+                      added() ? 'Added ✓' : 'Add to cart'
+                    }}</app-shape>
+                  </button>
 
-              <button type="button" class="btn btn--light" (click)="buyNow()">
-                <app-shape name="bar-notch">Buy now</app-shape>
-              </button>
+                  <button type="button" class="btn btn--light" (click)="buyNow()">
+                    <app-shape name="bar-notch">Buy now</app-shape>
+                  </button>
+                }
+              }
             </div>
           </div>
 

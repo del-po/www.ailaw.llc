@@ -22,6 +22,7 @@ interface ApiService {
   Billing?: 'once' | 'ongoing';
   UnitLabel?: string;
   CheckoutFields?: CheckoutRules;
+  Requires?: 'guest' | 'user' | 'verified';
 }
 
 interface ApiCategory {
@@ -74,6 +75,7 @@ function toLegalService(s: ApiService): LegalService {
     billing: s.Billing === 'ongoing' ? 'ongoing' : 'once',
     unitLabel: s.UnitLabel ?? '',
     checkoutFields: s.CheckoutFields ?? {},
+    requires: s.Requires ?? 'user',
   };
 }
 

@@ -76,6 +76,8 @@ async function toPublic(s) {
     Billing: s.billing === 'ongoing' ? 'ongoing' : 'once',
     UnitLabel: s.billing === 'ongoing' ? s.unitLabel || 'per service' : '',
     CheckoutFields: cleanFields(s.checkoutFields),
+    // Who can order it: guest (anyone), user (signed in) or verified
+    Requires: ['guest', 'user', 'verified'].includes(s.requires) ? s.requires : 'user',
   };
 }
 

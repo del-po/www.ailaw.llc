@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { CatalogueService } from '../../../core/services/catalogue.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { CartService, MAX_QUANTITY } from '../../../core/services/cart.service';
 import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
@@ -21,6 +22,8 @@ import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 export class ServiceDetailsPage {
   private readonly catalogue = inject(CatalogueService);
   private readonly cart = inject(CartService);
+  // Who may order what: a service they can't order yet is faded, with why
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly title = inject(Title);

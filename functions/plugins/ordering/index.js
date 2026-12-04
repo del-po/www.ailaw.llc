@@ -3,7 +3,14 @@
 // Client:
 //   placeOrder   checkout from the cart the browser keeps: { items: [{ slug, quantity }],
 //                customerName, fields (what the services ask for), paymentMethod }
-//                Only "invoice" is accepted for now: AI Law confirms payments by hand
+//                Only "invoice" is accepted for now: AI Law confirms payments by hand.
+//                A visitor without a login orders as a guest: { guest: { name,
+//                email, code } }, the code from checkout:guestCode. Only
+//                services anyone may order; each order makes a new guest
+//                client record (an email proves nothing about who is ordering)
+//   checkout:guestCode  emails a guest a 6-digit code that confirms their
+//                address: valid 15 minutes, 5 tries; at most 5 codes an hour
+//                per address and per browser, 3 guest orders a day per address
 //   start_order  the chat's tool: one service, with the details the client
 //                confirmed; the order then runs the service's workflow, or its
 //                plugin's steps when the service has none (core/workflow.js)
@@ -26,6 +33,7 @@
 // sendReceipt is used by the on-paid job.
 // ==========================================================
 
+import { createHash, randomInt } from 'node:crypto';
 import {
   ApiError,
   COMPANY,
@@ -220,7 +228,13 @@ async function placeOrder(caller, data, env) {
   const paymentMethod = data.paymentMethod || 'invoice';
   if (!PAYMENT_METHODS.includes(paymentMethod)) throw new ApiError('PAYMENT_METHOD_UNAVAILABLE');
   const fields = data.fields && typeof data.fields === 'object' ? data.fields : {};
+  // A visitor without a login: their confirmed email makes a guest record,
+  // once the cart is known to hold only services anyone may order (so a
+  // refused order leaves no record behind)
+  if (!caller.signedIn) await guestCart(items);
+  const guest = caller.signedIn ? null : await guestClient(caller, data.guest);
   const { order } = await createOrder(caller, items, {
+    ...(guest ? { client: guest, guest: true } : {}),
     customerName: data.customerName,
     fields,
     billingAddress: data.billingAddress,
@@ -232,6 +246,127 @@ async function placeOrder(caller, data, env) {
   await startWorkflow(order.orderNumber, env);
   await auctionOn('placed', order.orderNumber, env);
   return paymentInfo(order);
+}
+
+// ---------- Guests: their email confirmed with a code ----------
+
+const CODE_MINUTES = 15;
+const CODE_TRIES = 5;
+const CODES_PER_HOUR = 5;
+const GUEST_ORDERS_PER_DAY = 3;
+const sha = (text) => createHash('sha256').update(String(text)).digest('hex');
+const codeRef = (email) => db.doc('Tickets/guestcode_' + sha(email).slice(0, 32));
+const browserRef = (caller) => db.doc('Tickets/guestbrowser_' + sha(caller.ownerId).slice(0, 32));
+
+function guestEmail(value) {
+  const email = String(value || '').trim().toLowerCase();
+  if (!validEmail(email)) throw new ApiError('INVALID_EMAIL');
+  return email;
+}
+
+// Times within the last hour, the new one added; too many → refused
+async function countHour(ref, field = 'sent') {
+  const hourAgo = Date.now() - 60 * 60 * 1000;
+  const times = ((await ref.get()).data()?.[field] || []).map(Number).filter((t) => t > hourAgo);
+  if (times.length >= CODES_PER_HOUR) throw new ApiError('TOO_MANY_CODES');
+  return [...times, Date.now()];
+}
+
+async function sendGuestCode(caller, data, env) {
+  if (caller.signedIn) throw new ApiError('ALREADY_SIGNED_IN');
+  const email = guestEmail(data.email);
+  const name = cleanText(data.name ?? '', 100).replace(/\s+/g, ' ');
+  const ref = codeRef(email);
+  const sent = await countHour(ref);
+  const browser = await countHour(browserRef(caller));
+  const code = String(randomInt(0, 1000000)).padStart(6, '0');
+  await ref.set({ hash: sha(email + ':' + code), expiresAt: new Date(Date.now() + CODE_MINUTES * 60 * 1000), tries: 0, sent });
+  await browserRef(caller).set({ sent: browser });
+  const ok = await mail(env, {
+    to: email,
+    subject: `${code} is your AI Law confirmation code`,
+    text: [
+      name ? `Hello ${name.split(' ')[0]},` : 'Hello,',
+      '',
+      `Your confirmation code is ${code}.`,
+      '',
+      `Type it in at checkout to confirm your email and place your order. It works for ${CODE_MINUTES} minutes.`,
+      "If you didn't try to order at AI Law, ignore this email: nothing happens without the code.",
+      '',
+      `AI Law LLC · ${COMPANY.website}`,
+    ].join('\n'),
+  });
+  if (!ok) throw new ApiError('EMAIL_FAILED');
+  return { sent: true, minutes: CODE_MINUTES };
+}
+
+async function guestCart(items) {
+  if (!items.length) throw new ApiError('CART_EMPTY');
+  for (const item of items) {
+    const service = await serviceBySlug(String(item?.slug || ''));
+    if (!service || service.status !== 'active') throw new ApiError('PRODUCT_UNAVAILABLE');
+    if ((service.requires || 'user') !== 'guest') throw new ApiError('SIGN_IN_REQUIRED');
+  }
+  if (!(await platform()).orderingOpen) throw new ApiError('ORDERING_PAUSED');
+}
+
+// The guest's code checked (once: it is used up), then their new guest record
+async function guestClient(caller, input = {}) {
+  const email = guestEmail(input.email);
+  const name = cleanText(input.name ?? '', 100, 'INVALID_NAME').replace(/\s+/g, ' ');
+  if (name.length < 2) throw new ApiError('NAME_REQUIRED');
+  const ref = codeRef(email);
+  const ticket = (await ref.get()).data();
+  if (!ticket?.hash) throw new ApiError('CODE_REQUIRED');
+  if (Date.now() > +ticket.expiresAt.toDate()) throw new ApiError('CODE_EXPIRED');
+  if (ticket.tries >= CODE_TRIES) throw new ApiError('CODE_EXPIRED');
+  if (sha(email + ':' + String(input.code || '').trim()) !== ticket.hash) {
+    await ref.update({ tries: (ticket.tries || 0) + 1 });
+    throw new ApiError('WRONG_CODE');
+  }
+  // Used up, whatever happens next; the hourly count stays
+  await ref.update({ hash: '', tries: CODE_TRIES });
+
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  const recent = (await db.collection('Orders').where('customerEmail', '==', email).get()).docs.filter(
+    (d) => !d.data().userId && +(d.data().createdAt?.toDate?.() || 0) > dayAgo,
+  );
+  if (recent.length >= GUEST_ORDERS_PER_DAY) throw new ApiError('TOO_MANY_ORDERS');
+
+  const words = titleCase(name).split(' ');
+  return newGuest({ firstName: words[0], lastName: words.slice(1).join(' '), email, verified: true });
+}
+
+// A new guest client record with its own folder: from the website (email
+// confirmed with a code) or added by an admin
+async function newGuest({ firstName, lastName, email, phone = '', verified = false }) {
+  const clientId = await newCode('ID', 'Clients');
+  const record = {
+    clientId,
+    type: 'guest',
+    status: 'active',
+    firstName,
+    lastName,
+    displayName: [firstName, lastName].filter(Boolean).join(' '),
+    email,
+    phone,
+    passport: '',
+    idNumber: '',
+    address: '',
+    notes: '',
+    userId: '',
+    role: 'client',
+    providers: [],
+    emailVerified: verified,
+    photoUrl: '',
+    folder: '',
+    createdAt: now(),
+    updatedAt: now(),
+    lastLoginAt: null,
+  };
+  record.folder = await makeFolder(clientFolder(clientId, record.displayName));
+  await db.doc('Clients/' + clientId).set(record);
+  return { id: clientId, ...record };
 }
 
 // Checks the AI's details against the plugin's fields
@@ -339,33 +474,7 @@ async function orderClient(data) {
   const firstName = titleCase(cleanText(guest.firstName, 80));
   const lastName = titleCase(cleanText(guest.lastName, 80));
   if (!firstName) throw new ApiError('MISSING_NAME');
-  const clientId = await newCode('ID', 'Clients');
-  const record = {
-    clientId,
-    type: 'guest',
-    status: 'active',
-    firstName,
-    lastName,
-    displayName: [firstName, lastName].filter(Boolean).join(' '),
-    email,
-    phone: cleanText(guest.phone, 30),
-    passport: '',
-    idNumber: '',
-    address: '',
-    notes: '',
-    userId: '',
-    role: 'client',
-    providers: [],
-    emailVerified: false,
-    photoUrl: '',
-    folder: '',
-    createdAt: now(),
-    updatedAt: now(),
-    lastLoginAt: null,
-  };
-  record.folder = await makeFolder(clientFolder(clientId, record.displayName));
-  await db.doc('Clients/' + clientId).set(record);
-  return { id: clientId, ...record };
+  return newGuest({ firstName, lastName, email, phone: cleanText(guest.phone, 30) });
 }
 
 async function adminCreateOrder(caller, data, env) {
@@ -416,7 +525,9 @@ export default {
   sides: ['client', 'admin'],
   actions: {
     client: {
-      placeOrder: (caller, data, env) => placeOrder(caller, data, env),
+      // Visitors too, as guests (their email confirmed with a code)
+      placeOrder: { guest: true, run: (caller, data, env) => placeOrder(caller, data, env) },
+      'checkout:guestCode': { guest: true, run: (caller, data, env) => sendGuestCode(caller, data, env) },
     },
     admin: {
       'admin:createOrder': (caller, data, env) => adminCreateOrder(caller, data, env),
