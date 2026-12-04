@@ -175,7 +175,8 @@ async function createService(input) {
   const list = await allServices();
   const number = Math.max(0, ...list.map((s) => Number(s.number) || 0)) + 1;
   const s = await checkService(input, {
-    number, requires: 'user', lawyerFee: 0, chatSummary: '', whenToOffer: '', link: '', plugin: '', image: '',
+    number, requires: 'user', lawyerFee: 0, assignmentModel: 'order-based', lawyers: [],
+    chatSummary: '', whenToOffer: '', link: '', plugin: '', image: '',
     shortDescription: '', description: '', status: 'draft', createdAt: now(),
   }, list);
   await db.doc('Services/' + s.serviceId).set(s);

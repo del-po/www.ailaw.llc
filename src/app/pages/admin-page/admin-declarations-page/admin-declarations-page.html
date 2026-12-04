@@ -169,6 +169,7 @@
           >
             <span class="cell-title">{{ c.name }}</span>
             <span class="cell-sub">{{ c.registrationId || 'no registration ID' }}</span>
+            <span class="cell-sub">{{ c.lawyerName || 'No lawyer' }}</span>
             @if (c.status === 'pending') {
               <span class="status status--draft">To verify</span>
             } @else if (c.status === 'ended') {
@@ -258,9 +259,8 @@
                     No income reported for {{ monthName(month()) }}.
                     @if (om?.remindedOn?.length) {
                       Reminded {{ om!.remindedOn.length }}×, last
-                      {{ om!.lastRemindedAt | date: 'MMM d, HH:mm' }}{{
-                        om!.lawyerToldAt ? '; lawyer told' : ''
-                      }}.
+                      {{ om!.lastRemindedAt | date: 'MMM d, HH:mm'
+                      }}{{ om!.lawyerToldAt ? '; lawyer told' : '' }}.
                     }
                     @if (month() === reportingMonth() && oc.status === 'active') {
                       <button type="button" class="action" [disabled]="busy()" (click)="remind(oc)">
@@ -367,6 +367,37 @@
                   <button type="submit" class="btn btn--light" [disabled]="busy()">
                     <app-shape name="bar-notch">Save details</app-shape>
                   </button>
+                </div>
+
+                <div class="grid">
+                  <label class="field">
+                    <span class="field-label">Lawyer · one of the service's lawyers</span>
+                    <app-shape class="field-box" name="field">
+                      <select #lawyer [attr.aria-label]="'Lawyer of ' + oc.name">
+                        <option value="" [selected]="!oc.lawyerId">No lawyer</option>
+                        @for (l of data()!.lawyers; track l.lawyerId) {
+                          <option [value]="l.lawyerId" [selected]="oc.lawyerId === l.lawyerId">
+                            {{ l.name }}
+                          </option>
+                        }
+                        @if (oc.lawyerId && !onService(oc.lawyerId)) {
+                          <option [value]="oc.lawyerId" selected>
+                            {{ oc.lawyerName }} (no longer on the service)
+                          </option>
+                        }
+                      </select>
+                    </app-shape>
+                  </label>
+                  <div class="field field--action">
+                    <button
+                      type="button"
+                      class="btn btn--light"
+                      [disabled]="busy()"
+                      (click)="saveLawyer(oc, lawyer.value)"
+                    >
+                      <app-shape name="bar-notch">Save lawyer</app-shape>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="grid">
@@ -510,7 +541,9 @@
             <span class="field-label">Income reminders</span>
             <app-shape class="field-box" name="field">
               <select name="reminders">
-                <option value="on" [selected]="s.reminders !== false">On: daily until reported</option>
+                <option value="on" [selected]="s.reminders !== false">
+                  On: daily until reported
+                </option>
                 <option value="off" [selected]="s.reminders === false">Off</option>
               </select>
             </app-shape>

@@ -12,6 +12,8 @@
 //                 client cancels and states the fee per unit (unitLabel)
 //   onOrderPlaced a service's plugin hears about each new order of it (e.g.
 //                 1% declarations puts the client on its list)
+//   onOrderFolder the same, once the order's folder exists (e.g. 1%
+//                 declarations makes its Declarations folder inside it)
 //   toOrder       the shape the website shows
 //   orderCard     the card the chat shows
 // What happens after (folder, agreement, email, steps) is the ordering
@@ -66,6 +68,24 @@ export function checkoutRules(serviceList) {
 const hooks = {};
 export function onOrderPlaced(pluginId, run) {
   hooks[pluginId] = run;
+}
+
+const folderHooks = {};
+export function onOrderFolder(pluginId, run) {
+  folderHooks[pluginId] = run;
+}
+
+// Called by the ordering plugin's setupOrder (retried by the daily job, so
+// a hook must be safe to run twice); a failure is logged, never thrown
+export async function orderFolderReady(order, lines) {
+  for (const plugin of new Set(lines.map((l) => l.plugin).filter(Boolean))) {
+    if (!folderHooks[plugin]) continue;
+    try {
+      await folderHooks[plugin](order);
+    } catch (err) {
+      await log('order folder hook ' + plugin + ' ' + order.orderNumber, err);
+    }
+  }
 }
 
 // items: [{ slug, quantity }]; extra: { source, conversationId, details, customerNotes, … }

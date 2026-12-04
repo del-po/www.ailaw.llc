@@ -4,8 +4,8 @@
 //   1st–15th   each active client who hasn't reported gets one reminder a
 //              day (email always, Telegram too when they have it), through
 //              AI Law's communications (core/communications.js)
-//   13th       still missing: their lawyer is told (the lawyer on their
-//              1% declarations order); without one, the admins are
+//   13th       still missing: their lawyer is told (the client's lawyer
+//              on the list); without one, the admins are
 //   any day    an admin presses "Send reminder" on the income table
 // Days come from the tool's settings (reminderFrom, reminderTo, lawyerDay).
 // While testing, only the test client is reminded automatically, and every
@@ -98,8 +98,10 @@ async function remind(client, month, cfg, env, { day, manual = false } = {}) {
   return testing ? `${via} (test)` : via;
 }
 
-// The lawyer on the client's 1% declarations order, if any
+// The client's lawyer (data.js pickLawyer); for a client from before
+// lawyers were kept on the list, the lawyer on their enrolment order
 async function lawyerOf(client) {
+  if (client.lawyerId) return client.lawyerId;
   if (!client.orderNumber) return '';
   const snap = await db.collection(`Orders/${client.orderNumber}/Assignments`).get();
   const lead = snap.docs

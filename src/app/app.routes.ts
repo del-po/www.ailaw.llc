@@ -243,6 +243,15 @@ export const routes: Routes = [
                 (m) => m.WorkspaceAssignmentPage,
               ),
           },
+          // A service given to the lawyer as a whole (service-based), e.g.
+          // 1% Declarations: their clients as a sheet
+          {
+            path: 'services/:slug',
+            loadComponent: () =>
+              import('./pages/workspace-page/workspace-service-page/workspace-service-page').then(
+                (m) => m.WorkspaceServicePage,
+              ),
+          },
           // New orders to bid on (order auctions)
           {
             path: 'auctions',

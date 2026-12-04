@@ -1,0 +1,263 @@
+@use 'mixins' as *;
+@use '../workspace-shared' as *;
+
+@include ws-content;
+
+// ==========================================================
+// A service given to the lawyer as a whole: 1% Declarations as a sheet
+// ==========================================================
+
+.back {
+  align-self: flex-start;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.search {
+  margin-left: auto;
+
+  input {
+    font-size: 13px;
+  }
+}
+
+// ---------- The year sheet ----------
+
+// Per client an Income line and a Tax line: name, label, twelve months,
+// the year's total and the debt on rs.ge. Like frozen columns in a sheet,
+// name and label stay put while the months scroll sideways; Total and
+// Debt stay pinned on the right.
+$columns: 170px 48px repeat(12, 78px) 92px 76px;
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: $columns;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  padding: 1px 0;
+
+  &--head {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  &--tax {
+    padding-bottom: 6px;
+  }
+}
+
+.client-block {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
+
+  &.is-open,
+  &:hover {
+    background: var(--card-bg);
+
+    .name,
+    .kind,
+    .pin-total,
+    .pin-debt {
+      background: var(--sticky-open);
+    }
+
+    .pin-total {
+      box-shadow: 2px 0 0 var(--sticky-open);
+    }
+  }
+
+  &.is-ended .cell-title {
+    color: var(--text-muted);
+  }
+}
+
+// The page background is see-through, so the frozen cells get a solid copy of it
+:host {
+  --sticky-bg: color-mix(in srgb, rgb(var(--grey)) 40%, white);
+  --sticky-open: color-mix(in srgb, white 55%, var(--sticky-bg));
+}
+
+:host-context(body.dark) {
+  --sticky-bg: rgb(var(--black));
+  --sticky-open: color-mix(in srgb, white 4%, rgb(var(--black)));
+}
+
+.name,
+.kind,
+.pin-total,
+.pin-debt {
+  position: sticky;
+  z-index: 1;
+  align-self: stretch;
+  background: var(--sticky-bg);
+}
+
+.name {
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px;
+
+  .pill {
+    margin-top: 4px;
+  }
+}
+
+.cell-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cell-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  left: 170px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.pin-total,
+.pin-debt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.pin-total {
+  right: 78px;
+  border-left: 1px solid var(--line);
+  // Covers the 2px gap to Debt, where scrolled months would peek through
+  box-shadow: 2px 0 0 var(--sticky-bg);
+}
+
+.pin-debt {
+  right: 0;
+}
+
+// A month: reported (outlined) or declaration delivered (yellow); "—" when empty
+.num {
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.cell {
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--line);
+  }
+
+  &.is-reported {
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  &.is-delivered {
+    background: rgb(var(--yellow) / 0.35);
+    color: var(--text);
+  }
+
+  &.is-picked {
+    outline: 2px solid rgb(var(--yellow));
+  }
+}
+
+.line--tax .cell {
+  color: var(--text);
+}
+
+.total,
+.is-debt {
+  font-weight: 700;
+}
+
+// ---------- The open month ----------
+
+.month {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(720px, 100%);
+  padding: 16px 8px 24px;
+
+  .btn {
+    align-self: flex-start;
+    width: 200px;
+  }
+}
+
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.file-input {
+  margin-top: 8px;
+}
+
+// ==========================================================
+// Responsive (largest → smallest)
+// ==========================================================
+
+@include below(tablet) {
+  .search {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

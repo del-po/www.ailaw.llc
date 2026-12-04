@@ -2,13 +2,22 @@ import { Component, afterNextRender, computed, inject, signal } from '@angular/c
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { WorkspaceService } from '../../../core/services/workspace.service';
-import { Assignment } from '../../../core/models/lawyer';
+import { Assignment, ServiceCard } from '../../../core/models/lawyer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { ProgressBar } from '../../../shared/components/progress-bar/progress-bar';
-import { AssignmentFilter, FILTERS, byUrgency, inFilter, isLate, statusLabel } from '../workspace-utils';
+import {
+  AssignmentFilter,
+  FILTERS,
+  byUrgency,
+  inFilter,
+  isLate,
+  statusLabel,
+} from '../workspace-utils';
 
-// Assignments: every assignment as a card, with search and the status
-// filters; a card opens the assignment's own workspace
+// Assignments: first the services given to the lawyer as a whole
+// (service-based, e.g. 1% Declarations: a card opens its client sheet),
+// then every assignment as a card, with search and the status filters; a
+// card opens the assignment's own workspace
 @Component({
   selector: 'app-workspace-assignments-page',
   imports: [DatePipe, DecimalPipe, RouterLink, Shape, ProgressBar],
@@ -25,16 +34,20 @@ export class WorkspaceAssignmentsPage {
   protected readonly isLate = isLate;
 
   protected readonly assignments = signal<Assignment[] | null>(null);
+  protected readonly services = signal<ServiceCard[]>([]);
   protected readonly error = signal(false);
   protected readonly query = signal('');
   // ?filter=new|in_progress|revision|completed (the home page links here)
   protected readonly filter = signal<AssignmentFilter>(
-    (FILTERS.find((f) => f.key === this.route.snapshot.queryParamMap.get('filter'))?.key ?? 'all'),
+    FILTERS.find((f) => f.key === this.route.snapshot.queryParamMap.get('filter'))?.key ?? 'all',
   );
 
   protected readonly counts = computed(() =>
     Object.fromEntries(
-      FILTERS.map((f) => [f.key, (this.assignments() ?? []).filter((a) => inFilter(a, f.key)).length]),
+      FILTERS.map((f) => [
+        f.key,
+        (this.assignments() ?? []).filter((a) => inFilter(a, f.key)).length,
+      ]),
     ),
   );
 
@@ -56,7 +69,12 @@ export class WorkspaceAssignmentsPage {
   protected async load(): Promise<void> {
     this.error.set(false);
     try {
-      this.assignments.set(await this.workspace.assignments());
+      const [assignments, services] = await Promise.all([
+        this.workspace.assignments(),
+        this.workspace.services(),
+      ]);
+      this.assignments.set(assignments);
+      this.services.set(services);
     } catch {
       this.error.set(true);
     }

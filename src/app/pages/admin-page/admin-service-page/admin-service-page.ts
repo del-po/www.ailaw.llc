@@ -22,6 +22,20 @@ const WHO = [
   { value: 'verified', label: 'Verified clients' },
 ];
 
+// Who works on the service's orders (the service's `assignmentModel`,
+// core/assignment.js): each order on its own (auction → automatic →
+// admin), or the whole ongoing service given to its lawyers (`lawyers`)
+const MODELS = [
+  { value: 'order-based', label: 'Order-Based', hint: 'Each order: auction → automatic → admin' },
+  { value: 'service-based', label: 'Service-Based', hint: 'The whole service, to its lawyers' },
+];
+
+// A lawyer who can be given a service
+interface LawyerOption {
+  id: string;
+  name: string;
+}
+
 // One service, on one page: its tool first when it has one (1%
 // Declarations: every client's income reports), then its details, briefly.
 // Edit opens every field the service has in the database, with its steps.
@@ -48,6 +62,7 @@ export class AdminServicePage {
 
   protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
   protected readonly who = WHO;
+  protected readonly models = MODELS;
 
   protected readonly detail = signal<RecordDetail | null>(null);
   protected readonly editing = signal(false);
@@ -61,6 +76,16 @@ export class AdminServicePage {
   protected readonly archived = computed(() => this.detail()?.record.archived === true);
   protected readonly tool = computed(() => TOOLS[this.text('plugin')] ?? '');
 
+  protected readonly model = computed(() =>
+    this.text('assignmentModel') === 'service-based' ? 'service-based' : 'order-based',
+  );
+  protected readonly serviceLawyers = computed<string[]>(() => {
+    const list = this.v()['lawyers'];
+    return Array.isArray(list) ? list : [];
+  });
+  // Approved and active lawyers, and anyone already on the service
+  protected readonly lawyerOptions = signal<LawyerOption[]>([]);
+
   constructor() {
     if (this.isBrowser) this.load();
   }
@@ -69,9 +94,24 @@ export class AdminServicePage {
     this.error.set(null);
     try {
       this.detail.set(await this.records.get('services', this.id));
+      if (this.model() === 'service-based') await this.loadLawyers();
     } catch (error) {
       this.error.set(adminErrorMessage(error));
     }
+  }
+
+  private async loadLawyers(): Promise<void> {
+    if (this.lawyerOptions().length) return;
+    const { records } = await this.records.list('lawyers');
+    const on = this.serviceLawyers();
+    this.lawyerOptions.set(
+      records
+        .filter(
+          (r) => ['approved', 'active'].includes(String(r.values['status'])) || on.includes(r.id),
+        )
+        .map((r) => ({ id: r.id, name: r.title }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    );
   }
 
   private async run(job: () => Promise<unknown>, done = ''): Promise<boolean> {
@@ -123,6 +163,39 @@ export class AdminServicePage {
       'Saved: ' +
         (WHO.find((w) => w.value === requires)?.label ?? requires).toLowerCase() +
         ' can order it.',
+    );
+  }
+
+  // Assignment model: changed right from the details
+  protected setModel(select: HTMLSelectElement): void {
+    const assignmentModel = select.value;
+    if (assignmentModel === this.model()) return;
+    if (
+      assignmentModel === 'service-based' &&
+      !confirm(
+        `Make "${this.text('name')}" Service-Based? New orders of it get no auction: the client is given to one of the service's lawyers.`,
+      )
+    ) {
+      select.value = this.model();
+      return;
+    }
+    this.run(
+      async () => {
+        this.detail.set(await this.records.update('services', this.id, { assignmentModel }));
+        if (assignmentModel === 'service-based') await this.loadLawyers();
+      },
+      'Saved: ' + (MODELS.find((m) => m.value === assignmentModel)?.label ?? assignmentModel) + '.',
+    );
+  }
+
+  // A lawyer on or off the service (service-based)
+  protected toggleLawyer(id: string, on: boolean): void {
+    const current = this.serviceLawyers();
+    const lawyers = on ? [...current, id] : current.filter((x) => x !== id);
+    const name = this.lawyerOptions().find((l) => l.id === id)?.name ?? id;
+    this.run(
+      async () => this.detail.set(await this.records.update('services', this.id, { lawyers })),
+      on ? `${name} is on the service.` : `${name} is off the service.`,
     );
   }
 

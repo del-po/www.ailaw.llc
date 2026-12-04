@@ -53,6 +53,14 @@ export interface AssignmentEvent {
   by: string;
 }
 
+// A service-based service given to the lawyer as a whole (Assignments page)
+export interface ServiceCard {
+  slug: string;
+  name: string;
+  tool: string; // the service's plugin, e.g. small-business-declarations
+  clients: number | null; // their active clients, where the tool counts them
+}
+
 // One of the lawyer's assignments (Firestore → Orders → Assignments)
 export interface Assignment {
   assignmentId: string; // AS-XXXXXXXX
@@ -176,7 +184,13 @@ export interface Performance {
     months: { month: string; completed: number }[]; // last 12
   };
   rating: { average: number; count: number };
-  reviews: { rating: number; comment: string; service: string; orderNumber: string; ratedAt: string }[];
+  reviews: {
+    rating: number;
+    comment: string;
+    service: string;
+    orderNumber: string;
+    ratedAt: string;
+  }[];
   ranking: { position: number | null; of: number };
   revenue: { total: number; currency: string };
   earnings: Earnings;

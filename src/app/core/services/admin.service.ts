@@ -83,7 +83,11 @@ export class AdminService {
     return this.call('workflow:get', { slug });
   }
 
-  setWorkflow(slug: string, steps: WorkflowStep[], cycle?: '' | 'monthly'): Promise<ServiceWorkflow> {
+  setWorkflow(
+    slug: string,
+    steps: WorkflowStep[],
+    cycle?: '' | 'monthly',
+  ): Promise<ServiceWorkflow> {
     return this.call('workflow:set', { slug, steps, cycle });
   }
 
@@ -513,6 +517,11 @@ export class AdminService {
   // ended: the client cancelled the service
   setDeclarationStatus(key: string, status: 'active' | 'ended'): Promise<DeclarationClient> {
     return this.call('declarations:setStatus', { key, status });
+  }
+
+  // One of the service's lawyers; '' takes the client off any lawyer
+  setDeclarationLawyer(key: string, lawyerId: string): Promise<DeclarationClient> {
+    return this.call('declarations:setLawyer', { key, lawyerId });
   }
 
   addDeclarationClient(client: NewDeclarationClient): Promise<DeclarationClient> {

@@ -1,7 +1,8 @@
 // ==========================================================
 // Small business declarations: delivering a declaration
-// The filed declaration (PDF) is saved in the client's own folder
-//   Clients/ID-…_Name/SmallBusinessDeclarations/yyyy.MM.pdf
+// The filed declaration (PDF) is saved in the client's Declarations folder
+// (data.js: inside the enrolment order's folder, or for a client without
+// an order Clients/ID-…_Name/SmallBusinessDeclarations) as yyyy.MM.pdf,
 // linked to its month, and sent the way set for the client (deliveryMethod:
 // telegram or email; unset = Telegram when they have a chat id, else email).
 // A missing contact stops the delivery, never switches channel. Sending
@@ -11,7 +12,8 @@
 import { ApiError, COMPANY, db, now } from '../../core/app.js';
 import { clientFolder as folderOf, join, makeFolder, readFile, saveFile } from '../../core/files.js';
 import { notify, sentBy } from '../../core/communications.js';
-import { FOLDER, checkMonth, findClient, monthRef, requireActive, round2, settings } from './data.js';
+import { orderByNumber } from '../../core/records.js';
+import { FOLDER, ORDER_FOLDER, checkMonth, findClient, monthRef, requireActive, round2, settings } from './data.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -21,9 +23,14 @@ export const fileName = (month) => month.replace('-', '.') + '.pdf';
 
 const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// The client's folder for this service ("" when they have no client record
-// yet); a client record without a folder gets one here
+// Where the client's declarations go: the Declarations folder of their
+// enrolment order; without one, their folder for this service ("" when
+// they have no client record yet; a record without a folder gets one here)
 export async function clientFolder(client) {
+  if (client.orderNumber) {
+    const order = await orderByNumber(client.orderNumber);
+    if (order?.folder && !order.folder.startsWith('drive:')) return makeFolder(join(order.folder, ORDER_FOLDER));
+  }
   if (!client.clientId) return '';
   const ref = db.doc('Clients/' + client.clientId);
   const record = (await ref.get()).data();
@@ -115,7 +122,8 @@ async function send(client, month, file, cfg, env) {
 // upload: { name, type, data (base64) } from the admin page; without it, the
 // month's file already in the folder is sent again
 // key: the client's key in the list (registration ID or ID-… code)
-export async function deliver(key, month, upload, env) {
+// by: who delivered it (AI Law's email, or the lawyer's id)
+export async function deliver(key, month, upload, env, by = '') {
   checkMonth(month);
   const client = requireActive(await findClient({ key }));
   const folder = await clientFolder(client);
@@ -138,7 +146,7 @@ export async function deliver(key, month, upload, env) {
   }
 
   const ref = monthRef(client.id, month);
-  await ref.set({ month, declarationFile: path, serviceFee: cfg.feePerDeclaration, filedAt: now() }, { merge: true });
+  await ref.set({ month, declarationFile: path, serviceFee: cfg.feePerDeclaration, filedAt: now(), filedBy: by }, { merge: true });
   const via = await send(client, month, file, cfg, env);
   await ref.update({ deliveredAt: now(), deliveredVia: via });
   return { month, declarationFile: path, deliveredVia: via };

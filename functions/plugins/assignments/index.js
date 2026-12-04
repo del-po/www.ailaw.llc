@@ -5,6 +5,13 @@
 //                      "approved" into "active"
 //   staff:assignments  their assignments, newest first; cancelled ones are
 //                      left out, and a lawyer never sees anyone else's
+//   staff:services     the service-based services they are a lawyer of
+//                      (core/assignment.js), each a card on Assignments
+//   staff:declarations, staff:declarations:month,
+//   staff:declarations:deliver
+//                      1% declarations: their own clients' sheet, a
+//                      month's figures, the filed declaration
+//                      (small-business-declarations/workspace.js)
 //   staff:case         one assignment in full: order details, steps,
 //                      documents, and its chat thread; opening it the first
 //                      time marks the assignment "in progress"
@@ -32,10 +39,17 @@
 import { ApiError, cleanKey, cleanName, cleanText, db, iso, now } from '../../core/app.js';
 import { scopedConversation } from '../../core/chat.js';
 import { join, listFolder, readFile, saveFile } from '../../core/files.js';
-import { lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug } from '../../core/records.js';
+import { lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug, services } from '../../core/records.js';
 import { completeStep, mail } from '../../core/steps.js';
 import { proposeAction } from '../../core/chat-actions.js';
-import { addHistory, historyOf, payoutOf, priorityOf } from '../../core/assignment.js';
+import { addHistory, historyOf, payoutOf, priorityOf, serviceBased } from '../../core/assignment.js';
+import {
+  lawyerClientCount,
+  lawyerDeliver,
+  lawyerSetMonth,
+  lawyerSheet,
+} from '../small-business-declarations/workspace.js';
+import { PLUGIN as DECLARATIONS } from '../small-business-declarations/data.js';
 import { listFor } from '../../core/communications.js';
 import { changeStep, progressSummary, progressView, tellClient } from '../../core/progress.js';
 
@@ -105,6 +119,25 @@ async function assignments(caller) {
     result.push(toAssignment(doc.id, a, order));
   }
   return result.sort((x, y) => y.assignedAt.localeCompare(x.assignedAt));
+}
+
+// ---------- Service-based services ----------
+
+// The services given to this lawyer as a whole; clients: how many active
+// clients of theirs the service has, where the service's tool counts them
+async function myServices(caller) {
+  await me(caller);
+  const result = [];
+  for (const s of await services()) {
+    if (!serviceBased(s) || !(s.lawyers || []).includes(caller.lawyerId)) continue;
+    result.push({
+      slug: s.serviceId,
+      name: s.name || s.serviceId,
+      tool: s.plugin || '',
+      clients: s.plugin === DECLARATIONS ? await lawyerClientCount(caller.lawyerId) : null,
+    });
+  }
+  return result.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // One of the caller's own assignments, with its order; anything else is refused
@@ -407,6 +440,19 @@ export default {
       'staff:upload': (caller, data) => upload(caller, data),
       'staff:deliver': (caller, data, env) => deliver(caller, data, env),
       'staff:step': (caller, data, env) => stepChange(caller, data, env),
+      'staff:services': (caller) => myServices(caller),
+      'staff:declarations': async (caller, data) => {
+        await me(caller);
+        return lawyerSheet(caller.lawyerId, data);
+      },
+      'staff:declarations:month': async (caller, data) => {
+        await me(caller);
+        return lawyerSetMonth(caller.lawyerId, data);
+      },
+      'staff:declarations:deliver': async (caller, data, env) => {
+        await me(caller);
+        return lawyerDeliver(caller.lawyerId, data, env);
+      },
     },
   },
   chatScope,

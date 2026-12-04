@@ -135,6 +135,8 @@ const DEFAULTS = {
     checkoutFields: { label: 'Checkout details', type: 'object', group: 'Ordering', order: 21 },
     deliveryDays: { label: 'Delivery time (days)', type: 'number', group: 'Ordering', order: 22 },
     channels: { label: 'Channels (email always)', type: 'list', group: 'Ordering', order: 23 },
+    assignmentModel: { label: 'Assignment model', type: 'choice', group: 'Ordering', order: 24, options: ['order-based', 'service-based'] },
+    lawyers: { label: 'Service lawyers (service-based)', type: 'list', group: 'Ordering', order: 25 },
     image: { label: 'Picture', type: 'picture', group: 'Website', order: 30 },
     link: { label: 'Link', group: 'Website', order: 31 },
     chatSummary: { label: 'Chat summary', type: 'longtext', group: 'Chat', order: 40 },
@@ -511,9 +513,22 @@ async function update(caller, data) {
   const r = await requireRecord(kind, data.id);
   const changes = await changesFor(kind, data.values, await allOf(kind));
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
+  if (kind === 'services') await checkServiceLawyers(changes);
   await db.doc(`${k.collection}/${r.id}`).update({ ...changes, updatedAt: now() });
   await afterChange(kind, r, changes, caller);
   return get({ kind, id: r.id });
+}
+
+// A service's lawyers (service-based): Staff ids of lawyers who can work,
+// each once, in the order given
+async function checkServiceLawyers(changes) {
+  if (!('lawyers' in changes)) return;
+  const ids = [...new Set(changes.lawyers)];
+  for (const id of ids) {
+    const lawyer = (await db.doc('Staff/' + id).get()).data();
+    if (!lawyer || !['approved', 'active'].includes(lawyer.status)) throw new ApiError('LAWYER_NOT_AVAILABLE');
+  }
+  changes.lawyers = ids;
 }
 
 // What follows a change: price history, caches
@@ -599,7 +614,8 @@ async function create(caller, data, env) {
     if (!values.name) throw new ApiError('MISSING_NAME');
     id = slugify(values.name);
     const number = Math.max(0, ...records.map((s) => Number(s.number) || 0)) + 1;
-    base = { serviceId: id, number, status: 'draft', currency: 'GEL', price: 0, requires: 'user', billing: 'once' };
+    base = { serviceId: id, number, status: 'draft', currency: 'GEL', price: 0, requires: 'user', billing: 'once', assignmentModel: 'order-based', lawyers: [] };
+    await checkServiceLawyers(values);
     // services/<id>/: its picture and documents
     base.folder = await makeFolder(serviceFolder(id));
   } else if (kind === 'blog') {

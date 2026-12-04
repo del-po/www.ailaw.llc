@@ -300,6 +300,22 @@ export class AdminDeclarationsPage {
     });
   }
 
+  protected onService(lawyerId: string): boolean {
+    return (this.data()?.lawyers ?? []).some((l) => l.lawyerId === lawyerId);
+  }
+
+  protected async saveLawyer(client: DeclarationClient, lawyerId: string): Promise<void> {
+    if (lawyerId === client.lawyerId) {
+      this.notice.set('Nothing changed.');
+      return;
+    }
+    const name = this.data()?.lawyers.find((l) => l.lawyerId === lawyerId)?.name;
+    await this.run(
+      name ? `${client.name} is now ${name}'s client.` : `${client.name} has no lawyer now.`,
+      () => this.admin.setDeclarationLawyer(client.key, lawyerId),
+    );
+  }
+
   protected async saveDebt(client: DeclarationClient, value: string): Promise<void> {
     const amount = Number(value || 0);
     if (!(amount >= 0)) {

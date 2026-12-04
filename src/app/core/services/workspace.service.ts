@@ -10,8 +10,10 @@ import {
   LawyerProfile,
   NotificationSetting,
   Performance,
+  ServiceCard,
   StaffMe,
 } from '../models/lawyer';
+import { DeclarationMonth, DeliveryResult, LawyerDeclarations } from '../models/declarations';
 
 export interface ProfileView {
   profile: LawyerProfile;
@@ -93,6 +95,32 @@ export class WorkspaceService {
   // Assignments given to this lawyer, newest first
   assignments(): Promise<Assignment[]> {
     return this.call('staff:assignments');
+  }
+
+  // Service-based services given to this lawyer as a whole
+  services(): Promise<ServiceCard[]> {
+    return this.call('staff:services');
+  }
+
+  // ---------- 1% declarations: the lawyer's own clients ----------
+
+  declarations(year: string): Promise<LawyerDeclarations> {
+    return this.call('staff:declarations', { year });
+  }
+
+  // income and/or tax for one month; null clears a figure
+  setDeclarationMonth(
+    key: string,
+    month: string,
+    figures: { income?: number | null; tax?: number | null },
+  ): Promise<DeclarationMonth> {
+    return this.call('staff:declarations:month', { key, month, ...figures });
+  }
+
+  // With a file: saved in the client's Declarations folder, then sent to
+  // them. Without: the month's declaration is sent again
+  deliverDeclaration(key: string, month: string, file?: Upload): Promise<DeliveryResult> {
+    return this.call('staff:declarations:deliver', { key, month, file: file ?? null });
   }
 
   // ---------- One case ----------

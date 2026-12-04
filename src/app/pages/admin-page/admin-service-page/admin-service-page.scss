@@ -189,6 +189,22 @@
   white-space: pre-line;
 }
 
+// Service-based: one checkbox per lawyer
+.lawyers {
+  gap: 6px 18px;
+}
+
+.lawyer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+
+  input {
+    accent-color: rgb(var(--yellow));
+  }
+}
+
 .who {
   width: 100%;
   padding: 2px 0;

@@ -21,6 +21,7 @@ import {
   TOOL,
   findClient,
   lastDay,
+  monthRef,
   months,
   register,
   reportIncome,
@@ -28,7 +29,7 @@ import {
   round2,
   settings,
 } from './data.js';
-import { clientFolder, monthName } from './delivery.js';
+import { clientFolder, fileName, monthName } from './delivery.js';
 import { CURRENCIES, gelRate } from './rates.js';
 import { answerCallback, sendDocument, sendMessage } from './telegram-api.js';
 import { linkTelegram } from '../../core/communications.js';
@@ -275,11 +276,13 @@ async function receiveType(ctx, type) {
   return ctx.say('Select the year:', years(list, 'yr'));
 }
 
-// "2025.01.pdf"-style files in the client's folder
+// "2025.01.pdf"-style files: the ones linked to the client's months
+// (wherever they were filed), and any others in their current folder
 async function declarationFiles(client) {
+  const linked = (await months(client.id)).filter((m) => m.declarationFile).map((m) => fileName(m.month));
   const folder = await clientFolder(client);
-  if (!folder) return [];
-  return (await listFolder(folder)).files.map((f) => f.name).filter((n) => /^\d{4}\.\d{2}\.pdf$/.test(n));
+  const found = folder ? (await listFolder(folder)).files.map((f) => f.name) : [];
+  return [...new Set([...linked, ...found])].filter((n) => /^\d{4}\.\d{2}\.pdf$/.test(n));
 }
 
 async function pdfMonths(ctx, year) {
@@ -293,7 +296,9 @@ async function pdfMonths(ctx, year) {
 async function sendPdf(ctx, period) {
   const client = await activeClient(ctx);
   if (!client) return;
-  const file = await readFile(`${await clientFolder(client)}/${period}.pdf`);
+  const month = period.replace('.', '-');
+  const linked = (await monthRef(client.id, month).get()).data()?.declarationFile;
+  const file = await readFile(linked || `${await clientFolder(client)}/${period}.pdf`);
   if (!file) return ctx.say('⚠️ That declaration could not be found.', RECEIVE);
   await sendDocument(ctx.token, ctx.chatId, { name: `${period}.pdf`, content: file.content });
   return ctx.say('What would you like to receive? 👇', RECEIVE);

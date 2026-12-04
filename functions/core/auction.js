@@ -35,6 +35,10 @@
 //   the client              a lawyer is on it       order.assigned
 //   the admins              nobody could take it    auction.attention
 //
+// Service-based services (core/assignment.js) never have auctions: the
+// whole service belongs to its lawyers, so openAuction and restart refuse
+// their orders, even when forced.
+//
 // Clocks: every page showing auctions decides the ones whose time is up
 // as it reads them (settleDue), and a job does the same every minute
 // (doors/index.js: auctionClock), so nothing waits for a visitor.
@@ -42,7 +46,7 @@
 
 import { ApiError, db, iso, log, now, toDate, uuid } from './app.js';
 import { docs, forget, lawyerById, orderByNumber, orderItems, serviceBySlug, setting } from './records.js';
-import { OPEN_STATUSES, assignLawyer, cancelAssignment } from './assignment.js';
+import { OPEN_STATUSES, assignLawyer, cancelAssignment, serviceBased } from './assignment.js';
 import { notify } from './communications.js';
 import { activeAdmins } from './guard.js';
 
@@ -253,11 +257,13 @@ async function activeAssignments(orderNumber) {
 // ---------- Opening ----------
 
 // Opens the order's auction, when the rules say so. force: the admin's
-// Restart (the rules' on/off switch and skipped services don't apply).
+// Restart (the rules' on/off switch and skipped services don't apply; a
+// service-based service still never gets one).
 // Returns the auction, or null when none was opened.
 export async function openAuction(orderNumber, env, { force = false, by = '' } = {}) {
   const order = await orderByNumber(orderNumber);
   if (!order || !['placed', 'in_progress'].includes(order.orderStatus)) return null;
+  if (order.serviceId && serviceBased(await serviceBySlug(order.serviceId))) return null;
   const r = await rules();
   if (!force && (!r.enabled || r.skipServices.includes(order.serviceId))) return null;
   if (['open', 'closing'].includes(order.auction?.status)) return null;
@@ -598,6 +604,7 @@ export async function closeNow(orderNumber, caller, env) {
 export async function restart(orderNumber, caller, env) {
   const order = await orderByNumber(orderNumber);
   if (!order) throw new ApiError('ORDER_NOT_FOUND');
+  if (order.serviceId && serviceBased(await serviceBySlug(order.serviceId))) throw new ApiError('SERVICE_BASED');
   if (!['placed', 'in_progress'].includes(order.orderStatus)) throw new ApiError('ORDER_CLOSED');
   if (order.auction?.status === 'open' || order.auction?.status === 'closing') {
     if (!(await claim(orderNumber, { force: true }))) throw new ApiError('AUCTION_BUSY');

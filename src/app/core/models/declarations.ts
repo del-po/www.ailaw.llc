@@ -30,15 +30,40 @@ export interface DeclarationClient {
   endedAt: string;
   // Another record has the same registration ID: to sort out by hand
   duplicateOf: string;
+  // The client's lawyer: one of the service's lawyers ('' = none)
+  lawyerId: string;
+  lawyerName: string;
   outstandingDebt: number;
   months: DeclarationMonth[];
+}
+
+// A lawyer of the service (Services → Assignment model: Service-Based)
+export interface DeclarationLawyer {
+  lawyerId: string;
+  name: string;
 }
 
 export interface DeclarationsList {
   year: string;
   reportingMonth: string;
   sending: 'test' | 'live';
+  lawyers: DeclarationLawyer[];
   clients: DeclarationClient[];
+}
+
+// ---------- The lawyer's side (Workspace) ----------
+
+// One of the lawyer's own clients: figures only, contacts stay with AI Law
+export type LawyerDeclarationClient = Pick<
+  DeclarationClient,
+  'key' | 'name' | 'registrationId' | 'status' | 'serviceStart' | 'outstandingDebt' | 'months'
+>;
+
+export interface LawyerDeclarations {
+  year: string;
+  reportingMonth: string;
+  sending: 'test' | 'live';
+  clients: LawyerDeclarationClient[];
 }
 
 export interface DeclarationSettings {

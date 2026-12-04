@@ -144,6 +144,45 @@
               </select>
             </dd>
           </div>
+          <div class="stat stat--wide">
+            <dt class="stat-label">Assignment model</dt>
+            <dd class="stat-value small">
+              <select
+                class="who"
+                [disabled]="busy()"
+                (change)="setModel($any($event.target))"
+                aria-label="Assignment model"
+              >
+                @for (m of models; track m.value) {
+                  <option [value]="m.value" [selected]="model() === m.value">
+                    {{ m.label }} · {{ m.hint }}
+                  </option>
+                }
+              </select>
+            </dd>
+          </div>
+          @if (model() === 'service-based') {
+            <div class="stat stat--full">
+              <dt class="stat-label">
+                Service lawyers · new clients go to the one with the fewest
+              </dt>
+              <dd class="stat-value small lawyers">
+                @for (l of lawyerOptions(); track l.id) {
+                  <label class="lawyer">
+                    <input
+                      type="checkbox"
+                      [checked]="serviceLawyers().includes(l.id)"
+                      [disabled]="busy()"
+                      (change)="toggleLawyer(l.id, $any($event.target).checked)"
+                    />
+                    {{ l.name }}
+                  </label>
+                } @empty {
+                  No approved lawyers yet.
+                }
+              </dd>
+            </div>
+          }
         </dl>
       </section>
     </div>

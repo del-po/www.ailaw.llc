@@ -7,6 +7,24 @@
     <button type="button" class="action" (click)="load()">Refresh</button>
   </header>
 
+  @if (services().length) {
+    <div class="cards" aria-label="Your services">
+      @for (s of services(); track s.slug) {
+        <a class="card" [routerLink]="['/workspace/services', s.slug]">
+          <span class="card-title">{{ s.name }}</span>
+          <span class="card-sub">{{
+            s.clients === null
+              ? 'The whole service is yours'
+              : s.clients + (s.clients === 1 ? ' active client' : ' active clients')
+          }}</span>
+          <span class="card-meta">
+            <span class="pill pill--live">Ongoing service</span>
+          </span>
+        </a>
+      }
+    </div>
+  }
+
   <div class="tools">
     <label class="field search">
       <span class="field-label">Search</span>
@@ -40,7 +58,11 @@
     <p class="empty">Loading…</p>
   } @else if (!shown().length) {
     <p class="empty">
-      {{ assignments()!.length ? 'No assignments match.' : 'No assignments yet. When AI Law gives you one, it appears here and you get a notification.' }}
+      {{
+        assignments()!.length
+          ? 'No assignments match.'
+          : 'No assignments yet. When AI Law gives you one, it appears here and you get a notification.'
+      }}
     </p>
   } @else {
     <div class="cards">
@@ -60,7 +82,9 @@
           </span>
           <app-progress-bar [progress]="a.progress" />
           <span class="card-meta">
-            <span class="pill" [class.pill--live]="a.status !== 'done'">{{ statusLabel(a.status) }}</span>
+            <span class="pill" [class.pill--live]="a.status !== 'done'">{{
+              statusLabel(a.status)
+            }}</span>
             @if (a.priority !== 'normal') {
               <span class="pill pill--hot">{{ a.priority }}</span>
             }

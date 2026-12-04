@@ -16,7 +16,8 @@
 //   admin:resendEmail      the confirmation email again
 // After every order (setupOrder, retried by the daily job when it fails):
 //   1. its Storage folder, inside the client's own folder:
-//      Clients/ID-…_Name/2026/<date> - <service> (guests too)
+//      Clients/ID-…_Name/2026/<date> - <service> (guests too); the
+//      service's plugin may add its own folders inside (onOrderFolder)
 //   2. the Legal Services Agreement PDF (+ invoice page when paying by invoice
 //      and something is due); ongoing services get the Ongoing agreement
 //   3. the confirmation email with the PDF attached
@@ -43,7 +44,7 @@ import {
 import { addPart, openService } from '../../core/chat.js';
 import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile } from '../../core/files.js';
 import { pluginRecords } from '../../core/loader.js';
-import { createOrder, orderCard, paymentInfo, toOrder } from '../../core/orders.js';
+import { createOrder, orderCard, orderFolderReady, paymentInfo, toOrder } from '../../core/orders.js';
 import {
   chatSettings,
   clientById,
@@ -90,6 +91,7 @@ export async function setupOrder(orderNumber, env) {
     await makeFolder(order.folder);
     await ref.update({ folder: order.folder, updatedAt: now() });
   }
+  await orderFolderReady(order, await orderItems(orderNumber));
 
   // 2. Agreement
   if (!order.agreement || order.agreement.startsWith('drive:')) {

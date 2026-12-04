@@ -8,7 +8,8 @@
 //       the client record), telegramId, telegramUsername, email,
 //       status (active | pending | ended), serviceStart, endedAt,
 //       outstandingDebt, orderNumber (the enrolment order, if any),
-//       deliveryMethod (telegram | email: how declarations are sent)
+//       deliveryMethod (telegram | email: how declarations are sent),
+//       lawyerId, lawyerName (the client's lawyer: see below)
 //   Clients/{…}/Months/{yyyy-MM}
 //       income, entries (one per income received), source, note,
 //       reportedAt; tax (typed in by AI Law from rs.ge when filing),
@@ -18,13 +19,27 @@
 //                  saved only when the client presses Confirm
 // Clients report income through any channel (Telegram, the website chat,
 // later email or WhatsApp); every channel ends up in reportIncome().
+// The service is service-based (core/assignment.js): it belongs to the
+// lawyers on its Services record, and each client has one of them as
+// their lawyer (pickLawyer: the one with the fewest active clients). AI Law
+// can move a client to another of the service's lawyers (setLawyer).
+// Files: a client who ordered on the website gets their declarations in
+// the enrolment order's folder,
+//   Clients/ID-…_Name/yyyy/<date> - 1% Declarations/Declarations/yyyy.MM.pdf
+// next to the agreement; a client without an order (Telegram, added by
+// hand) in Clients/ID-…_Name/SmallBusinessDeclarations (delivery.js).
 // ==========================================================
 
 import { ApiError, cleanText, db, formatDate, newCode, now } from '../../core/app.js';
 import { clientFolder, makeFolder, removeFolder } from '../../core/files.js';
+import { lawyerName, serviceLawyers } from '../../core/assignment.js';
+import { services } from '../../core/records.js';
 
 export const TOOL = db.doc('ServiceTools/SmallBusinessDeclarations');
 export const FOLDER = 'SmallBusinessDeclarations';
+// Inside the enrolment order's folder
+export const ORDER_FOLDER = 'Declarations';
+export const PLUGIN = 'small-business-declarations';
 
 // What the settings fall back to when the tool document leaves them out
 const DEFAULTS = {
@@ -99,6 +114,77 @@ export function requireActive(client) {
   if (client.status === 'pending') throw new ApiError('VERIFICATION_PENDING');
   if (client.status === 'ended') throw new ApiError('SERVICE_ENDED');
   return client;
+}
+
+// ---------- The client's lawyer ----------
+
+// The service's record (Services/{slug} with this plugin)
+export async function declarationsService() {
+  return (await services()).find((x) => x.plugin === PLUGIN) || null;
+}
+
+// The service's lawyers who can work now: [{ lawyerId, name }]
+export async function lawyersOfService() {
+  return (await serviceLawyers(await declarationsService())).map((l) => ({ lawyerId: l.id, name: lawyerName(l) }));
+}
+
+// A lawyer for a client: the one they have, while still on the service;
+// else the service's lawyer with the fewest active clients (on a tie, the
+// one listed first). { lawyerId: '', lawyerName: '' } when there is none.
+export async function pickLawyer(current = '') {
+  const lawyers = await lawyersOfService();
+  const kept = lawyers.find((l) => l.lawyerId === current);
+  if (kept) return { lawyerId: kept.lawyerId, lawyerName: kept.name };
+  if (!lawyers.length) return { lawyerId: '', lawyerName: '' };
+  const load = new Map(lawyers.map((l) => [l.lawyerId, 0]));
+  for (const c of await allClients()) {
+    if (c.status === 'ended' || !load.has(c.lawyerId)) continue;
+    load.set(c.lawyerId, load.get(c.lawyerId) + 1);
+  }
+  const best = lawyers.reduce((a, b) => (load.get(b.lawyerId) < load.get(a.lawyerId) ? b : a));
+  return { lawyerId: best.lawyerId, lawyerName: best.name };
+}
+
+// AI Law moves a client to another of the service's lawyers ('' = none)
+export async function setLawyer(key, lawyerId) {
+  const client = await findClient({ key });
+  if (!client) throw new ApiError('CLIENT_NOT_FOUND');
+  let changes = { lawyerId: '', lawyerName: '' };
+  if (lawyerId) {
+    const lawyer = (await lawyersOfService()).find((l) => l.lawyerId === lawyerId);
+    if (!lawyer) throw new ApiError('LAWYER_NOT_ON_SERVICE');
+    changes = { lawyerId: lawyer.lawyerId, lawyerName: lawyer.name };
+  }
+  await clientRef(client.id).update({ ...changes, updatedAt: now() });
+  return { ...client, ...changes };
+}
+
+// ---------- A month's figures, typed in ----------
+
+const amountOf = (value) => {
+  if (value === '' || value === null) return null;
+  const n = Number(value);
+  if (!(n >= 0)) throw new ApiError('INVALID_AMOUNT');
+  return round2(n);
+};
+
+// By AI Law or the client's lawyer: income and/or tax for one month; ''
+// or null clears a figure. by: who typed it (email or id)
+export async function saveMonth(client, month, figures, by = '') {
+  checkMonth(month);
+  const ref = monthRef(client.id, month);
+  if (figures.income !== undefined) {
+    const income = amountOf(figures.income);
+    if (income === null) await ref.set({ month, income: null }, { merge: true });
+    else {
+      const entries = [{ date: `${month}-01`, currency: 'GEL', amount: income, rate: 1, gel: income, manual: true }];
+      await ref.set({ month, income, entries, source: 'manual', reportedBy: by, reportedAt: now() }, { merge: true });
+    }
+  }
+  if (figures.tax !== undefined) {
+    await ref.set({ month, tax: amountOf(figures.tax), taxUpdatedAt: now(), taxBy: by }, { merge: true });
+  }
+  return { month, ...(await ref.get()).data() };
 }
 
 // ---------- Reporting income ----------
@@ -205,7 +291,13 @@ export async function verify(key) {
     });
     await makeFolder(`${folder}/${FOLDER}`);
   }
-  const changes = { clientId, status: 'active', serviceStart: client.serviceStart || reportingMonth(), updatedAt: now() };
+  const changes = {
+    clientId,
+    status: 'active',
+    serviceStart: client.serviceStart || reportingMonth(),
+    ...(await pickLawyer(client.lawyerId)),
+    updatedAt: now(),
+  };
   await clientRef(client.id).update(changes);
   return { ...client, ...changes };
 }
@@ -287,6 +379,7 @@ export async function addClient(input) {
     outstandingDebt: 0,
     orderNumber: '',
     duplicateOf: '',
+    ...(await pickLawyer()),
     createdAt: now(),
   };
   await clientRef(key).set(client);
@@ -341,8 +434,10 @@ export async function unenrol(order) {
 // ---------- Enrolling from an order ----------
 
 // A signed-in client ordered the service: they go on the list at once,
-// active, with no verification and no wait for payment. Ordering again
-// after ending the service starts it again on the same record.
+// active, with no verification and no wait for payment, and get their
+// lawyer. Ordering again after ending the service starts it again on the
+// same record; new declarations then go to the new order's folder.
+// The folders come with the order's own (onOrderFolder, index.js).
 export async function enrol(order, client, details = {}) {
   // The first month covered: the one the client reports now (last month),
   // the same month the order's steps work on (core/steps.js)
@@ -354,7 +449,14 @@ export async function enrol(order, client, details = {}) {
   const other = registrationId && !existing ? await findClient({ registrationId }) : null;
   const duplicateOf = other && other.clientId !== client.id ? other.id : '';
   if (existing) {
-    const changes = { status: 'active', endedAt: null, orderNumber: order.orderNumber, clientId: client.id, updatedAt: now() };
+    const changes = {
+      status: 'active',
+      endedAt: null,
+      orderNumber: order.orderNumber,
+      clientId: client.id,
+      ...(await pickLawyer(existing.lawyerId)),
+      updatedAt: now(),
+    };
     if (registrationId && !existing.registrationId) changes.registrationId = registrationId;
     await clientRef(existing.id).update(changes);
     return { ...existing, ...changes };
@@ -378,9 +480,9 @@ export async function enrol(order, client, details = {}) {
     // Put on the list by this order: deleting the order takes them off again
     createdByOrder: order.orderNumber,
     duplicateOf,
+    ...(await pickLawyer()),
     createdAt: now(),
   };
   await clientRef(key).set(record);
-  if (client.folder) await makeFolder(`${client.folder}/${FOLDER}`);
   return { id: key, ...record };
 }

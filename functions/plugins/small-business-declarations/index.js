@@ -25,6 +25,8 @@
 //   declarations:setDebt        outstanding debt, as shown on rs.ge
 //   declarations:setContacts    registration ID, Telegram chat id, email
 //   declarations:setStatus      active / ended (the client cancelled)
+//   declarations:setLawyer      the client's lawyer: one of the service's
+//                               lawyers (Services → Assignment model)
 //   declarations:add            put a client on the list by hand
 //   declarations:delete         take a client off the list completely
 //                               (e.g. a test), optionally with their files
@@ -32,16 +34,22 @@
 //   declarations:deliver        upload a declaration → folder → client
 //   declarations:settings       sending test/live, fee, bank account …
 // Ordering the service on the website puts the client on the list at once
-// (onOrderPlaced below): no verification, no wait for payment.
+// (onOrderPlaced below): no verification, no wait for payment, and gives
+// them a lawyer. The order's folder gets its Declarations folder next to
+// the agreement (onOrderFolder below).
+// Lawyers work on their own clients in the Workspace (workspace.js; its
+// actions are on the lawyer door, plugins/assignments).
 // ==========================================================
 
 import { ApiError, cleanKey, cleanText, now, validEmail } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { proposeAction } from '../../core/chat-actions.js';
-import { onOrderPlaced } from '../../core/orders.js';
+import { join, makeFolder } from '../../core/files.js';
+import { onOrderFolder, onOrderPlaced } from '../../core/orders.js';
 import { clientByUid } from '../../core/records.js';
 import {
   FOLDER,
+  ORDER_FOLDER,
   TOOL,
   allClients,
   checkMonth,
@@ -50,12 +58,15 @@ import {
   deleteClient,
   enrol,
   findClient,
+  lawyersOfService,
   monthRef,
   months,
   reportIncome,
   reportingMonth,
   requireActive,
   round2,
+  saveMonth,
+  setLawyer,
   settings,
   verify,
 } from './data.js';
@@ -73,7 +84,7 @@ import { remindNow } from './reminders.js';
 
 const iso = (v) => (v?.toDate ? v.toDate() : v)?.toISOString?.() || '';
 
-function toMonth(m) {
+export function toMonth(m) {
   return {
     month: m.month,
     income: m.income ?? null,
@@ -90,7 +101,7 @@ function toMonth(m) {
   };
 }
 
-function toClient(c, list = []) {
+export function toClient(c, list = []) {
   return {
     key: c.id,
     registrationId: c.registrationId || '',
@@ -104,6 +115,8 @@ function toClient(c, list = []) {
     serviceStart: c.serviceStart || '',
     endedAt: iso(c.endedAt),
     duplicateOf: c.duplicateOf || '',
+    lawyerId: c.lawyerId || '',
+    lawyerName: c.lawyerName || '',
     outstandingDebt: round2(c.outstandingDebt),
     months: list.map(toMonth).sort((a, b) => a.month.localeCompare(b.month)),
   };
@@ -214,6 +227,10 @@ async function confirmDraft(caller, data) {
 // inside the client's own folder, the way the Documents page opens them
 async function myDeclarations(caller, data) {
   const client = await ownClient(caller);
+  // Paths inside the client's own folder (their Documents page)
+  const base = ((await clientByUid(caller.uid))?.folder || '') + '/';
+  const fileId = (path) =>
+    !path ? '' : path.startsWith(base) ? path.slice(base.length) : `${FOLDER}/${path.split('/').pop()}`;
   const year = /^\d{4}$/.test(String(data.year || '')) ? String(data.year) : undefined;
   const c = toClient(client, await months(client.id, year));
   const cfg = await settings();
@@ -229,7 +246,7 @@ async function myDeclarations(caller, data) {
       tax: m.tax,
       reportedAt: m.reportedAt,
       deliveredAt: m.deliveredAt,
-      fileId: m.declarationFile ? `${FOLDER}/${m.declarationFile.split('/').pop()}` : '',
+      fileId: fileId(m.declarationFile),
     })),
   };
 }
@@ -256,6 +273,8 @@ async function list(data) {
     year,
     reportingMonth: reportingMonth(),
     sending: cfg.sending,
+    // The service's lawyers, to give a client to
+    lawyers: await lawyersOfService(),
     clients: rows.sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
@@ -294,18 +313,8 @@ const amountOf = (value) => {
 // income and/or tax for one month; '' or null clears a figure
 async function setMonth(caller, data) {
   const client = await byKey(data);
-  const month = checkMonth(data.month);
-  const ref = monthRef(client.id, month);
-  if (data.income !== undefined) {
-    const income = amountOf(data.income);
-    if (income === null) await ref.set({ month, income: null }, { merge: true });
-    else {
-      const entries = [{ date: `${month}-01`, currency: 'GEL', amount: income, rate: 1, gel: income, manual: true }];
-      await ref.set({ month, income, entries, source: 'manual', reportedBy: caller.email || caller.uid, reportedAt: now() }, { merge: true });
-    }
-  }
-  if (data.tax !== undefined) await ref.set({ month, tax: amountOf(data.tax), taxUpdatedAt: now() }, { merge: true });
-  return toMonth({ month, ...(await ref.get()).data() });
+  const figures = { income: data.income, tax: data.tax };
+  return toMonth(await saveMonth(client, String(data.month || ''), figures, caller.email || caller.uid));
 }
 
 async function setDebt(data) {
@@ -691,6 +700,7 @@ const adminTools = {
 
 // A signed-in client's order puts them on the list (see enrol)
 onOrderPlaced('small-business-declarations', (order, client) => enrol(order, client, order.details || {}));
+onOrderFolder('small-business-declarations', (order) => makeFolder(join(order.folder, ORDER_FOLDER)));
 
 // ---------- The plugin ----------
 
@@ -719,11 +729,13 @@ export default {
       'declarations:setDebt': (caller, data) => setDebt(data),
       'declarations:setContacts': (caller, data) => setContacts(data),
       'declarations:setStatus': (caller, data) => setStatus(data),
+      'declarations:setLawyer': async (caller, data) =>
+        toClient(await setLawyer(String(data.key || ''), cleanText(data.lawyerId ?? '', 40))),
       'declarations:add': async (caller, data) => toClient(await addClient(data)),
       'declarations:delete': (caller, data) => deleteClient(String(data.key || ''), data.files === true),
       'declarations:verify': (caller, data, env) => verifyPending(data, env),
       'declarations:deliver': (caller, data, env) =>
-        deliver(String(data.key || ''), String(data.month || ''), data.file || null, env),
+        deliver(String(data.key || ''), String(data.month || ''), data.file || null, env, caller.email || caller.uid),
       'declarations:settings': (caller, data) => updateSettings(data),
       'declarations:remind': (caller, data, env) => remindNow(data.key, env),
     },

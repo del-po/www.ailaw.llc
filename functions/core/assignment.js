@@ -15,13 +15,45 @@
 //             is set from it once the order is paid (startPromisedClock)
 // assignLawyer is the one way an assignment is made: the admin's Assign
 // button (plugins/task-desk) and the auction both use it.
+//
+// Assignment model: a property of the service (Services/{slug}), not of
+// one order:
+//   assignmentModel  order-based    each order on its own: auction →
+//                                   automatic → admin (core/auction.js)
+//                    service-based  the whole ongoing service belongs to
+//                                   its lawyers; an order only enrols the
+//                                   client, and never opens an auction
+//   lawyers          service-based: the lawyers the service is given to
+//                    (Staff ids). The service's plugin shares the clients
+//                    among them (e.g. 1% declarations: data.js pickLawyer)
+// A service without the field is order-based.
 // ==========================================================
 
 import { ApiError, FieldValue, cleanText, db, iso, now, uuid } from './app.js';
 import { join, makeFolder } from './files.js';
 import { pluginRecords } from './loader.js';
-import { docs, serviceBySlug } from './records.js';
+import { docs, lawyerById, serviceBySlug } from './records.js';
 import { notify } from './communications.js';
+
+// ---------- Assignment model ----------
+
+export const ASSIGNMENT_MODELS = Object.freeze({
+  'order-based': 'Order-Based',
+  'service-based': 'Service-Based',
+});
+
+export const modelOf = (service) => (service?.assignmentModel === 'service-based' ? 'service-based' : 'order-based');
+export const serviceBased = (service) => modelOf(service) === 'service-based';
+
+// A service-based service's lawyers who can work now, in the service's own order
+export async function serviceLawyers(service) {
+  if (!serviceBased(service)) return [];
+  const ids = Array.isArray(service.lawyers) ? service.lawyers : [];
+  const found = await Promise.all(ids.map((id) => lawyerById(id)));
+  return found.filter((l) => l && ['approved', 'active'].includes(l.status));
+}
+
+export const lawyerName = (lawyer) => `${lawyer.firstName || ''} ${lawyer.lastName || ''}`.trim();
 
 export const PRIORITIES = ['normal', 'high', 'urgent'];
 export const OPEN_STATUSES = ['assigned', 'in_progress', 'revision', 'submitted'];
