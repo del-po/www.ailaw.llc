@@ -1,1 +1,0 @@
-import{t as ee}from"./chunk-DUy2qHCa.js";import"./chunk-CfSV5wCc.js";import"./chunk-Bv-A-tSx.js";import"./chunk-CcskarsS.js";import"./main-6F7XUBPO.js";export{ee as AdminDeclarationsPage};
