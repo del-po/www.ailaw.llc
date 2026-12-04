@@ -7,8 +7,8 @@ import { Footer } from '../../../shared/components/footer/footer';
 import { PanelLayout, PanelPerson } from '../../../shared/components/panel-layout/panel-layout';
 import { PROFILE_NAV } from '../profile-links';
 
-// The client's profile in the shared panel layout: Client Details and
-// Orders in the sidebar, the open page in the main area. Loads the
+// The client's profile in the shared panel layout: My Profile, Orders and
+// Settings in the sidebar, the open page in the main area. Loads the
 // client's record once, for every page.
 @Component({
   selector: 'app-profile-layout',

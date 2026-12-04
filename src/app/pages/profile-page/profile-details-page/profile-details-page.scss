@@ -1,8 +1,9 @@
+@use 'mixins' as *;
 @use 'page' as *;
 @use '../profile-shared' as *;
 
 // ==========================================================
-// Client Details
+// My Profile (Settings shares these styles: profile-settings-page)
 // ==========================================================
 
 @include page-theme;
@@ -15,12 +16,11 @@
   gap: 40px;
 }
 
-// One block per form, separated by a line
+// One block per form, separated by a line; the whole width of the panel
 .block {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 520px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
@@ -32,8 +32,35 @@
   text-transform: uppercase;
 }
 
+// Fields side by side, two to a row; notes, messages and the button
+// take a row of their own
 .form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
   max-width: none;
+
+  > .small,
+  > .message {
+    grid-column: 1 / -1;
+  }
+
+  > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: 220px;
+  }
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// The facts in three columns on wide screens
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: 24px;
 }
 
 // Final delete button: yellow, so it reads as a warning in both themes

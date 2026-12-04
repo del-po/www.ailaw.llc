@@ -18,13 +18,14 @@
 
 .panel {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  // Wide enough for a full name beside the photo
+  grid-template-columns: 300px minmax(0, 1fr);
   // The sidebar and main area frames interlock across this gap
   gap: var(--frame-gap);
   min-height: 70vh;
 
   @include below(tablet-wide) {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 250px minmax(0, 1fr);
   }
 
   @include below(tablet) {
@@ -181,9 +182,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  // The yellow plate ends where the box around the photo ends (.me)
+  margin-right: 16px;
 
   @include below(tablet) {
     flex-direction: row;
+    margin-right: 0;
     overflow-x: auto;
   }
 }
@@ -232,7 +236,6 @@
     flex: 0 0 auto;
     min-height: 40px;
     padding: 0 14px;
-
   }
 }
 

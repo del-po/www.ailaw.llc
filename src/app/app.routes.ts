@@ -151,7 +151,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/profile-page/profile-layout/profile-layout').then((m) => m.ProfileLayout),
     children: [
-      // Client Details: personal and contact details, security, preferences
+      // My Profile: personal and contact details
       {
         path: '',
         loadComponent: () =>
@@ -181,8 +181,15 @@ export const routes: Routes = [
             (m) => m.ProfileOrderPage,
           ),
       },
+      // Settings: how AI Law reaches them, deleting the account
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./pages/profile-page/profile-settings-page/profile-settings-page').then(
+            (m) => m.ProfileSettingsPage,
+          ),
+      },
       // Older addresses (emails, bookmarks) lead to where their content is now
-      { path: 'settings', redirectTo: '' },
       { path: 'declarations', redirectTo: 'orders/declarations' },
       { path: 'documents', redirectTo: 'orders' },
       { path: 'payments', redirectTo: 'orders' },

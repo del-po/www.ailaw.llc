@@ -1,0 +1,127 @@
+<section class="head">
+  <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
+  <h1 class="title">Settings</h1>
+  <p class="lead">How we reach you, and your account.</p>
+</section>
+
+<!-- ---------- How AI Law reaches you ---------- -->
+<section class="block" aria-labelledby="channels-title">
+  <h2 class="block-title" id="channels-title">How we reach you</h2>
+
+  @if (channels(); as c) {
+    <dl class="facts">
+      <div class="fact">
+        <dt>Email · always</dt>
+        <dd>{{ c.email || '—' }}</dd>
+      </div>
+      @if (telegramOn()) {
+        <div class="fact">
+          <dt>Telegram</dt>
+          <dd>
+            @if (c.telegram; as t) {
+              Connected{{ t.username ? ' · @' + t.username : '' }} ·
+              {{ t.connectedAt | date: 'MMM d, y' }}
+            } @else {
+              Not connected
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+
+    @if (telegram().error) {
+      <p class="message" role="alert">{{ telegram().error }}</p>
+    }
+    @if (telegram().done) {
+      <p class="message message--ok" role="status">{{ telegram().done }}</p>
+    }
+
+    @if (telegramOn()) {
+      <div class="pref">
+        @if (c.telegram) {
+          <button
+            type="button"
+            class="btn btn--light"
+            [disabled]="telegram().busy"
+            (click)="disconnectTelegram()"
+          >
+            <app-shape name="field">Disconnect Telegram</app-shape>
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn"
+            [disabled]="telegram().busy"
+            (click)="connectTelegram()"
+          >
+            <app-shape name="field">Connect Telegram</app-shape>
+          </button>
+          <button
+            type="button"
+            class="btn btn--light"
+            [disabled]="telegram().busy"
+            (click)="refreshChannels()"
+          >
+            <app-shape name="field">Refresh</app-shape>
+          </button>
+        }
+      </div>
+      <p class="small">
+        Messages and documents always come by email; with Telegram connected they come there too.
+      </p>
+    }
+  } @else {
+    <p class="small">Loading…</p>
+  }
+</section>
+
+<!-- ---------- Delete account ---------- -->
+<section class="block block--danger" aria-labelledby="delete-title">
+  <h2 class="block-title" id="delete-title">Delete account</h2>
+  <p class="small">
+    Your login and profile are removed for good. Orders, invoices and legal documents we're required
+    to keep are not deleted.
+  </p>
+
+  @if (!confirmingDelete()) {
+    <button type="button" class="btn btn--light" (click)="confirmingDelete.set(true)">
+      <app-shape name="field">Delete my account</app-shape>
+    </button>
+  } @else {
+    <form #deleteForm class="form" (submit)="deleteAccount($event, deleteForm)">
+      @if (auth.hasPassword()) {
+        <label class="field">
+          <span class="field-label">Current password</span>
+          <app-shape class="field-box" name="field">
+            <input name="password" type="password" autocomplete="current-password" required />
+          </app-shape>
+        </label>
+      } @else {
+        <p class="small">Google will ask you to sign in once more to confirm.</p>
+      }
+
+      <label class="field">
+        <span class="field-label">Type {{ deleteWord }} to confirm</span>
+        <app-shape class="field-box" name="field">
+          <input name="confirm" autocomplete="off" required />
+        </app-shape>
+      </label>
+
+      @if (removal().error) {
+        <p class="message" role="alert">{{ removal().error }}</p>
+      }
+
+      <button type="submit" class="btn btn--danger" [disabled]="removal().busy">
+        <app-shape name="field">{{ removal().busy ? 'Deleting…' : 'Delete for good' }}</app-shape>
+      </button>
+      <button
+        type="button"
+        class="btn btn--light"
+        [disabled]="removal().busy"
+        (click)="confirmingDelete.set(false)"
+      >
+        <app-shape name="field">Cancel</app-shape>
+      </button>
+    </form>
+  }
+</section>
