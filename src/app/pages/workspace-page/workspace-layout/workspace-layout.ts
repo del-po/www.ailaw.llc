@@ -29,7 +29,6 @@ export class WorkspaceLayout {
   // My Profile first. Their Chat (the AI assistant, /workspace) is in the header
   protected readonly items = computed<PanelNavItem[]>(() => [
     { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
-    { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Auction Orders', link: '/workspace/auctions', icon: 'gavel' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
     {

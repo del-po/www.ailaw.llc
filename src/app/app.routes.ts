@@ -237,13 +237,8 @@ export const routes: Routes = [
             (m) => m.WorkspaceLayout,
           ),
         children: [
-          {
-            path: 'assignments',
-            loadComponent: () =>
-              import('./pages/workspace-page/workspace-assignments-page/workspace-assignments-page').then(
-                (m) => m.WorkspaceAssignmentsPage,
-              ),
-          },
+          // The list moved to its own page (/assignments, in the header)
+          { path: 'assignments', pathMatch: 'full', redirectTo: '/assignments' },
           {
             path: 'assignments/:id',
             loadComponent: () =>
