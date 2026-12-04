@@ -40,152 +40,54 @@
     </section>
   </div>
 
-  <!-- ---------- Personal information ---------- -->
-  <form class="card form" (submit)="$event.preventDefault(); saveMe(pf)" #pf>
-    <h2 class="card-title">Personal information</h2>
-    <div class="row-fields">
-      <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
-      <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
-      <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
-      <div>
-        <label class="label" for="p-email">Email</label>
-        <input class="input" id="p-email" [value]="m.email" readonly />
-        <p class="hint">Changed below, under Email</p>
-      </div>
+  <!-- ---------- Personal information: shown, then Edit to change ---------- -->
+  <form class="card form" (submit)="$event.preventDefault(); save(pf)" #pf>
+    <div class="card-head">
+      <h2 class="card-title">Personal information</h2>
+      @if (!editing()) {
+        <button type="button" class="btn btn--ghost" (click)="startEdit()">Edit</button>
+      }
     </div>
-    <div class="p-actions">
-      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
-    </div>
-  </form>
 
-  <!-- ---------- Email: the admin login's ---------- -->
-  <form class="card form" (submit)="$event.preventDefault(); changeEmail(ef)" #ef>
-    <h2 class="card-title">Email</h2>
     @if (emailSent(); as sent) {
       <p class="notice">
         We sent a link to {{ sent }}. Open it to confirm: your email changes then, and you log in
         again with the new one. Until then, {{ m.email }} stays.
       </p>
+    }
+
+    @if (!editing()) {
+      <dl class="facts">
+        <div><dt>First name</dt><dd>{{ m.firstName || '—' }}</dd></div>
+        <div><dt>Last name</dt><dd>{{ m.lastName || '—' }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ m.phone || '—' }}</dd></div>
+        <div><dt>Email · you sign in with it</dt><dd>{{ m.email }}</dd></div>
+      </dl>
     } @else {
-      <p class="hint">You sign in with your email. A new one is confirmed with a link sent to it.</p>
       <div class="row-fields">
+        <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
+        <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
+        <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
         <div>
-          <label class="label" for="e-current">Current email</label>
-          <input class="input" id="e-current" type="email" [value]="m.email" autocomplete="username" readonly />
-        </div>
-        <div>
-          <label class="label" for="e-new">New email</label>
-          <input class="input" id="e-new" name="newEmail" type="email" autocomplete="email" maxlength="200" required />
+          <label class="label" for="p-email">Email</label>
+          <input class="input" id="p-email" name="email" type="email" autocomplete="email" maxlength="200" [value]="m.email" required />
+          <p class="hint">A new email is confirmed with a link sent to it</p>
         </div>
         <!-- Only when Firebase asks: a sign-in more than a few minutes old -->
         @if (emailNeedsPassword()) {
           <div>
-            <label class="label" for="e-pass">Current password</label>
-            <input class="input" id="e-pass" name="password" type="password" autocomplete="current-password" required />
-            <p class="hint">For your security, confirm it's you.</p>
+            <label class="label" for="p-pass">Current password</label>
+            <input class="input" id="p-pass" name="password" type="password" autocomplete="current-password" required />
+            <p class="hint">For your security, confirm it's you</p>
           </div>
         }
       </div>
       <div class="p-actions">
-        <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change email</button>
+        <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="cancelEdit()">Cancel</button>
       </div>
     }
   </form>
-
-  <!-- ---------- Password: the admin login's ---------- -->
-  <form class="card form" (submit)="$event.preventDefault(); changePassword(pw)" #pw>
-    <h2 class="card-title">Password</h2>
-    <input type="email" class="visually-hidden" [value]="m.email" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
-    <div class="row-fields">
-      <div>
-        <label class="label" for="w-current">Current password</label>
-        <input class="input" id="w-current" name="current" type="password" autocomplete="current-password" required />
-      </div>
-      <div>
-        <label class="label" for="w-new">New password</label>
-        <input class="input" id="w-new" name="next" type="password" autocomplete="new-password" [minLength]="minPassword" required />
-        <p class="hint">At least {{ minPassword }} characters</p>
-      </div>
-      <div>
-        <label class="label" for="w-repeat">Repeat new password</label>
-        <input class="input" id="w-repeat" name="repeat" type="password" autocomplete="new-password" required />
-      </div>
-    </div>
-    <div class="p-actions">
-      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change password</button>
-    </div>
-  </form>
-
-  <!-- ---------- Admins (superadmin only) ---------- -->
-  @if (isSuper()) {
-    <section class="card">
-      <h2 class="card-title">Admins</h2>
-      <div class="table-wrap">
-        <table class="table table--plain">
-          <thead>
-            <tr>
-              <th>Admin</th>
-              <th>Level</th>
-              @for (p of permissions(); track p.key) {
-                <th>{{ p.label }}</th>
-              }
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (a of admins(); track a.adminId) {
-              <tr>
-                <td>
-                  <strong>{{ a.displayName || a.email }}</strong>
-                  <span class="card-note"> {{ a.adminId }} · {{ a.email }}</span>
-                </td>
-                <td>
-                  <select class="select" [disabled]="busy() || a.adminId === m.adminId" (change)="setLevel(a, $any($event.target).value)">
-                    <option value="admin" [selected]="a.adminLevel === 'admin'">Administrator</option>
-                    <option value="superadmin" [selected]="a.adminLevel === 'superadmin'">Superadmin</option>
-                  </select>
-                </td>
-                @for (p of permissions(); track p.key) {
-                  <td>
-                    <input
-                      type="checkbox"
-                      [checked]="a.permissions[p.key]"
-                      [disabled]="busy() || a.adminLevel === 'superadmin'"
-                      (change)="setPermission(a, p.key, $any($event.target).checked)"
-                    />
-                  </td>
-                }
-                <td>
-                  @if (a.adminId !== m.adminId) {
-                    <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="removeAdmin(a)">Remove</button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <form class="add" (submit)="$event.preventDefault(); addAdmin(af)" #af>
-        <div>
-          <label class="label" for="new-email">New admin's email</label>
-          <input class="input" id="new-email" name="email" type="email" required placeholder="name@example.com" />
-        </div>
-        <div>
-          <label class="label" for="new-first">First name</label>
-          <input class="input" id="new-first" name="firstName" />
-        </div>
-        <div>
-          <label class="label" for="new-last">Last name</label>
-          <input class="input" id="new-last" name="lastName" />
-        </div>
-        <button type="submit" class="btn" [disabled]="busy()">Add admin</button>
-      </form>
-      <p class="hint">
-        A new admin gets an admin login of their own, separate from any client account with the same email,
-        and an email with a link to set its password.
-      </p>
-    </section>
-  }
 } @else if (!error()) {
   <p class="empty">Loading…</p>
 }

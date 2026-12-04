@@ -343,6 +343,14 @@ export const routes: Routes = [
             (m) => m.AdminProfilePage,
           ),
       },
+      // The admin's own settings: password, and the admins (superadmin)
+      {
+        path: 'account',
+        loadComponent: () =>
+          import('./pages/admin-page/admin-account-page/admin-account-page').then(
+            (m) => m.AdminAccountPage,
+          ),
+      },
       {
         path: 'analytics',
         loadComponent: () =>

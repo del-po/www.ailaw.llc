@@ -25,6 +25,8 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Auctions', link: '/admin/auctions', icon: 'gavel', count: 'auctions' },
   { label: 'Lawyers', link: '/admin/lawyers', icon: 'scales', count: 'lawyers' },
   { label: 'Blog', link: '/admin/blog', icon: 'edit' },
+  // The admin's own: password, and the admins (superadmin)
+  { label: 'Settings', link: '/admin/account', icon: 'settings' },
 ];
 
 // Each section's names, for headings and buttons
