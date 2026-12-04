@@ -43,8 +43,8 @@ const sum = (list: (number | null)[]) => list.reduce<number>((t, v) => t + (v ??
 
 // A service-based service given to the lawyer as a whole (Assignments →
 // its card). For 1% Declarations: the lawyer's own clients as a sheet;
-// clicking a month opens it to type in the income and the tax and to
-// upload the filed declaration, which goes to the client.
+// clicking a month opens it: income, tax and the filed declaration, one
+// under the other, with one Save (the declaration goes to the client).
 @Component({
   selector: 'app-workspace-service-page',
   imports: [DatePipe, DecimalPipe, RouterLink, Shape],
@@ -177,10 +177,13 @@ export class WorkspaceServicePage {
     return n;
   }
 
-  protected async saveMonth(
+  // One Save: the figures that changed, then the declaration if one was
+  // chosen (after the tax, so the client's message carries it)
+  protected async save(
     client: LawyerDeclarationClient,
     incomeText: string,
     taxText: string,
+    input: HTMLInputElement,
   ): Promise<void> {
     const income = this.figure(incomeText, 'income');
     const tax = this.figure(taxText, 'tax');
@@ -189,55 +192,44 @@ export class WorkspaceServicePage {
     const figures: { income?: number | null; tax?: number | null } = {};
     if (income !== (old?.income ?? null)) figures.income = income;
     if (tax !== (old?.tax ?? null)) figures.tax = tax;
-    if (!Object.keys(figures).length) {
-      this.notice.set('Nothing changed.');
-      return;
-    }
-    await this.run(`${this.monthName(this.month())} saved.`, () =>
-      this.workspace.setDeclarationMonth(client.key, this.month(), figures),
-    );
-  }
 
-  protected async deliver(client: LawyerDeclarationClient, input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0];
-    if (!file) {
-      this.error.set('Choose the declaration PDF first.');
-      return;
-    }
-    if (file.type !== 'application/pdf') {
+    if (file && file.type !== 'application/pdf') {
       this.error.set('The declaration must be a PDF.');
       return;
     }
-    const noTax =
-      this.openMonth()?.tax == null
-        ? '\nThe tax for this month is empty: the message will leave it out.'
-        : '';
-    const testing =
-      this.data()?.sending !== 'live' ? '\n(Test mode: it goes to AI Law, not the client.)' : '';
-    if (
-      !confirm(
-        `Send the ${this.monthName(this.month())} declaration to ${client.name}?${noTax}${testing}`,
-      )
-    )
+    if (!file && !Object.keys(figures).length) {
+      this.notice.set('Nothing changed.');
       return;
+    }
+    if (file) {
+      const noTax = tax == null ? '\nThe tax is empty: the message will leave it out.' : '';
+      const testing =
+        this.data()?.sending !== 'live' ? '\n(Test mode: it goes to AI Law, not the client.)' : '';
+      if (
+        !confirm(
+          `Save and send the ${this.monthName(this.month())} declaration to ${client.name}?${noTax}${testing}`,
+        )
+      )
+        return;
+    }
+
     const done = await this.run('', async () => {
-      const result = await this.workspace.deliverDeclaration(
-        client.key,
-        this.month(),
-        await readUpload(file),
-      );
-      this.notice.set(`Delivered by ${result.deliveredVia}.`);
+      if (Object.keys(figures).length) {
+        await this.workspace.setDeclarationMonth(client.key, this.month(), figures);
+      }
+      if (file) {
+        const result = await this.workspace.deliverDeclaration(
+          client.key,
+          this.month(),
+          await readUpload(file),
+        );
+        this.notice.set(`Saved, and the declaration was delivered by ${result.deliveredVia}.`);
+      } else {
+        this.notice.set(`${this.monthName(this.month())} saved.`);
+      }
     });
     if (done) input.value = '';
-  }
-
-  protected async resend(client: LawyerDeclarationClient): Promise<void> {
-    if (!confirm(`Send the ${this.monthName(this.month())} declaration to ${client.name} again?`))
-      return;
-    await this.run('', async () => {
-      const result = await this.workspace.deliverDeclaration(client.key, this.month());
-      this.notice.set(`Sent again by ${result.deliveredVia}.`);
-    });
   }
 
   // Runs one change, then reloads the sheet so every figure is fresh

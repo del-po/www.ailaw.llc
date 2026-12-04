@@ -232,19 +232,12 @@ $columns: 170px 48px repeat(12, 78px) 92px 76px;
   }
 }
 
-.upload {
+// One under the other, as wide as a form field
+.fields {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.upload-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 380px;
 }
 
 .file-input {

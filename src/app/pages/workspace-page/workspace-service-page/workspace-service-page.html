@@ -149,7 +149,8 @@
                   }
                 </p>
 
-                <div class="grid">
+                <!-- Income, tax and the declaration, one under the other; one Save -->
+                <div class="fields">
                   <label class="field">
                     <span class="field-label">Income, GEL</span>
                     <app-shape class="field-box" name="field">
@@ -162,44 +163,23 @@
                       <input #tax type="number" min="0" step="0.01" [value]="om?.tax ?? ''" />
                     </app-shape>
                   </label>
+                  <label class="field">
+                    <span class="field-label">{{
+                      om?.declarationFile
+                        ? 'Declaration (PDF) · a new one replaces it and goes to the client'
+                        : 'Declaration (PDF) · goes to the client'
+                    }}</span>
+                    <input #pdf class="file-input" type="file" accept="application/pdf" />
+                  </label>
                 </div>
                 <button
                   type="button"
-                  class="btn btn--light"
+                  class="btn"
                   [disabled]="busy() || oc.status === 'ended'"
-                  (click)="saveMonth(oc, income.value, tax.value)"
+                  (click)="save(oc, income.value, tax.value, pdf)"
                 >
-                  <app-shape name="bar-notch">Save month</app-shape>
+                  <app-shape name="bar-notch">{{ busy() ? 'Saving…' : 'Save' }}</app-shape>
                 </button>
-
-                <div class="upload">
-                  <label class="field">
-                    <span class="field-label">Filed declaration (PDF) · goes to the client</span>
-                    <input #pdf class="file-input" type="file" accept="application/pdf" />
-                  </label>
-                  <div class="upload-actions">
-                    <button
-                      type="button"
-                      class="btn"
-                      [disabled]="busy() || oc.status === 'ended'"
-                      (click)="deliver(oc, pdf)"
-                    >
-                      <app-shape name="bar-notch">{{
-                        busy() ? 'Working…' : 'Upload & deliver'
-                      }}</app-shape>
-                    </button>
-                    @if (om?.declarationFile) {
-                      <button
-                        type="button"
-                        class="action"
-                        [disabled]="busy() || oc.status === 'ended'"
-                        (click)="resend(oc)"
-                      >
-                        Send again
-                      </button>
-                    }
-                  </div>
-                </div>
               </div>
             }
           </div>
