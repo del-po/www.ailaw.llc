@@ -309,14 +309,6 @@ export const routes: Routes = [
       },
     ],
   },
-  {
-    path: 'auction',
-    canMatch: [staffGuard],
-    loadComponent: () =>
-      import('./pages/lawyer-page/lawyer-auction-page/lawyer-auction-page').then(
-        (m) => m.LawyerAuctionPage,
-      ),
-  },
 
   // Bio
 
@@ -428,65 +420,12 @@ export const routes: Routes = [
       },
       ...recordRoutes('blog'),
 
-      // ---------- Older pages, not in the sidebar ----------
-      {
-        path: 'overview',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-dashboard-page/admin-dashboard-page').then(
-            (m) => m.AdminDashboardPage,
-          ),
-      },
-      {
-        path: 'documents',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-documents-page/admin-documents-page').then(
-            (m) => m.AdminDocumentsPage,
-          ),
-      },
-      {
-        path: 'review',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-review-page/admin-review-page').then(
-            (m) => m.AdminReviewPage,
-          ),
-      },
-      {
-        path: 'logs',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-logs-page/admin-logs-page').then((m) => m.AdminLogsPage),
-      },
       // 1% Declarations now opens inside Services → 1% Declarations
       {
         path: 'declarations',
         loadComponent: () =>
           import('./pages/admin-page/admin-declarations-page/admin-declarations-page').then(
             (m) => m.AdminDeclarationsPage,
-          ),
-      },
-      {
-        path: 'ai',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-ai-page/admin-ai-page').then((m) => m.AdminAiPage),
-      },
-      {
-        path: 'communications',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-communications-page/admin-communications-page').then(
-            (m) => m.AdminCommunicationsPage,
-          ),
-      },
-      {
-        path: 'settings',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-settings-page/admin-settings-page').then(
-            (m) => m.AdminSettingsPage,
-          ),
-      },
-      {
-        path: 'content',
-        loadComponent: () =>
-          import('./pages/admin-page/admin-content-page/admin-content-page').then(
-            (m) => m.AdminContentPage,
           ),
       },
     ],

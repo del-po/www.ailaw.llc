@@ -57,7 +57,7 @@ export class Header {
   private readonly lawyerLinks: NavLink[] = [
     { label: 'Workspace', link: '/workspace', icon: 'chat', exact: true },
     { label: 'Assignments', link: '/assignments', icon: 'file' },
-    { label: 'Auction', link: '/auction', icon: 'gavel' },
+    { label: 'Auction', link: '/workspace/auctions', icon: 'gavel' },
   ];
 
   private readonly lawyerExtraLinks: NavLink[] = [
