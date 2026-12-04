@@ -14,7 +14,9 @@
 //                paid orders on, and reminds lawyers of deadlines due
 //                within a day
 //   declarationsMonthChanged  a 1% declarations month changed (income,
-//                tax, delivery): the client's waiting steps tick
+//                tax, delivery): the client's waiting steps tick, and
+//                income the client reported or changed goes to their
+//                lawyer (small-business-declarations/alerts.js)
 //   declarationsBot  the 1% declarations Telegram bot: Telegram sends every
 //                message here (webhook); /setup connects the bot to it
 // Each door lists the plugin code it may load; switching a plugin off or on
@@ -34,6 +36,7 @@ import { OPEN_STATUSES, startPromisedClock } from '../core/assignment.js';
 import { auctionOn, settleDue } from '../core/auction.js';
 import { notify } from '../core/communications.js';
 import { nudge, nudgeAll } from '../core/events.js';
+import { incomeChanged } from '../plugins/small-business-declarations/alerts.js';
 import accounts from '../plugins/accounts/index.js';
 import adminAssistant from '../plugins/admin-assistant/index.js';
 import admins from '../plugins/admins/index.js';
@@ -207,9 +210,15 @@ export const declarationsMonthChanged = onDocumentWritten(
   },
   async (event) => {
     try {
-      const client = (
-        await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()
-      ).data();
+      const before = event.data?.before?.data() || null;
+      const after = event.data?.after?.data() || null;
+      await refreshCompany();
+      await incomeChanged(event.params.key, before, after, jobEnvironment());
+    } catch (err) {
+      await log('declarationsMonthChanged income', err);
+    }
+    try {
+      const client = (await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()).data();
       if (!client?.clientId) return;
       await refreshCompany();
       await loadPlugins('client', CLIENT);

@@ -100,7 +100,7 @@ async function remind(client, month, cfg, env, { day, manual = false } = {}) {
 
 // The client's lawyer (data.js pickLawyer); for a client from before
 // lawyers were kept on the list, the lawyer on their enrolment order
-async function lawyerOf(client) {
+export async function lawyerOf(client) {
   if (client.lawyerId) return client.lawyerId;
   if (!client.orderNumber) return '';
   const snap = await db.collection(`Orders/${client.orderNumber}/Assignments`).get();

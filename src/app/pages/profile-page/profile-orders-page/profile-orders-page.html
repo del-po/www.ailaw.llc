@@ -2,8 +2,8 @@
   <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
   <h1 class="title">Orders</h1>
   <p class="lead">
-    Every service you ordered: its progress, payment, documents and messages. Open an order to
-    see it all.
+    Every service you ordered: its progress, payment, documents and messages. Open an order to see
+    it all.
   </p>
 </section>
 
@@ -11,28 +11,30 @@
   <p class="message" role="alert">{{ error() }}</p>
 }
 
-<!-- 1% Declarations: the monthly service has its own page for reporting income -->
+<!-- 1% Declarations: the ongoing service is one entry, with its own page -->
 @if (declarations(); as d) {
   <a class="pinned" routerLink="/profile/orders/declarations">
     <span class="cell-main">
       <span class="cell-title">1% Declarations</span>
       <span class="cell-sub">
-        @if (d.reported) {
-          Income for {{ d.month }} reported. Your declarations and their history.
+        @if (d.ended) {
+          Service ended. Your income, tax and declarations.
+        } @else if (d.reported) {
+          Income for {{ d.month }} reported. Your income, tax and declarations.
         } @else {
-          Report your income for {{ d.month }}. Your declarations and their history.
+          Report your income for {{ d.month }}. Your income, tax and declarations.
         }
       </span>
     </span>
     <span class="labels">
-      <span class="status" [class.status--active]="!d.reported">
-        {{ d.reported ? 'Up to date' : 'Report income' }}
+      <span class="status" [class.status--active]="!d.reported && !d.ended">
+        {{ d.ended ? 'Ended' : d.reported ? 'Up to date' : 'Report income' }}
       </span>
     </span>
   </a>
 }
 
-@if (list(); as orders) {
+@if (shown(); as orders) {
   <div class="rows">
     @for (order of orders; track order.orderId) {
       <a class="order row" [routerLink]="['/profile/orders', order.orderId]">
@@ -62,7 +64,11 @@
         </span>
       </a>
     } @empty {
-      <p class="small">No orders yet. <a class="link" routerLink="/services">Browse services</a></p>
+      @if (!declarations()) {
+        <p class="small">
+          No orders yet. <a class="link" routerLink="/services">Browse services</a>
+        </p>
+      }
     }
   </div>
 } @else if (!error()) {

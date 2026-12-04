@@ -3,9 +3,23 @@
   <h1 class="title">1% Declarations</h1>
   @if (data(); as d) {
     <p class="lead">
-      Report your income for {{ monthName(d.reportingMonth) }}: the previous month is the only one
-      you can report. We file the declaration and send it to you.
+      @if (d.status === 'ended') {
+        Your service has ended. Your figures and declarations stay here.
+      } @else {
+        Your income and tax for every month. Click a month to download its declaration or to report
+        or change its income. You can now report {{ monthName(d.reportingMonth) }}.
+      }
     </p>
+    @if (d.orders.length) {
+      <p class="small">
+        Agreement:
+        @for (o of d.orders; track o.orderId; let last = $last) {
+          <a class="link" [routerLink]="['/profile/orders', o.orderId]">{{ o.orderNumber }}</a>{{
+            o.current ? '' : ' (earlier)'
+          }}{{ last ? '' : ', ' }}
+        }
+      </p>
+    }
   }
 </section>
 
@@ -20,88 +34,6 @@
   }
 
   @if (data(); as d) {
-    <!-- ---------- Report ---------- -->
-    <form class="report" (submit)="submit($event)">
-      <h2 class="block-title">Income for {{ monthName(d.reportingMonth) }}</h2>
-      @if (reported(); as r) {
-        @if (r.income !== null) {
-          <p class="small">
-            Already reported: {{ r.income | number: '1.2-2' }} GEL ({{
-              r.reportedAt | date: 'MMM d'
-            }}). Reporting again replaces it.
-          </p>
-        }
-      }
-
-      <label class="check">
-        <input
-          type="checkbox"
-          [checked]="zero()"
-          (change)="zero.set($any($event.target).checked)"
-        />
-        I had no income this month
-      </label>
-
-      @if (!zero()) {
-        <div class="payments">
-          <div class="payment payment--head" aria-hidden="true">
-            <span>Date received</span><span>Currency</span><span>Amount</span><span></span>
-          </div>
-          @for (row of rows(); track $index; let i = $index) {
-            <div class="payment">
-              <app-shape class="field-box" name="field">
-                <input
-                  type="date"
-                  [min]="firstDay()"
-                  [max]="lastDay()"
-                  [value]="row.date"
-                  aria-label="Date received"
-                  (change)="setRow(i, 'date', $any($event.target).value)"
-                />
-              </app-shape>
-              <app-shape class="field-box" name="field">
-                <select
-                  aria-label="Currency"
-                  (change)="setRow(i, 'currency', $any($event.target).value)"
-                >
-                  @for (c of currencies; track c) {
-                    <option [value]="c" [selected]="row.currency === c">{{ c }}</option>
-                  }
-                </select>
-              </app-shape>
-              <app-shape class="field-box" name="field">
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  placeholder="1234.56"
-                  aria-label="Amount"
-                  [value]="row.amount"
-                  (input)="setRow(i, 'amount', $any($event.target).value)"
-                />
-              </app-shape>
-              <button
-                type="button"
-                class="action"
-                [disabled]="rows().length < 2"
-                (click)="removeRow(i)"
-              >
-                Remove
-              </button>
-            </div>
-          }
-          <button type="button" class="action add" (click)="addRow()">+ Add a payment</button>
-          <p class="small">
-            Payments in USD, EUR or GBP count in GEL at the National Bank rate of the day received.
-          </p>
-        </div>
-      }
-
-      <button type="submit" class="btn" [disabled]="busy()">
-        <app-shape name="bar-notch">{{ busy() ? 'Saving…' : 'Report income' }}</app-shape>
-      </button>
-    </form>
-
-    <!-- ---------- Debt ---------- -->
     @if (d.outstandingDebt > 0) {
       <p class="message" role="status">
         Outstanding debt on rs.ge: <b>{{ d.outstandingDebt | number: '1.2-2' }} GEL</b>. Estimated
@@ -109,51 +41,187 @@
       </p>
     }
 
-    <!-- ---------- Months ---------- -->
-    <section class="months">
-      <div class="months-head">
-        <h2 class="block-title">Your months</h2>
-        <nav class="years" aria-label="Year">
-          @for (y of years(); track y) {
-            <button
-              type="button"
-              class="year"
-              [class.is-active]="year() === y"
-              (click)="pickYear(y)"
-            >
-              {{ y }}
-            </button>
-          }
-        </nav>
+    <!-- ==================== Every year: income and tax ==================== -->
+    <div class="sheet" role="table" aria-label="Income and tax by month">
+      <div class="line line--head" role="row">
+        <span class="name" role="columnheader">Year</span>
+        <span class="kind" role="columnheader"></span>
+        @for (label of monthLabels; track label) {
+          <span class="num" role="columnheader">{{ label }}</span>
+        }
+        <span class="num pin-total" role="columnheader">Total</span>
       </div>
-      <div class="rows">
-        @for (m of table(); track m.month) {
-          <div class="row month">
-            <span class="cell-title">{{ monthName(m.month) }}</span>
-            <span class="cell-mono">{{
-              m.income !== null ? (m.income | number: '1.2-2') + ' GEL' : 'Not reported'
+
+      @for (y of table(); track y.year) {
+        <div class="year-block" [class.is-open]="month().startsWith(y.year + '-')">
+          <div class="line" role="row">
+            <span class="name" role="rowheader">{{ y.year }}</span>
+            <span class="kind" role="cell">Income</span>
+            @for (v of y.income; track $index; let i = $index) {
+              <button
+                type="button"
+                class="num cell"
+                role="cell"
+                [class.is-delivered]="y.state[i] === 'delivered'"
+                [class.is-reported]="y.state[i] === 'reported'"
+                [class.is-due]="y.state[i] === 'due'"
+                [class.is-picked]="month() === monthKey(y.year, i)"
+                [disabled]="!y.state[i]"
+                [attr.aria-label]="monthName(monthKey(y.year, i))"
+                (click)="pick(monthKey(y.year, i))"
+              >
+                {{ v !== null ? (v | number: '1.2-2') : y.state[i] === 'due' ? 'Report' : '—' }}
+              </button>
+            }
+            <span class="num total pin-total" role="cell">{{
+              y.incomeTotal | number: '1.2-2'
             }}</span>
-            <span class="cell-mono">{{
-              m.tax !== null ? 'Tax ' + (m.tax | number: '1.2-2') + ' GEL' : ''
-            }}</span>
-            <span class="cell-mono">
+          </div>
+          <div class="line line--tax" role="row">
+            <span class="name" role="rowheader"></span>
+            <span class="kind" role="cell">Tax</span>
+            @for (v of y.tax; track $index; let i = $index) {
+              <button
+                type="button"
+                class="num cell"
+                role="cell"
+                [class.is-picked]="month() === monthKey(y.year, i)"
+                [disabled]="!y.state[i]"
+                (click)="pick(monthKey(y.year, i))"
+              >
+                {{ v !== null ? (v | number: '1.2-2') : '—' }}
+              </button>
+            }
+            <span class="num total pin-total" role="cell">{{ y.taxTotal | number: '1.2-2' }}</span>
+          </div>
+        </div>
+      }
+    </div>
+    <p class="small legend">
+      <span class="key key--delivered"></span> declaration ready
+      <span class="key key--reported"></span>
+      income reported, declaration being filed
+    </p>
+
+    <!-- ==================== The open month ==================== -->
+    @if (open(); as m) {
+      <section class="month" [attr.aria-label]="monthName(m.month)">
+        <div class="month-head">
+          <h2 class="block-title">{{ monthName(m.month) }}</h2>
+          <button type="button" class="action" (click)="pick(m.month)">Close</button>
+        </div>
+
+        <dl class="facts">
+          <div>
+            <dt>Income</dt>
+            <dd>
+              {{ m.income !== null ? (m.income | number: '1.2-2') + ' GEL' : 'Not reported' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Tax · set by AI Law from rs.ge</dt>
+            <dd>{{ m.tax !== null ? (m.tax | number: '1.2-2') + ' GEL' : 'Not filed yet' }}</dd>
+          </div>
+          <div>
+            <dt>Declaration</dt>
+            <dd>
               @if (m.fileId) {
                 <button
                   type="button"
                   class="action"
-                  [disabled]="downloading() === m.month"
+                  [disabled]="downloading()"
                   (click)="download(m)"
                 >
-                  {{ downloading() === m.month ? 'Opening…' : 'Declaration (PDF)' }}
+                  {{ downloading() ? 'Opening…' : 'Download PDF' }}
                 </button>
               } @else if (m.income !== null) {
                 Being filed
+              } @else {
+                —
               }
-            </span>
+            </dd>
           </div>
+        </dl>
+
+        @if (editable(m.month)) {
+          <form class="report" (submit)="submit($event)">
+            <h3 class="block-title">
+              {{ m.income !== null ? 'Change the income' : 'Report the income' }}
+            </h3>
+
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="zero()"
+                (change)="zero.set($any($event.target).checked)"
+              />
+              I had no income this month
+            </label>
+
+            @if (!zero()) {
+              <div class="payments">
+                <div class="payment payment--head" aria-hidden="true">
+                  <span>Date received</span><span>Currency</span><span>Amount</span><span></span>
+                </div>
+                @for (row of rows(); track $index; let i = $index) {
+                  <div class="payment">
+                    <app-shape class="field-box" name="field">
+                      <input
+                        type="date"
+                        [min]="firstDay()"
+                        [max]="lastDay()"
+                        [value]="row.date"
+                        aria-label="Date received"
+                        (change)="setRow(i, 'date', $any($event.target).value)"
+                      />
+                    </app-shape>
+                    <app-shape class="field-box" name="field">
+                      <select
+                        aria-label="Currency"
+                        (change)="setRow(i, 'currency', $any($event.target).value)"
+                      >
+                        @for (c of currencies; track c) {
+                          <option [value]="c" [selected]="row.currency === c">{{ c }}</option>
+                        }
+                      </select>
+                    </app-shape>
+                    <app-shape class="field-box" name="field">
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="1234.56"
+                        aria-label="Amount"
+                        [value]="row.amount"
+                        (input)="setRow(i, 'amount', $any($event.target).value)"
+                      />
+                    </app-shape>
+                    <button
+                      type="button"
+                      class="action"
+                      [disabled]="rows().length < 2"
+                      (click)="removeRow(i)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                }
+                <button type="button" class="action add" (click)="addRow()">+ Add a payment</button>
+                <p class="small">
+                  Payments in USD, EUR or GBP count in GEL at the National Bank rate of the day
+                  received.
+                </p>
+              </div>
+            }
+
+            <button type="submit" class="btn" [disabled]="busy()">
+              <app-shape name="bar-notch">{{
+                busy() ? 'Saving…' : m.income !== null ? 'Save the change' : 'Report income'
+              }}</app-shape>
+            </button>
+          </form>
         }
-      </div>
-    </section>
+      </section>
+    }
   } @else if (!error()) {
     <div class="skeleton" aria-busy="true"></div>
   }

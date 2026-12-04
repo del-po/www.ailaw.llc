@@ -52,6 +52,8 @@ export const TYPES = Object.freeze({
   'declaration.reminder': { audience: 'client', label: 'Reminders to report income', email: true, telegram: true },
   'declaration.missing': { audience: 'lawyer', label: '1% clients who have not reported income', email: true, telegram: true },
   'declaration.missing.admin': { audience: 'admin', label: '1% clients with no lawyer who have not reported income', email: true, telegram: false },
+  'declaration.income': { audience: 'lawyer', label: 'Income reported or changed by your 1% clients', email: true, telegram: true },
+  'declaration.income.admin': { audience: 'admin', label: 'Income reported or changed by 1% clients with no lawyer', email: true, telegram: false },
   'general': { audience: 'client', label: 'Messages from AI Law', email: true, telegram: true },
 });
 

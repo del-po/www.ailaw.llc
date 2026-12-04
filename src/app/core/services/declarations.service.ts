@@ -5,8 +5,8 @@ import { IncomeEntry, IncomeSaved, MyDeclarations } from '../models/declarations
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
 
-// 1% declarations for the signed-in client: their months, reporting last
-// month's income, and the drafts the chat prepares
+// 1% declarations for the signed-in client: their months, reporting or
+// correcting a month's income, and the drafts the chat prepares
 @Service()
 export class DeclarationsService {
   private readonly http = inject(HttpClient);
@@ -16,8 +16,9 @@ export class DeclarationsService {
     return this.call('declarations:my', year ? { year } : {});
   }
 
-  // entries for a month with income, or zero: true for a month without
-  report(input: { entries?: IncomeEntry[]; zero?: boolean }): Promise<IncomeSaved> {
+  // entries for a month with income, or zero: true for a month without;
+  // month: any from the service's start up to last month (default: last month)
+  report(input: { month?: string; entries?: IncomeEntry[]; zero?: boolean }): Promise<IncomeSaved> {
     return this.call('declarations:report', input);
   }
 

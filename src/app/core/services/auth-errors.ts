@@ -33,7 +33,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_TEXT: 'Some details are too long or contain invalid characters.',
   ACCOUNT_INACTIVE: 'This account is suspended. Contact us for help.',
   PROFILE_REQUIRED: 'Your profile is still being set up. Log out, log in again and retry.',
-  CLIENT_LOGIN_REQUIRED: 'Orders are placed with a client login. Log out of the admin or lawyer login and log in at the client login.',
+  CLIENT_LOGIN_REQUIRED:
+    'Orders are placed with a client login. Log out of the admin or lawyer login and log in at the client login.',
   BUSY_TRY_AGAIN: 'Many orders at once. Please try again in a moment.',
   ORDER_NOT_FOUND: 'This order could not be found.',
   VERIFICATION_REQUIRED:
@@ -44,6 +45,8 @@ const MESSAGES: Record<string, string> = {
   VERIFICATION_PENDING: 'Your registration is waiting for verification by AI Law.',
   NO_INCOME_ENTRIES: 'Add at least one payment, or choose a month without income.',
   INVALID_DATE: 'Each payment needs a date in the month you are reporting.',
+  MONTH_NOT_OVER: 'You can report a month once it is over.',
+  BEFORE_SERVICE_START: 'This month is before your service started.',
   INVALID_CURRENCY: 'Choose GEL, USD, EUR or GBP.',
   INVALID_AMOUNT: 'Enter amounts as numbers, like 1234 or 1234.56.',
   RATE_UNAVAILABLE: 'The exchange rate for that date is not available. Try again later.',
@@ -63,7 +66,8 @@ const MESSAGES: Record<string, string> = {
   ALREADY_REPORTED: 'This client has already reported income for this month.',
   INVALID_DAY: 'A reminder day is a number from 1 to 28.',
   CHANNEL_OFF: 'This channel is switched off right now.',
-  NOT_DELIVERED: 'The declaration could not be sent by any channel. Check the client\'s email and Telegram.',
+  NOT_DELIVERED:
+    "The declaration could not be sent by any channel. Check the client's email and Telegram.",
   ALREADY_ON_LIST: 'This client is already on the 1% list.',
   INVALID_REGISTRATION_ID: 'A registration ID has 9 to 11 digits.',
   INVALID_TELEGRAM_ID: 'A Telegram chat id is a number.',

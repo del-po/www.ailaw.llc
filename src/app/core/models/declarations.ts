@@ -98,18 +98,29 @@ export interface IncomeEntry {
 export interface MyDeclarationMonth {
   month: string;
   income: number | null;
-  tax: number | null;
+  tax: number | null; // AI Law's, from rs.ge: the client can't change it
   reportedAt: string;
   deliveredAt: string;
   fileId: string; // inside the client's documents ('' = no file)
+  entries: IncomeEntry[]; // the payments as reported ([] = none or typed in by AI Law)
+}
+
+// An order of the service: its agreement and documents
+export interface MyDeclarationOrder {
+  orderId: string;
+  orderNumber: string;
+  current: boolean; // the one the service runs on now
 }
 
 export interface MyDeclarations {
-  reportingMonth: string;
+  reportingMonth: string; // the latest month that can be reported
+  serviceStart: string; // the first month covered ('' = not set)
+  status: 'active' | 'ended';
   name: string;
   registrationId: string;
   outstandingDebt: number;
   feePerDeclaration: number;
+  orders: MyDeclarationOrder[];
   months: MyDeclarationMonth[];
 }
 

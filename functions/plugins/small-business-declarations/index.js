@@ -8,8 +8,13 @@
 //      delivered: saved in the client's folder and sent (delivery.js)
 // Data: data.js. Contract signing is not here: it belongs to checkout.
 // Client (signed in, and linked to a declarations client):
-//   declarations:my        the client's months, debt and declaration files
-//   declarations:report    report last month's income (the profile form)
+//   declarations:my        the client's months of every year, debt,
+//                          declaration files and their service's orders
+//                          (one entry on the profile, not one per order)
+//   declarations:report    report or change a month's income (the profile
+//                          table: any month from the service's start up to
+//                          last month); the tax is AI Law's alone. Their
+//                          lawyer hears of every change (alerts.js)
 //   declarations:draft     a chat draft, to fill the form ("Edit")
 //   declarations:confirm   the client presses Confirm on a chat draft
 //   declarations:cancelMine  the client ends their ongoing service (their
@@ -41,12 +46,12 @@
 // actions are on the lawyer door, plugins/assignments).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, now, validEmail } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, db, now, validEmail } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { join, makeFolder } from '../../core/files.js';
 import { onOrderFolder, onOrderPlaced } from '../../core/orders.js';
-import { clientByUid } from '../../core/records.js';
+import { clientByUid, docs } from '../../core/records.js';
 import {
   FOLDER,
   ORDER_FOLDER,
@@ -54,6 +59,7 @@ import {
   allClients,
   checkMonth,
   addClient,
+  declarationsService,
   clientRef,
   deleteClient,
   enrol,
@@ -146,9 +152,21 @@ async function ownClient(caller) {
   return requireActive(record?.clientId ? await findClient({ clientId: record.clientId }) : null);
 }
 
-// The previous month's entries from the website, checked and in GEL
-async function websiteEntries(data) {
-  const month = reportingMonth();
+// For reading: a client who ended the service still sees their history
+async function ownRecord(caller) {
+  const record = await clientByUid(caller.uid);
+  const client = record?.clientId ? await findClient({ clientId: record.clientId }) : null;
+  if (client?.status === 'ended') return client;
+  return requireActive(client);
+}
+
+// The previous month's entries from the website (the chat's drafts), or
+// those of an earlier month the client corrects, checked and in GEL
+async function websiteEntries(data, client) {
+  const latest = reportingMonth();
+  const month = data.month === undefined ? latest : checkMonth(String(data.month));
+  if (month > latest) throw new ApiError('MONTH_NOT_OVER');
+  if (client?.serviceStart && month < client.serviceStart) throw new ApiError('BEFORE_SERVICE_START');
   const entries = data.zero ? [] : await toGel(Array.isArray(data.entries) ? data.entries.slice(0, 50) : [], month);
   if (!data.zero && !entries.length) throw new ApiError('NO_INCOME_ENTRIES');
   return { month, entries };
@@ -156,7 +174,7 @@ async function websiteEntries(data) {
 
 async function reportFromSite(caller, data) {
   const client = await ownClient(caller);
-  const { month, entries } = await websiteEntries(data);
+  const { month, entries } = await websiteEntries(data, client);
   const note = cleanText(data.note ?? '', 2000);
   const saved = await reportIncome(client, { month, entries, source: 'website', by: caller.uid, note });
   return { month, income: saved.income, previousIncome: saved.previousIncome };
@@ -223,23 +241,37 @@ async function confirmDraft(caller, data) {
   return { month: saved.month, income: saved.income };
 }
 
-// What the profile page shows; the declaration files are given as paths
-// inside the client's own folder, the way the Documents page opens them
+// What the profile page shows: every year (or one: data.year), with each
+// month's payments so the client can correct them; the declaration files
+// are given as paths inside the client's own folder, the way the Documents
+// page opens them
 async function myDeclarations(caller, data) {
-  const client = await ownClient(caller);
+  const client = await ownRecord(caller);
   // Paths inside the client's own folder (their Documents page)
   const base = ((await clientByUid(caller.uid))?.folder || '') + '/';
   const fileId = (path) =>
     !path ? '' : path.startsWith(base) ? path.slice(base.length) : `${FOLDER}/${path.split('/').pop()}`;
   const year = /^\d{4}$/.test(String(data.year || '')) ? String(data.year) : undefined;
-  const c = toClient(client, await months(client.id, year));
+  const list = await months(client.id, year);
+  const c = toClient(client, list);
+  const entriesOf = Object.fromEntries(list.map((m) => [m.month, Array.isArray(m.entries) ? m.entries : []]));
   const cfg = await settings();
+  // The service's orders (agreements): shown inside this one entry
+  const slug = (await declarationsService())?.serviceId;
+  const orders = slug && client.clientId
+    ? docs(await db.collection('Orders').where('clientId', '==', client.clientId).get())
+        .filter((o) => o.serviceId === slug && o.orderStatus !== 'deleted')
+        .map((o) => ({ orderId: o.orderId, orderNumber: o.orderNumber, current: o.orderNumber === client.orderNumber }))
+    : [];
   return {
     reportingMonth: reportingMonth(),
+    serviceStart: c.serviceStart,
+    status: c.status,
     name: c.name,
     registrationId: c.registrationId,
     outstandingDebt: c.outstandingDebt,
     feePerDeclaration: cfg.feePerDeclaration,
+    orders,
     months: c.months.map((m) => ({
       month: m.month,
       income: m.income,
@@ -247,6 +279,7 @@ async function myDeclarations(caller, data) {
       reportedAt: m.reportedAt,
       deliveredAt: m.deliveredAt,
       fileId: fileId(m.declarationFile),
+      entries: entriesOf[m.month].map((e) => ({ date: e.date, currency: e.currency, amount: e.amount })),
     })),
   };
 }
