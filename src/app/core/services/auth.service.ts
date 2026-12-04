@@ -386,6 +386,9 @@ export class AuthService {
     const user = sdk.auth.currentUser;
     if (!user) throw new Error('auth/no-current-user');
 
+    // Checked among the login's own tenant (admins, lawyers), not the clients'
+    sdk.auth.tenantId = user.tenantId;
+
     if (this.hasPassword()) {
       const credential = sdk.EmailAuthProvider.credential(user.email ?? '', password ?? '');
       await sdk.reauthenticateWithCredential(user, credential);
