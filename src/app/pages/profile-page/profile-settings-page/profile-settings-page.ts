@@ -5,6 +5,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { CommunicationsService, MyChannels } from '../../../core/services/communications.service';
 import { Shape } from '../../../shared/kit/shapes/shape';
+import { Icon } from '../../../shared/kit/icon/icon';
 
 // Typed by the person to confirm deleting the account
 const DELETE_WORD = 'DELETE';
@@ -22,7 +23,7 @@ const IDLE: FormState = { busy: false, error: null, done: null };
 // connected), and deleting the account
 @Component({
   selector: 'app-profile-settings-page',
-  imports: [DatePipe, Shape],
+  imports: [DatePipe, Shape, Icon],
   templateUrl: './profile-settings-page.html',
   styleUrl: './profile-settings-page.scss',
 })

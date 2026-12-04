@@ -10,8 +10,11 @@ import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 const RESEND_WAIT = 60; // seconds between resends
 
 // Two ways in: right after registering ("check your inbox"),
-// or from the link in the email (?oobCode=…), which confirms the address
-type State = 'waiting' | 'checking' | 'verified' | 'failed';
+// or from the link in the email (?oobCode=…), which confirms the address.
+// The same page takes the links of an email change (mode
+// verifyAndChangeEmail, or recoverEmail from the old address): 'changed'
+type State = 'waiting' | 'checking' | 'verified' | 'changed' | 'failed';
+const CHANGE_MODES = ['verifyAndChangeEmail', 'recoverEmail'];
 
 @Component({
   selector: 'app-verify-email-page',
@@ -33,13 +36,19 @@ export class VerifyEmailPage {
   constructor() {
     afterNextRender(() => {
       const code = this.route.snapshot.queryParamMap.get('oobCode');
-      if (code) this.verify(code);
+      const mode = this.route.snapshot.queryParamMap.get('mode') ?? '';
+      if (code) this.verify(code, CHANGE_MODES.includes(mode));
     });
   }
 
-  private async verify(code: string): Promise<void> {
+  private async verify(code: string, change: boolean): Promise<void> {
     this.state.set('checking');
     try {
+      if (change) {
+        await this.auth.applyEmailChange(code);
+        this.state.set('changed');
+        return;
+      }
       await this.auth.applyVerification(code);
       this.state.set('verified');
     } catch (error) {

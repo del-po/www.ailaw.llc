@@ -2,6 +2,7 @@ import { Service, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { Profile, ProfileUpdate } from '../models/profile';
+import { Upload } from '../models/admin';
 import { DOORS, DoorResult } from './doors';
 
 export interface DeletionTicket {
@@ -33,6 +34,11 @@ export class ProfileService {
     return this.post<Profile>({ action: 'updateProfile', idToken, data });
   }
 
+  // The client's own picture: a new upload, or remove: true
+  setPhoto(idToken: string, data: { photo?: Upload; remove?: boolean }): Observable<Profile> {
+    return this.post<Profile>({ action: 'setPhoto', idToken, data });
+  }
+
   // Step 1 of account deletion: needs a login from the last 5 minutes
   prepareDeletion(idToken: string): Observable<DeletionTicket> {
     return this.post<DeletionTicket>({ action: 'prepareAccountDeletion', idToken });
@@ -44,13 +50,11 @@ export class ProfileService {
   }
 
   private post<T>(body: object): Observable<T> {
-    return this.http
-      .post<DoorResult<T>>(DOORS.client, body)
-      .pipe(
-        map((result) => {
-          if (!result.ok) throw new ProfileApiError(result.error);
-          return result.data;
-        }),
-      );
+    return this.http.post<DoorResult<T>>(DOORS.client, body).pipe(
+      map((result) => {
+        if (!result.ok) throw new ProfileApiError(result.error);
+        return result.data;
+      }),
+    );
   }
 }

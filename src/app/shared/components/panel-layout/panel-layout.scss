@@ -125,6 +125,79 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+// ---------- The photo's own menu (client profile) ----------
+
+div.me {
+  position: relative;
+}
+
+.me-photo--button {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+
+  &.is-busy {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  &:hover .me-photo-edit,
+  &:focus-visible .me-photo-edit {
+    opacity: 1;
+  }
+}
+
+// A pencil over the photo on hover
+.me-photo-edit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(var(--black) / 0.6);
+  color: rgb(var(--yellow));
+  opacity: 0;
+  transition: opacity var(--ease);
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.photo-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid rgb(var(--yellow) / 0.55);
+  background: rgb(var(--black-deep));
+}
+
+.photo-option {
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-align: left;
+  color: var(--side-text);
+  cursor: pointer;
+
+  &:hover {
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
 }
 
 .me-name {

@@ -1,4 +1,14 @@
-import { Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  booleanAttribute,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { CartService } from '../../../core/services/cart.service';
@@ -54,14 +64,20 @@ export class Header {
 
   protected readonly auth = inject(AuthService);
   protected readonly workspace = inject(WorkspaceService);
-  protected readonly links = computed(() => (this.auth.isStaff() ? this.lawyerLinks : this.mainLinks));
+  protected readonly links = computed(() =>
+    this.auth.isStaff() ? this.lawyerLinks : this.mainLinks,
+  );
   protected readonly moreLinks = computed(() =>
     this.auth.isStaff() ? this.lawyerExtraLinks : this.extraLinks,
   );
-  // The lawyer's photo from their record, else the login's (Google)
-  protected readonly photo = computed(
-    () => (this.auth.isStaff() && this.workspace.current()?.photoUrl) || this.auth.user()?.photoURL || '',
-  );
+  // The lawyer's photo from their record; a client's from theirs once it is
+  // loaded (their own upload, or none if they removed it); else the login's (Google)
+  protected readonly photo = computed(() => {
+    if (this.auth.isStaff())
+      return this.workspace.current()?.photoUrl || this.auth.user()?.photoURL || '';
+    const profile = this.auth.profile();
+    return profile ? profile.PhotoURL : this.auth.user()?.photoURL || '';
+  });
   private readonly router = inject(Router);
 
   protected readonly cartCount = inject(CartService).count;

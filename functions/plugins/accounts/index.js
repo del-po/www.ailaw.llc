@@ -4,6 +4,10 @@
 //   syncProfile         after every sign-in: creates or refreshes the client
 //                       record, its ID-XXXXXX code and its Storage folder
 //   getProfile, updateProfile
+//   setPhoto            the client's own picture: { photo: upload } saves
+//                       it (Clients/ID-…_Name/Profile, never shown in their
+//                       Documents), { remove: true } takes it away, and with
+//                       it the picture of their Google login
 //   prepareAccountDeletion → (the browser deletes the Firebase login) →
 //   finalizeAccountDeletion   removes the client's account link; orders and
 //                             documents stay, as legal records
@@ -26,7 +30,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ApiError, cleanKey, cleanText, db, iso, log, newCode, now, titleCase } from '../../core/app.js';
-import { clientFolder, makeFolder, moveFolder } from '../../core/files.js';
+import { clientFolder, join, makeFolder, moveFolder, publicUrl, savePicture } from '../../core/files.js';
 import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { clientById, clientByUid, docs } from '../../core/records.js';
@@ -34,6 +38,10 @@ import { getAuth } from 'firebase-admin/auth';
 
 const DELETE_TICKET_MINUTES = 20;
 const MAX_LOGIN_AGE_SECONDS = 5 * 60;
+
+// The picture shown: their own upload, else their login's (Google) unless
+// they removed it
+const photoOf = (c) => c.ownPhoto || (c.photoHidden ? '' : c.photoUrl || '');
 
 // The website's Profile shape
 function toProfile(c) {
@@ -55,7 +63,7 @@ function toProfile(c) {
     Role: c.role || 'client',
     Providers: (Array.isArray(c.providers) ? c.providers : []).join(','),
     EmailVerified: c.emailVerified === true,
-    PhotoURL: c.photoUrl || '',
+    PhotoURL: photoOf(c),
     Gender: c.gender || '',
     Country: c.country || '',
     EntityType: c.entityType || '',
@@ -128,6 +136,7 @@ async function syncProfile(caller, input) {
   record.userId = caller.uid;
   if (record.type !== 'verified') record.type = 'user';
   record.status ||= 'active';
+  const before = record.email || '';
   record.email = String(account.email || '').toLowerCase();
   record.providers = account.providerData.map((p) => p.providerId);
   record.emailVerified = account.emailVerified === true;
@@ -143,7 +152,22 @@ async function syncProfile(caller, input) {
   delete record.id;
   record.clientId = clientId;
   await db.doc('Clients/' + clientId).set(record);
+  // A changed login email (confirmed through Firebase's link) reaches the
+  // services that send to it
+  if (client && before && before !== record.email) await emailChanged(clientId, before, record.email);
   return toProfile({ id: clientId, ...record });
+}
+
+// 1% declarations: their record there keeps the email declarations go to
+async function emailChanged(clientId, from, to) {
+  try {
+    const snap = await db.collection('ServiceTools/SmallBusinessDeclarations/Clients').where('clientId', '==', clientId).get();
+    for (const d of snap.docs) {
+      if (String(d.data().email || '').toLowerCase() === from) await d.ref.update({ email: to, updatedAt: now() });
+    }
+  } catch (err) {
+    await log(`emailChanged ${clientId}`, err);
+  }
 }
 
 // The client record of a client login, made if it is missing (e.g. the
@@ -182,6 +206,28 @@ async function updateProfile(caller, input) {
       if (input[key] !== '' && !allowed.includes(input[key])) throw new ApiError('INVALID_PROFILE_DATA');
       changes[key] = input[key];
     }
+  }
+  await db.doc('Clients/' + client.id).update(changes);
+  return toProfile({ ...client, ...changes });
+}
+
+// ---------- Photo ----------
+
+// Inside the client's folder, hidden from their Documents (plugins/documents)
+export const PHOTO_FOLDER = 'Profile';
+
+async function setPhoto(caller, data) {
+  const client = await ownClient(caller);
+  let changes;
+  if (data.remove === true) {
+    changes = { ownPhoto: '', photoHidden: true, updatedAt: now() };
+  } else if (data.photo) {
+    const folder = client.folder && !client.folder.startsWith('drive:') ? client.folder : '';
+    if (!folder) throw new ApiError('NO_DOCUMENTS_FOLDER');
+    const path = await savePicture(join(folder, PHOTO_FOLDER, 'photo'), data.photo);
+    changes = { ownPhoto: await publicUrl(path), photoHidden: false, updatedAt: now() };
+  } else {
+    throw new ApiError('INVALID_REQUEST');
   }
   await db.doc('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
@@ -233,6 +279,7 @@ async function finalizeAccountDeletion(_, data, env, body) {
       providers: [],
       emailVerified: false,
       photoUrl: '',
+      ownPhoto: '',
       updatedAt: now(),
     });
   }
@@ -403,6 +450,7 @@ export default {
         }),
       getProfile: async (caller) => toProfile(await ownClient(caller)),
       updateProfile: (caller, data) => updateProfile(caller, data),
+      setPhoto: (caller, data) => setPhoto(caller, data),
       prepareAccountDeletion: (caller) => prepareAccountDeletion(caller),
       finalizeAccountDeletion: { public: true, run: finalizeAccountDeletion },
     },

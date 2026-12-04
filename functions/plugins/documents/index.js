@@ -4,8 +4,9 @@
 // Storage folder like Drive (year folders, order folders, files) and
 // downloads files through the door, so no storage link is ever shown.
 // folderId and fileId are paths inside the client's folder; anything
-// outside it, every "Internal" folder (lawyers' work) and every "Versions"
-// folder (old copies kept by the Admin Panel) is refused.
+// outside it, every "Internal" folder (lawyers' work), every "Versions"
+// folder (old copies kept by the Admin Panel) and the "Profile" folder
+// (their picture) is refused.
 // ==========================================================
 
 import { ApiError, db, iso } from '../../core/app.js';
@@ -13,8 +14,9 @@ import { folderTime, join, listFolder, readFile } from '../../core/files.js';
 import { clientByUid, docs } from '../../core/records.js';
 import { addPart } from '../../core/chat.js';
 
-// Folders the client never sees
-const HIDDEN = new Set(['Internal', 'Versions']);
+// Folders the client never sees: lawyers' work, old copies, and their
+// profile picture (plugins/accounts)
+const HIDDEN = new Set(['Internal', 'Versions', 'Profile']);
 const MAX_BYTES = 25 * 1024 * 1024;
 
 async function root(caller) {

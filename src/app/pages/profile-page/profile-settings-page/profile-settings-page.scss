@@ -1,5 +1,114 @@
+@use 'mixins' as *;
+@use '../profile-details-page/profile-details-page';
+
 // ==========================================================
-// Settings: the same blocks as My Profile
+// Settings: the same blocks as My Profile, plus one card per channel
 // ==========================================================
 
-@use '../profile-details-page/profile-details-page';
+.channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Icon, name and address, status on the right; its buttons underneath
+.channel {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid rgb(var(--yellow));
+  background: var(--card-bg);
+
+  &.is-off {
+    border-left-color: var(--line);
+  }
+}
+
+.channel-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.channel-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.channel-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.channel-value {
+  overflow-wrap: anywhere;
+}
+
+.channel-status {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+
+  &.is-on {
+    border-color: rgb(var(--yellow));
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+.channel-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+
+  .btn {
+    width: 240px;
+  }
+}
+
+.btn-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+.action {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { User } from 'firebase/auth';
 import { Profile, ProfileUpdate } from '../models/profile';
 import { AdminAccount } from '../models/records';
+import { Upload } from '../models/admin';
 import { DOORS, DoorResult } from './doors';
 import { firstVisit } from './first-visit';
 import { ProfileApiError, ProfileService } from './profile.service';
@@ -229,6 +230,15 @@ export class AuthService {
     await this.refreshUser();
   }
 
+  // A new email confirmed (or an unwanted change undone from the old
+  // address): Firebase ends the session, so they sign in again with the
+  // email now on the account, and that sign-in updates their record
+  async applyEmailChange(code: string): Promise<void> {
+    const { auth, applyActionCode } = await this.sdk();
+    await applyActionCode(auth, code);
+    await this.signOut();
+  }
+
   // "I've confirmed" button: asks Firebase again whether the email is confirmed
   async refreshUser(): Promise<boolean> {
     const { auth, reload } = await this.sdk();
@@ -302,6 +312,24 @@ export class AuthService {
   async updateProfile(data: ProfileUpdate): Promise<void> {
     const profile = await firstValueFrom(this.profiles.update(await this.idToken(), data));
     this.profile.set(profile);
+  }
+
+  // The client's own picture: a new upload, or remove: true (also hides the
+  // picture of their Google login)
+  async setPhoto(data: { photo?: Upload; remove?: boolean }): Promise<void> {
+    const profile = await firstValueFrom(this.profiles.setPhoto(await this.idToken(), data));
+    this.profile.set(profile);
+  }
+
+  // ---------- Email (email and password accounts) ----------
+
+  // Firebase emails a link to the new address; the email changes only once
+  // it is opened (/auth/action → /verify-email), and the next sign-in
+  // brings it to the client record
+  async changeEmail(currentPassword: string, newEmail: string): Promise<void> {
+    const { auth, verifyBeforeUpdateEmail } = await this.sdk();
+    await this.reauthenticate(currentPassword);
+    await verifyBeforeUpdateEmail(auth.currentUser!, newEmail, this.linkSettings());
   }
 
   // ---------- Password + account (email accounts confirm with their password) ----------

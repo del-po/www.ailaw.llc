@@ -72,7 +72,9 @@
             type="tel"
             autocomplete="tel"
             maxlength="30"
+            placeholder="+995 …"
             [value]="profile.Phone"
+            (input)="fillCountry(detailsForm, $any($event.target).value)"
           />
         </app-shape>
       </label>
@@ -91,7 +93,7 @@
       </label>
 
       <label class="field">
-        <span class="field-label">You are (optional)</span>
+        <span class="field-label">Client Type (optional)</span>
         <app-shape class="field-box" name="field">
           <select name="entityType">
             <option value="" [selected]="!profile.EntityType">—</option>
@@ -115,10 +117,6 @@
         </app-shape>
       </label>
 
-      <p class="small">
-        Email: {{ profile.Email }}. It's tied to how you sign in, so it can't be changed here.
-      </p>
-
       @if (details().error) {
         <p class="message" role="alert">{{ details().error }}</p>
       }
@@ -132,5 +130,59 @@
     </form>
   } @else {
     <p class="small">Loading your details…</p>
+  }
+</section>
+
+<!-- ---------- Email: the login's ---------- -->
+<section class="block" aria-labelledby="email-title">
+  <h2 class="block-title" id="email-title">Email</h2>
+
+  @if (auth.profile(); as profile) {
+    @if (!auth.hasPassword()) {
+      <p class="small">
+        You sign in with Google, so your email is your Google account's: {{ profile.Email }}. To use
+        another email, sign in with that Google account instead.
+      </p>
+    } @else if (emailSent(); as sent) {
+      <p class="message message--ok" role="status">
+        We sent a link to {{ sent }}. Open it to confirm: your email changes then, and you log in
+        again with the new one. Until then, {{ profile.Email }} stays.
+      </p>
+    } @else {
+      <p class="small">
+        Your email is {{ profile.Email }}; you sign in with it, and we send everything to it.
+      </p>
+      <form #emailForm class="form" (submit)="changeEmail($event, emailForm)">
+        <input
+          type="email"
+          class="visually-hidden"
+          [value]="profile.Email"
+          autocomplete="username"
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+        />
+        <label class="field">
+          <span class="field-label">New email</span>
+          <app-shape class="field-box" name="field">
+            <input name="newEmail" type="email" autocomplete="email" maxlength="200" required />
+          </app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">Current password</span>
+          <app-shape class="field-box" name="field">
+            <input name="password" type="password" autocomplete="current-password" required />
+          </app-shape>
+        </label>
+
+        @if (email().error) {
+          <p class="message" role="alert">{{ email().error }}</p>
+        }
+
+        <button type="submit" class="btn" [disabled]="email().busy">
+          <app-shape name="field">{{ email().busy ? 'Sending…' : 'Change email' }}</app-shape>
+        </button>
+      </form>
+    }
   }
 </section>

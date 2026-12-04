@@ -62,7 +62,7 @@ const KINDS = {
     title: (r) => r.displayName || [r.firstName, r.lastName].filter(Boolean).join(' ') || r.email || r.id,
     remove: 'archive',
     columns: ['displayName', 'email', 'type', 'status'],
-    system: ['clientId', 'userId', 'folder', 'providers', 'emailVerified', 'createdAt', 'updatedAt', 'lastLoginAt', 'mergedInto'],
+    system: ['clientId', 'userId', 'folder', 'providers', 'emailVerified', 'createdAt', 'updatedAt', 'lastLoginAt', 'mergedInto', 'ownPhoto', 'photoHidden'],
     own: {
       type: 'Changed with Verify / Unverify',
     },

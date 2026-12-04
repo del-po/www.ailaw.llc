@@ -17,19 +17,66 @@
 
     <!-- ---------- Who is signed in ---------- -->
     @if (person(); as me) {
-      <a class="me" [routerLink]="me.link">
-        <span class="me-photo">
-          @if (me.photo) {
-            <img [src]="me.photo" alt="" referrerpolicy="no-referrer" />
-          } @else {
-            <span aria-hidden="true">{{ me.name.charAt(0) }}</span>
+      @if (photoMenu()) {
+        <!-- The photo opens its own menu: upload, replace, remove -->
+        <div class="me">
+          <button
+            type="button"
+            class="me-photo me-photo--button"
+            [class.is-busy]="photoBusy()"
+            [attr.aria-label]="me.photo ? 'Change or remove your photo' : 'Add a photo'"
+            [attr.aria-expanded]="photoOpen()"
+            (click)="photoOpen.set(!photoOpen())"
+          >
+            @if (me.photo) {
+              <img [src]="me.photo" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              <span aria-hidden="true">{{ me.name.charAt(0) }}</span>
+            }
+            <span class="me-photo-edit" aria-hidden="true"><app-icon name="edit" /></span>
+          </button>
+          <a class="me-text" [routerLink]="me.link">
+            <span class="me-name">{{ me.name }}</span>
+            <span class="me-level"
+              >{{ me.subtitle }} <span class="me-dot" aria-hidden="true"></span
+            ></span>
+          </a>
+          @if (photoOpen()) {
+            <div class="photo-menu" role="menu">
+              <label class="photo-option" role="menuitem">
+                {{ me.photo ? 'Replace photo' : 'Upload photo' }}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  (change)="pick($any($event.target))"
+                />
+              </label>
+              @if (me.photo) {
+                <button type="button" class="photo-option" role="menuitem" (click)="remove()">
+                  Remove photo
+                </button>
+              }
+            </div>
           }
-        </span>
-        <span class="me-text">
-          <span class="me-name">{{ me.name }}</span>
-          <span class="me-level">{{ me.subtitle }} <span class="me-dot" aria-hidden="true"></span></span>
-        </span>
-      </a>
+        </div>
+      } @else {
+        <a class="me" [routerLink]="me.link">
+          <span class="me-photo">
+            @if (me.photo) {
+              <img [src]="me.photo" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              <span aria-hidden="true">{{ me.name.charAt(0) }}</span>
+            }
+          </span>
+          <span class="me-text">
+            <span class="me-name">{{ me.name }}</span>
+            <span class="me-level"
+              >{{ me.subtitle }} <span class="me-dot" aria-hidden="true"></span
+            ></span>
+          </span>
+        </a>
+      }
     }
 
     <!-- ---------- Menu ---------- -->

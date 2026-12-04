@@ -14,6 +14,9 @@
         @case ('verified') {
           <p class="lead">Your email address is confirmed. Your account is ready.</p>
         }
+        @case ('changed') {
+          <p class="lead">Your account's email is updated. Log in again with it to continue.</p>
+        }
         @case ('failed') {
           <p class="lead">This link didn't work.</p>
         }
@@ -32,6 +35,11 @@
         @case ('verified') {
           <a class="btn" routerLink="/profile">
             <app-shape name="field">Go to my profile</app-shape>
+          </a>
+        }
+        @case ('changed') {
+          <a class="btn" routerLink="/login">
+            <app-shape name="field">Log in</app-shape>
           </a>
         }
         @case ('checking') {}
