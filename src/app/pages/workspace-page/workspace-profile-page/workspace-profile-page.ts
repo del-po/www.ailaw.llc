@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { readUpload } from '../../../core/services/read-upload';
 import { ProfileChanges, WorkspaceService } from '../../../core/services/workspace.service';
-import { LawyerProfile, NotificationSetting } from '../../../core/models/lawyer';
+import { LawyerProfile } from '../../../core/models/lawyer';
 import { Shape } from '../../../shared/kit/shapes/shape';
 
 const TEXT_FIELDS = [
@@ -21,8 +21,7 @@ const TEXT_FIELDS = [
   'iban',
 ] as const;
 
-// My Profile: photo, contact details, professional background, licence,
-// and which notifications arrive by email or Telegram
+// My Profile: photo, contact details, professional background, licence
 @Component({
   selector: 'app-workspace-profile-page',
   imports: [DatePipe, Shape],
@@ -35,7 +34,6 @@ export class WorkspaceProfilePage {
   private readonly router = inject(Router);
 
   protected readonly profile = signal<LawyerProfile | null>(null);
-  protected readonly settings = signal<NotificationSetting[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -77,11 +75,6 @@ export class WorkspaceProfilePage {
     this.change({ removePhoto: true }, 'Your photo is removed.');
   }
 
-  // One checkbox: a notification type through one channel
-  protected toggle(type: string, channel: string, on: boolean): void {
-    this.change({ notifications: { [type]: { [channel]: on } } }, 'Notification settings saved.');
-  }
-
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
     this.workspace.current.set(null);
@@ -103,8 +96,7 @@ export class WorkspaceProfilePage {
     }
   }
 
-  private show(view: { profile: LawyerProfile; notifications: NotificationSetting[] }): void {
+  private show(view: { profile: LawyerProfile }): void {
     this.profile.set(view.profile);
-    this.settings.set(view.notifications);
   }
 }

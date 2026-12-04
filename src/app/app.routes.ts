@@ -292,6 +292,24 @@ export const routes: Routes = [
     ],
   },
 
+  // Lawyers' own pages, outside the profile panel (to be filled in)
+  {
+    path: 'assignments',
+    canMatch: [staffGuard],
+    loadComponent: () =>
+      import('./pages/lawyer-page/lawyer-assignments-page/lawyer-assignments-page').then(
+        (m) => m.LawyerAssignmentsPage,
+      ),
+  },
+  {
+    path: 'auction',
+    canMatch: [staffGuard],
+    loadComponent: () =>
+      import('./pages/lawyer-page/lawyer-auction-page/lawyer-auction-page').then(
+        (m) => m.LawyerAuctionPage,
+      ),
+  },
+
   // Bio
 
   {

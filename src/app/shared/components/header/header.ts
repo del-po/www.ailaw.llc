@@ -52,12 +52,12 @@ export class Header {
     { label: 'Profile', link: '/profile', icon: 'user' },
   ];
 
-  // A lawyer session: the Workspace is their whole site (the logo is Home);
-  // Chat is their AI assistant
+  // A lawyer session: Workspace (their AI assistant), then the Assignments
+  // and Auction pages (their own pages, not the profile panel's)
   private readonly lawyerLinks: NavLink[] = [
-    { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
-    { label: 'Auction', link: '/workspace/auctions', icon: 'gavel' },
-    { label: 'Chat', link: '/workspace', icon: 'chat', exact: true },
+    { label: 'Workspace', link: '/workspace', icon: 'chat', exact: true },
+    { label: 'Assignments', link: '/assignments', icon: 'file' },
+    { label: 'Auction', link: '/auction', icon: 'gavel' },
   ];
 
   private readonly lawyerExtraLinks: NavLink[] = [

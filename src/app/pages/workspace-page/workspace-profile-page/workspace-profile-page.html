@@ -107,35 +107,6 @@
         <app-shape name="bar-notch">{{ busy() ? 'Saving…' : 'Save' }}</app-shape>
       </button>
     </form>
-
-    <!-- ---------- Notification settings ---------- -->
-    <section class="panel">
-      <h2 class="block-title">Notifications</h2>
-      <p class="small">
-        Everything always appears under the bell. Choose what also reaches you by email or Telegram.
-        @if (!p.telegramConnected) {
-          Telegram needs your chat connected by AI Law first.
-        }
-      </p>
-      <div class="settings" role="table">
-        <div class="settings-row settings-head" role="row">
-          <span role="columnheader"></span>
-          <span role="columnheader">Email</span>
-          <span role="columnheader">Telegram</span>
-        </div>
-        @for (s of settings(); track s.type) {
-          <div class="settings-row" role="row">
-            <span role="cell">{{ s.label }}</span>
-            <span role="cell">
-              <input type="checkbox" [checked]="s.channels['email']" [disabled]="busy()" [attr.aria-label]="s.label + ' by email'" (change)="toggle(s.type, 'email', $any($event.target).checked)" />
-            </span>
-            <span role="cell">
-              <input type="checkbox" [checked]="p.telegramConnected && s.channels['telegram']" [disabled]="busy() || !p.telegramConnected" [attr.aria-label]="s.label + ' by Telegram'" (change)="toggle(s.type, 'telegram', $any($event.target).checked)" />
-            </span>
-          </div>
-        }
-      </div>
-    </section>
   } @else if (!error()) {
     <p class="empty">Loading…</p>
   }

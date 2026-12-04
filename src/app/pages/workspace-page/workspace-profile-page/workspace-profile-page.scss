@@ -53,35 +53,3 @@ form.panel {
   gap: 18px;
 }
 
-.settings {
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px 80px;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-
-  > :not(:first-child) {
-    text-align: center;
-  }
-
-  input {
-    accent-color: rgb(var(--yellow));
-    width: 16px;
-    height: 16px;
-  }
-}
-
-.settings-head {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
