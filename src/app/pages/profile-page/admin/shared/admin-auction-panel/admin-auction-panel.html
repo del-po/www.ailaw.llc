@@ -1,0 +1,166 @@
+@if (a(); as a) {
+  <div class="auction" [class.is-live]="live()">
+    @if (withOrder()) {
+      <div class="order-line">
+        <a class="cell-title" [routerLink]="['/admin/orders', a.orderNumber]">{{
+          a.service
+        }}</a>
+        <span class="cell-sub">
+          {{ a.orderNumber }} · {{ a.client || 'No name' }} · {{ a.total | number: '1.0-2' }}
+          {{ a.currency }} · placed {{ a.placedAt | date: 'MMM d, HH:mm' }}
+        </span>
+      </div>
+    }
+
+    <div class="state">
+      <span
+        class="status"
+        [class.status--active]="live()"
+        [class.status--alert]="a.status === 'unassigned' || a.status === 'error'"
+      >
+        {{ statusLabels[a.status] }}
+      </span>
+      @if (a.outcome) {
+        <span class="status status--draft">{{ outcomeLabels[a.outcome] }}</span>
+      }
+      <span class="status">{{ a.paid ? 'Paid' : 'Unpaid' }}</span>
+      @if (a.round > 1) {
+        <span class="cell-mono">Round {{ a.round }}</span>
+      }
+      @if (a.status === 'open') {
+        <span class="clock">
+          <span class="clock-label">{{ a.bidCount ? 'Closes in' : 'Fallback in' }}</span>
+          <span class="clock-time">{{ clock() || '0:00' }}</span>
+        </span>
+      }
+    </div>
+
+    @if (a.status === 'error') {
+      <p class="message" role="alert">
+        Giving the order failed: {{ a.error }}. Give it to a lawyer below.
+      </p>
+    }
+    @if (a.status === 'unassigned') {
+      <p class="message" role="alert">No lawyer was available. Give it to a lawyer below.</p>
+    }
+
+    @if (a.winner) {
+      <dl class="facts">
+        <div>
+          <dt>Lawyer</dt>
+          <dd>{{ a.winner.lawyerName }} · {{ a.winner.lawyerId }}</dd>
+        </div>
+        <div>
+          <dt>Promised</dt>
+          <dd>
+            {{ hoursText(a.winner.hours)
+            }}{{ a.winner.price !== null ? ' · ' + a.winner.price + ' ' + a.currency : '' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Deadline</dt>
+          <dd>
+            {{
+              a.winner.dueAt
+                ? (a.winner.dueAt | date: 'MMM d, HH:mm')
+                : a.winner.hours
+                  ? 'Starts at payment'
+                  : '—'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>Decided</dt>
+          <dd>
+            {{ a.decidedAt | date: 'MMM d, HH:mm:ss' }}{{ a.decidedBy ? ' · ' + a.decidedBy : '' }}
+          </dd>
+        </div>
+      </dl>
+    } @else if (a.best) {
+      <p class="cell-sub">
+        Leading: {{ a.best.lawyerName }} · {{ hoursText(a.best.hours)
+        }}{{ a.best.price !== null ? ' · ' + a.best.price + ' ' + a.currency : '' }}
+      </p>
+    }
+
+    <!-- Every bid, newest first; earlier rounds dimmed -->
+    @if (a.bids.length) {
+      <div class="bids">
+        @for (b of a.bids; track b.bidId) {
+          <div class="bid" [class.is-old]="b.round !== round()" [class.is-won]="b.status === 'won'">
+            <span class="cell-title">{{ b.lawyerName }}</span>
+            <span class="cell-mono">{{ hoursText(b.hours) }}</span>
+            @if (showPrice()) {
+              <span class="cell-mono">{{
+                b.price !== null ? b.price + ' ' + a.currency : '—'
+              }}</span>
+            }
+            <span class="cell-mono">{{ b.placedAt | date: 'MMM d, HH:mm:ss' }}</span>
+            <span
+              class="status"
+              [class.status--active]="b.status === 'won' || b.status === 'leading'"
+              >{{ b.status }}</span
+            >
+          </div>
+        }
+      </div>
+    } @else if (a.status !== 'none') {
+      <p class="cell-sub">No bids{{ a.status === 'open' ? ' yet' : '' }}.</p>
+    } @else {
+      <p class="cell-sub">This order had no auction.</p>
+    }
+
+    <!-- The admin's hand -->
+    @if (['placed', 'in_progress'].includes(a.orderStatus)) {
+      <div class="controls">
+        <label class="field">
+          <span class="field-label">{{
+            a.winner && a.status === 'assigned' ? 'Reassign to' : 'Give to'
+          }}</span>
+          <app-shape class="field-box" name="field">
+            <select #lawyer>
+              <option value="">Choose a lawyer</option>
+              @for (l of a.lawyers ?? []; track l.lawyerId) {
+                <option
+                  [value]="l.lawyerId"
+                  [disabled]="a.status === 'assigned' && a.winner?.lawyerId === l.lawyerId"
+                >
+                  {{ l.name }} · {{ l.lawyerId }}
+                </option>
+              }
+            </select>
+          </app-shape>
+        </label>
+        <button
+          type="button"
+          class="action"
+          [disabled]="busy() || !lawyer.value"
+          (click)="assign(lawyer.value)"
+        >
+          {{ a.winner && a.status === 'assigned' ? 'Reassign' : 'Give now' }}
+        </button>
+        @if (a.status === 'open') {
+          <button type="button" class="action" [disabled]="busy()" (click)="closeNow()">
+            Close bidding now
+          </button>
+        }
+        @if (!live()) {
+          <button type="button" class="action" [disabled]="busy()" (click)="restart()">
+            {{ a.status === 'none' ? 'Start an auction' : 'New round' }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (notice()) {
+      <p class="message message--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="message" role="alert">{{ error() }}</p>
+    }
+  </div>
+} @else if (error()) {
+  <p class="message" role="alert">{{ error() }}</p>
+} @else {
+  <p class="cell-sub">Loading the auction…</p>
+}

@@ -1,0 +1,13 @@
+<div class="panel-page">
+  <app-header />
+  <app-profile-page
+    brandLink="/admin/analytics"
+    [items]="items()"
+    [person]="person()"
+    light
+    (signOut)="signOut()"
+  >
+    <router-outlet />
+  </app-profile-page>
+  <app-footer />
+</div>

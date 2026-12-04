@@ -1,0 +1,113 @@
+<section class="ws">
+  <header class="head">
+    <div class="head-text">
+      <div class="code" aria-hidden="true"><span class="code-tag">Workspace</span></div>
+      <h1 class="title">My Profile</h1>
+    </div>
+    <button type="button" class="action" (click)="signOut()">Log out</button>
+  </header>
+
+  @if (error()) {
+    <p class="message" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message message--ok" role="status">{{ notice() }}</p>
+  }
+
+  @if (profile(); as p) {
+    <!-- ---------- Photo, name, licence ---------- -->
+    <section class="panel who">
+      <span class="avatar">
+        @if (p.photoUrl) {
+          <img [src]="p.photoUrl" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          {{ initials() }}
+        }
+      </span>
+      <div class="who-text">
+        <strong class="who-name">{{ p.firstName }} {{ p.lastName }}</strong>
+        <span class="small">{{ p.lawyerId }} · {{ p.email }}</span>
+        <span class="who-actions">
+          <label class="action" [class.is-busy]="busy()">
+            Change photo
+            <input type="file" accept="image/*" class="visually-hidden" [disabled]="busy()" (change)="photo($any($event.target))" />
+          </label>
+          @if (p.photoUrl) {
+            <button type="button" class="action" [disabled]="busy()" (click)="removePhoto()">Remove photo</button>
+          }
+        </span>
+      </div>
+      <dl class="facts licence">
+        <div><dt>Bar licence</dt><dd>{{ p.barLicenseNumber || '—' }}</dd></div>
+        <div><dt>Licensed since</dt><dd>{{ p.licensedSince || '—' }}</dd></div>
+        <div><dt>With AI Law since</dt><dd>{{ p.verifiedAt ? (p.verifiedAt | date: 'MMM y') : '—' }}</dd></div>
+      </dl>
+      <p class="small wide">Your name, licence and personal ID are changed by AI Law.</p>
+    </section>
+
+    <!-- ---------- Details ---------- -->
+    <form #form class="panel" (submit)="save(form, $event)">
+      <h2 class="block-title">Contact</h2>
+      <div class="grid">
+        <label class="field">
+          <span class="field-label">Email · your login</span>
+          <app-shape class="field-box" name="field"><input [value]="p.email" readonly /></app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">Phone</span>
+          <app-shape class="field-box" name="field"><input name="phone" type="tel" maxlength="30" [value]="p.phone" /></app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">Address</span>
+          <app-shape class="field-box" name="field"><input name="address" maxlength="300" [value]="p.address" /></app-shape>
+        </label>
+      </div>
+
+      <h2 class="block-title">Professional</h2>
+      <div class="grid">
+        <label class="field">
+          <span class="field-label">Specializations · separated by commas</span>
+          <app-shape class="field-box" name="field"><input name="specializations" [value]="p.specializations" /></app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">Languages · separated by commas</span>
+          <app-shape class="field-box" name="field"><input name="languages" [value]="p.languages" /></app-shape>
+        </label>
+        <label class="field wide">
+          <span class="field-label">Biography</span>
+          <textarea class="area" name="bio" rows="4" maxlength="2000" [value]="p.bio"></textarea>
+        </label>
+        <label class="field wide">
+          <span class="field-label">Experience</span>
+          <textarea class="area" name="experience" rows="3" maxlength="2000" [value]="p.experience"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">Education</span>
+          <textarea class="area" name="education" rows="3" maxlength="2000" [value]="p.education"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">Qualifications</span>
+          <textarea class="area" name="qualifications" rows="3" maxlength="2000" [value]="p.qualifications"></textarea>
+        </label>
+      </div>
+
+      <h2 class="block-title">Work and payment</h2>
+      <div class="grid">
+        <label class="field">
+          <span class="field-label">Availability · e.g. weekdays, 10–18</span>
+          <app-shape class="field-box" name="field"><input name="availability" maxlength="300" [value]="p.availability" /></app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">IBAN for your fees · now {{ p.iban || 'not set' }}</span>
+          <app-shape class="field-box" name="field"><input name="iban" placeholder="Type a new one to change it" /></app-shape>
+        </label>
+      </div>
+
+      <button type="submit" class="btn" [disabled]="busy()">
+        <app-shape name="bar-notch">{{ busy() ? 'Saving…' : 'Save' }}</app-shape>
+      </button>
+    </form>
+  } @else if (!error()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

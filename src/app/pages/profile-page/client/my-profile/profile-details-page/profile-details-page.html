@@ -1,0 +1,227 @@
+<section class="head">
+  <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
+  <h1 class="title">My Profile</h1>
+  <p class="lead">Your personal and contact information.</p>
+</section>
+
+<!-- ---------- Photo ---------- -->
+@if (auth.profile(); as profile) {
+  <section class="block photo-block" aria-labelledby="photo-title">
+    <h2 class="block-title" id="photo-title">Photo</h2>
+    <div class="photo-row">
+      <span class="avatar" [class.is-busy]="photo().busy">
+        @if (profile.PhotoURL) {
+          <img [src]="profile.PhotoURL" alt="Your photo" referrerpolicy="no-referrer" />
+        } @else {
+          <span aria-hidden="true">{{ (profile.DisplayName || profile.Email).charAt(0) }}</span>
+        }
+      </span>
+      <div class="photo-actions">
+        <label class="btn btn--light photo-upload" [class.is-disabled]="photo().busy">
+          <app-shape name="field">{{
+            photo().busy ? 'Saving…' : profile.PhotoURL ? 'Replace photo' : 'Upload photo'
+          }}</app-shape>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            [disabled]="photo().busy"
+            (change)="pickPhoto($any($event.target))"
+          />
+        </label>
+        @if (profile.PhotoURL) {
+          <button type="button" class="link-btn" [disabled]="photo().busy" (click)="removePhoto()">
+            Remove photo
+          </button>
+        }
+        <p class="small">JPG, PNG or WebP, up to 5 MB.</p>
+      </div>
+    </div>
+    @if (photo().error) {
+      <p class="message" role="alert">{{ photo().error }}</p>
+    }
+  </section>
+}
+
+<!-- ---------- Personal and contact information ---------- -->
+<section class="block" aria-labelledby="details-title">
+  <h2 class="block-title" id="details-title">Personal and contact information</h2>
+
+  @if (auth.profile(); as profile) {
+    <dl class="facts">
+      <div class="fact">
+        <dt>Client ID</dt>
+        <dd>{{ profile.ClientID || '—' }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Email</dt>
+        <dd>{{ profile.Email }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Member since</dt>
+        <dd>{{ profile.CreatedAt | date: 'MMMM d, y' }}</dd>
+      </div>
+    </dl>
+
+    <form #detailsForm class="form" (submit)="saveDetails($event, detailsForm)">
+      <label class="field">
+        <span class="field-label">First name</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="firstName"
+            autocomplete="given-name"
+            maxlength="80"
+            pattern="[A-Za-z][A-Za-z '.\-]*"
+            title="Please write your name in English letters"
+            [value]="profile.FirstName"
+          />
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Last name</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="lastName"
+            autocomplete="family-name"
+            maxlength="80"
+            pattern="[A-Za-z][A-Za-z '.\-]*"
+            title="Please write your name in English letters"
+            [value]="profile.LastName"
+          />
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Display name · shown on the site</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="displayName"
+            autocomplete="nickname"
+            maxlength="100"
+            [value]="profile.DisplayName"
+          />
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Phone</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="phone"
+            type="tel"
+            autocomplete="tel"
+            maxlength="30"
+            placeholder="With country code, e.g. +995 591 12 34 56"
+            [value]="profile.Phone"
+            (input)="fillCountry(detailsForm, $any($event.target).value)"
+          />
+        </app-shape>
+      </label>
+
+      <!-- Optional: helps AI Law understand who it serves -->
+      <label class="field">
+        <span class="field-label">Country (optional)</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="country"
+            autocomplete="country-name"
+            maxlength="60"
+            [value]="profile.Country"
+          />
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Client Type (optional)</span>
+        <app-shape class="field-box" name="field">
+          <select name="entityType">
+            <option value="" [selected]="!profile.EntityType">—</option>
+            <option value="individual" [selected]="profile.EntityType === 'individual'">
+              An individual
+            </option>
+            <option value="company" [selected]="profile.EntityType === 'company'">A company</option>
+          </select>
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Gender (optional)</span>
+        <app-shape class="field-box" name="field">
+          <select name="gender">
+            <option value="" [selected]="!profile.Gender">—</option>
+            <option value="female" [selected]="profile.Gender === 'female'">Female</option>
+            <option value="male" [selected]="profile.Gender === 'male'">Male</option>
+            <option value="other" [selected]="profile.Gender === 'other'">Other</option>
+          </select>
+        </app-shape>
+      </label>
+
+      @if (details().error) {
+        <p class="message" role="alert">{{ details().error }}</p>
+      }
+      @if (details().done) {
+        <p class="message message--ok" role="status">{{ details().done }}</p>
+      }
+
+      <button type="submit" class="btn" [disabled]="details().busy">
+        <app-shape name="field">{{ details().busy ? 'Saving…' : 'Save details' }}</app-shape>
+      </button>
+    </form>
+  } @else {
+    <p class="small">Loading your details…</p>
+  }
+</section>
+
+<!-- ---------- Email: the login's ---------- -->
+<section class="block" aria-labelledby="email-title">
+  <h2 class="block-title" id="email-title">Email</h2>
+
+  @if (auth.profile(); as profile) {
+    @if (!auth.hasPassword()) {
+      <p class="small">
+        You sign in with Google, so your email is your Google account's: {{ profile.Email }}. To use
+        another email, sign in with that Google account instead.
+      </p>
+    } @else if (emailSent(); as sent) {
+      <p class="message message--ok" role="status">
+        We sent a link to {{ sent }}. Open it to confirm: your email changes then, and you log in
+        again with the new one. Until then, {{ profile.Email }} stays.
+      </p>
+    } @else {
+      <p class="small">
+        Your email is {{ profile.Email }}; you sign in with it, and we send everything to it.
+      </p>
+      <form #emailForm class="form" (submit)="changeEmail($event, emailForm)">
+        <input
+          type="email"
+          class="visually-hidden"
+          [value]="profile.Email"
+          autocomplete="username"
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+        />
+        <label class="field">
+          <span class="field-label">New email</span>
+          <app-shape class="field-box" name="field">
+            <input name="newEmail" type="email" autocomplete="email" maxlength="200" required />
+          </app-shape>
+        </label>
+        <label class="field">
+          <span class="field-label">Current password</span>
+          <app-shape class="field-box" name="field">
+            <input name="password" type="password" autocomplete="current-password" required />
+          </app-shape>
+        </label>
+
+        @if (email().error) {
+          <p class="message" role="alert">{{ email().error }}</p>
+        }
+
+        <button type="submit" class="btn" [disabled]="email().busy">
+          <app-shape name="field">{{ email().busy ? 'Sending…' : 'Change email' }}</app-shape>
+        </button>
+      </form>
+    }
+  }
+</section>

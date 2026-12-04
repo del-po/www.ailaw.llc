@@ -1,0 +1,13 @@
+<div class="panel-page">
+  <app-header />
+  <app-profile-page brandLink="/" [items]="items" [person]="person()" (signOut)="signOut()">
+    @if (loadError()) {
+      <div class="message" role="alert">
+        {{ loadError() }}
+        <button type="button" class="retry" (click)="load()">Try again</button>
+      </div>
+    }
+    <router-outlet />
+  </app-profile-page>
+  <app-footer />
+</div>

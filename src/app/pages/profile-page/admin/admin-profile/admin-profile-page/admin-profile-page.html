@@ -1,0 +1,93 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Admin Panel</p>
+    <h1 class="p-title">Admin Profile</h1>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+@if (me(); as m) {
+  <div class="top">
+    <!-- ---------- Photo and level ---------- -->
+    <section class="card who">
+      <span class="photo">
+        @if (m.photoUrl) {
+          <img [src]="m.photoUrl" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          <span aria-hidden="true">{{ (m.displayName || m.email).charAt(0) }}</span>
+        }
+      </span>
+      <div class="who-text">
+        <strong class="who-name">{{ m.displayName }}</strong>
+        <span class="pill pill--yellow">{{ m.adminLevel === 'superadmin' ? 'Superadmin' : 'Administrator' }}</span>
+        <span class="card-note">{{ m.adminId }} · last login {{ m.lastLoginAt | date: 'dd MMM yyyy, HH:mm' }}</span>
+      </div>
+      <div class="p-actions">
+        <label class="btn btn--ghost" [class.is-busy]="busy()">
+          Change photo
+          <input type="file" accept="image/*" hidden (change)="photo($any($event.target))" />
+        </label>
+        @if (m.photoUrl) {
+          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="removePhoto()">Remove photo</button>
+        }
+      </div>
+    </section>
+  </div>
+
+  <!-- ---------- Personal information: shown, then Edit to change ---------- -->
+  <form class="card form" (submit)="$event.preventDefault(); save(pf)" #pf>
+    <div class="card-head">
+      <h2 class="card-title">Personal information</h2>
+      @if (!editing()) {
+        <button type="button" class="btn btn--ghost" (click)="startEdit()">Edit</button>
+      }
+    </div>
+
+    @if (emailSent(); as sent) {
+      <p class="notice">
+        We sent a link to {{ sent }}. Open it to confirm: your email changes then, and you log in
+        again with the new one. Until then, {{ m.email }} stays.
+      </p>
+    }
+
+    @if (!editing()) {
+      <dl class="facts">
+        <div><dt>First name</dt><dd>{{ m.firstName || '—' }}</dd></div>
+        <div><dt>Last name</dt><dd>{{ m.lastName || '—' }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ m.phone || '—' }}</dd></div>
+        <div><dt>Email · you sign in with it</dt><dd>{{ m.email }}</dd></div>
+      </dl>
+    } @else {
+      <div class="row-fields">
+        <div><label class="label" for="p-first">First name</label><input class="input" id="p-first" name="firstName" [value]="m.firstName" /></div>
+        <div><label class="label" for="p-last">Last name</label><input class="input" id="p-last" name="lastName" [value]="m.lastName" /></div>
+        <div><label class="label" for="p-phone">Phone</label><input class="input" id="p-phone" name="phone" [value]="m.phone" /></div>
+        <div>
+          <label class="label" for="p-email">Email</label>
+          <input class="input" id="p-email" name="email" type="email" autocomplete="email" maxlength="200" [value]="m.email" required />
+          <p class="hint">A new email is confirmed with a link sent to it</p>
+        </div>
+        <!-- Only when Firebase asks: a sign-in more than a few minutes old -->
+        @if (emailNeedsPassword()) {
+          <div>
+            <label class="label" for="p-pass">Current password</label>
+            <input class="input" id="p-pass" name="password" type="password" autocomplete="current-password" required />
+            <p class="hint">For your security, confirm it's you</p>
+          </div>
+        }
+      </div>
+      <div class="p-actions">
+        <button type="submit" class="btn btn--yellow" [disabled]="busy()">Save</button>
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="cancelEdit()">Cancel</button>
+      </div>
+    }
+  </form>
+} @else if (!error()) {
+  <p class="empty">Loading…</p>
+}

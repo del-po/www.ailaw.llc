@@ -1,0 +1,94 @@
+@use 'mixins' as *;
+@use '../../admin-shared' as *;
+
+// ==========================================================
+// Admin → Auctions: rules, and the board of auctions
+// ==========================================================
+
+@include admin-page;
+@include admin-editor;
+
+.editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  .action {
+    margin-left: auto;
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: rgb(var(--yellow));
+  }
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// ---------- One auction per row ----------
+
+.auction-row {
+  display: block;
+  padding: 0;
+}
+
+.row-button {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 70px 100px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover .cell-title {
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--yellow));
+    text-decoration-thickness: 2px;
+  }
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > :nth-child(2),
+    > :nth-child(3) {
+      display: none;
+    }
+  }
+}
+
+.countdown {
+  justify-self: start;
+  padding: 2px 8px;
+  background: rgb(var(--black));
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: rgb(var(--yellow));
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0 20px 16px;
+  border-left: 3px solid rgb(var(--yellow));
+}

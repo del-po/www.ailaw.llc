@@ -1,0 +1,57 @@
+@use '../../lawyer-shared' as *;
+
+@include ws-content;
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.note {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 12px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--ease);
+
+  &:hover {
+    background: var(--card-bg);
+  }
+
+  &.is-unread {
+    border-left-color: rgb(var(--yellow));
+    color: var(--text);
+
+    .note-title {
+      font-weight: 700;
+    }
+  }
+}
+
+.note-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--card-border);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: rgb(var(--yellow));
+}
+
+.note-title {
+  color: var(--text);
+}

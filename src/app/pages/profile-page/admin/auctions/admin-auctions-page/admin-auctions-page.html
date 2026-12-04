@@ -1,0 +1,225 @@
+<section class="head">
+  <div class="code" aria-hidden="true"><span class="code-tag">Admin</span></div>
+  <h1 class="title">Auctions</h1>
+  <p class="lead">
+    Lawyers bid for new orders; the best offer when the clock runs out gets the order, and with no
+    bids the fallback rule chooses. You can give any order to any lawyer at any time.
+  </p>
+</section>
+
+<!-- ==================== Rules ==================== -->
+<section class="editor" aria-labelledby="rules">
+  <div class="editor-head">
+    <h2 id="rules" class="block-title">Rules</h2>
+    @if (rules(); as r) {
+      <span class="status" [class.status--active]="r.rules.enabled">{{
+        r.rules.enabled ? 'On' : 'Off'
+      }}</span>
+      <span class="cell-sub">
+        {{ r.rules.bidWindowSeconds }} s to beat a bid · fallback after
+        {{ r.rules.fallbackSeconds }} s ·
+        {{ r.choices.startOn[r.rules.startOn] | lowercase }}
+      </span>
+    }
+    <button type="button" class="action" (click)="rulesOpen.set(!rulesOpen())">
+      {{ rulesOpen() ? 'Close' : 'Change' }}
+    </button>
+  </div>
+
+  @if (rulesOpen() && rules(); as v) {
+    @let r = v.rules;
+    <form #form class="grid" (submit)="saveRules(form, $event)">
+      <label class="check wide">
+        <input type="checkbox" name="enabled" [checked]="r.enabled" />
+        Auctions on: new orders open for bidding (off: you give each order by hand)
+      </label>
+
+      <label class="field">
+        <span class="field-label">Bidding opens</span>
+        <app-shape class="field-box" name="field">
+          <select name="startOn">
+            @for (o of v.choices.startOn | keyvalue; track o.key) {
+              <option [value]="o.key" [selected]="o.key === r.startOn">{{ o.value }}</option>
+            }
+          </select>
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Compare offers by</span>
+        <app-shape class="field-box" name="field">
+          <select name="compare">
+            @for (c of compare; track c.key) {
+              <option [value]="c.key" [selected]="c.key === compareKey(r)">
+                {{ c.label }} · lower wins
+              </option>
+            }
+          </select>
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Seconds to beat a bid</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="bidWindowSeconds"
+            type="number"
+            min="10"
+            required
+            [value]="r.bidWindowSeconds"
+          />
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Seconds before the fallback (no bids)</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="fallbackSeconds"
+            type="number"
+            min="10"
+            required
+            [value]="r.fallbackSeconds"
+          />
+        </app-shape>
+      </label>
+
+      <label class="field">
+        <span class="field-label">With no bids, give to</span>
+        <app-shape class="field-box" name="field">
+          <select name="fallback">
+            @for (o of v.choices.fallbacks | keyvalue; track o.key) {
+              <option [value]="o.key" [selected]="o.key === r.fallback">{{ o.value }}</option>
+            }
+          </select>
+        </app-shape>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="showLawyerNames" [checked]="r.showLawyerNames" />
+        Clients see lawyers’ names (off: “Lawyer 1, Lawyer 2…”)
+      </label>
+
+      <label class="field">
+        <span class="field-label">Shortest delivery time · hours</span>
+        <app-shape class="field-box" name="field">
+          <input name="minHours" type="number" min="0" step="0.25" required [value]="r.minHours" />
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Longest delivery time · hours</span>
+        <app-shape class="field-box" name="field">
+          <input name="maxHours" type="number" min="0" step="0.25" required [value]="r.maxHours" />
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Lowest fee · when fees are compared</span>
+        <app-shape class="field-box" name="field">
+          <input name="minPrice" type="number" min="0" required [value]="r.minPrice" />
+        </app-shape>
+      </label>
+      <label class="field">
+        <span class="field-label">Highest fee</span>
+        <app-shape class="field-box" name="field">
+          <input name="maxPrice" type="number" min="0" required [value]="r.maxPrice" />
+        </app-shape>
+      </label>
+
+      <label class="field wide">
+        <span class="field-label">Services without auctions · service ids, comma-separated</span>
+        <app-shape class="field-box" name="field">
+          <input
+            name="skipServices"
+            [value]="r.skipServices.join(', ')"
+            placeholder="e.g. small-business-declarations"
+          />
+        </app-shape>
+      </label>
+
+      <div class="editor-actions wide">
+        <button type="submit" class="btn" [disabled]="rulesBusy()">
+          <app-shape name="bar-notch">{{ rulesBusy() ? 'Saving…' : 'Save rules' }}</app-shape>
+        </button>
+      </div>
+    </form>
+  }
+  @if (rulesNotice()) {
+    <p class="message message--ok" role="status">{{ rulesNotice() }}</p>
+  }
+  @if (rulesError()) {
+    <p class="message" role="alert">{{ rulesError() }}</p>
+  }
+</section>
+
+@if (error()) {
+  <p class="message" role="alert">{{ error() }}</p>
+}
+
+@if (board(); as b) {
+  <!-- ==================== Needs a hand ==================== -->
+  @if (b.attention.length) {
+    <section class="block" aria-labelledby="attention">
+      <h2 id="attention" class="block-title">Needs a lawyer · {{ b.attention.length }}</h2>
+      <ng-container *ngTemplateOutlet="list; context: { $implicit: b.attention }" />
+    </section>
+  }
+
+  <!-- ==================== Bidding now ==================== -->
+  <section class="block" aria-labelledby="live">
+    <h2 id="live" class="block-title">Bidding now · {{ b.open.length }}</h2>
+    @if (b.open.length) {
+      <ng-container *ngTemplateOutlet="list; context: { $implicit: b.open }" />
+    } @else {
+      <p class="cell-sub">No orders are open for bidding.</p>
+    }
+  </section>
+
+  <!-- ==================== Lately ==================== -->
+  <section class="block" aria-labelledby="recent">
+    <h2 id="recent" class="block-title">Decided in the last two weeks</h2>
+    @if (b.recent.length) {
+      <ng-container *ngTemplateOutlet="list; context: { $implicit: b.recent }" />
+    } @else {
+      <p class="cell-sub">Nothing decided yet.</p>
+    }
+  </section>
+} @else if (!error()) {
+  <div class="skeleton"></div>
+}
+
+<ng-template #list let-items>
+  <div class="rows">
+    @for (a of items; track a.orderNumber) {
+      <div class="row auction-row" [class.is-open]="open() === a.orderNumber">
+        <button
+          type="button"
+          class="row-button"
+          (click)="toggle(a.orderNumber)"
+          [attr.aria-expanded]="open() === a.orderNumber"
+        >
+          <span class="cell-main">
+            <span class="cell-title">{{ a.service }}</span>
+            <span class="cell-sub"
+              >{{ a.orderNumber }} · {{ a.client || 'No name' }} ·
+              {{ a.placedAt | date: 'MMM d, HH:mm' }}</span
+            >
+          </span>
+          <span class="cell-sub">{{ who(a) }}</span>
+          <span class="cell-mono">{{ a.bidCount }} {{ a.bidCount === 1 ? 'bid' : 'bids' }}</span>
+          @if (a.status === 'open') {
+            <span class="countdown">{{ clock(a) || '0:00' }}</span>
+          } @else {
+            <span class="status" [class.status--active]="a.status === 'assigned'">
+              {{ badge(a) }}
+            </span>
+          }
+        </button>
+        @if (open() === a.orderNumber) {
+          <div class="detail">
+            <app-admin-auction-panel [orderNumber]="a.orderNumber" (changed)="load(true)" />
+            <a class="action" [routerLink]="['/admin/orders', a.orderNumber]"
+              >Open the order</a
+            >
+          </div>
+        }
+      </div>
+    }
+  </div>
+</ng-template>

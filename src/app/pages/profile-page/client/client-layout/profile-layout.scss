@@ -1,0 +1,31 @@
+// ==========================================================
+// Profile layout: the shared panel layout
+// (profile-page/profile-page) with the client's menu
+// ==========================================================
+
+:host {
+  display: block;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 12px 14px;
+  border-left: 4px solid rgb(var(--yellow));
+  background: var(--card-bg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.retry {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

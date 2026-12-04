@@ -1,0 +1,155 @@
+@use 'mixins' as *;
+@use '../../my-profile/profile-details-page/profile-details-page';
+
+// ==========================================================
+// Settings: the same blocks as My Profile, plus one card per channel
+// ==========================================================
+
+.channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Icon, name and address, the status in the top right corner; its
+// buttons underneath
+.channel {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid rgb(var(--yellow));
+  background: var(--card-bg);
+
+  &.is-off {
+    border-left-color: var(--line);
+  }
+}
+
+.channel-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.channel-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.channel-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.channel-value {
+  overflow-wrap: anywhere;
+}
+
+.channel-status {
+  align-self: start;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+
+  &.is-on {
+    border-color: rgb(var(--yellow));
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+.channel-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+
+  .btn {
+    width: 240px;
+  }
+}
+
+.action {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+// ---------- Delete account: red, so it reads as dangerous ----------
+
+:host {
+  --danger: #c0392b;
+}
+
+:host-context(body.dark) {
+  --danger: #ff6b5b;
+}
+
+.block--danger {
+  padding: 24px;
+  border: 1px solid var(--danger);
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+
+  .block-title {
+    color: var(--danger);
+  }
+
+  // Never a full-width button here
+  > .btn {
+    align-self: flex-start;
+    width: 220px;
+  }
+}
+
+.danger-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--danger);
+}
+
+.btn--danger {
+  --shape-fill: var(--danger);
+  --shape-stroke: var(--danger);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    --shape-fill: var(--ink-bg);
+    --shape-stroke: var(--ink-bg);
+    color: var(--ink-text);
+  }
+}

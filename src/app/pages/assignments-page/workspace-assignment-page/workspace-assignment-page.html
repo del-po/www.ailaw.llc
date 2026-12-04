@@ -1,0 +1,211 @@
+<section class="ws">
+  <a class="action back" routerLink="/assignments">← All assignments</a>
+
+  @if (error()) {
+    <p class="message" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message message--ok" role="status">{{ notice() }}</p>
+  }
+
+  @if (view(); as c) {
+    @let a = c.assignment;
+
+    <!-- ---------- Head ---------- -->
+    <header class="head">
+      <div class="head-text">
+        <div class="code" aria-hidden="true">
+          <span class="code-tag">{{ a.role === 'lead' ? 'Lead lawyer' : a.role }}</span>
+        </div>
+        <h1 class="title">{{ a.service }}</h1>
+        <span class="card-meta">
+          <span class="pill pill--live">{{ statusLabel(a.status) }}</span>
+          @if (a.priority !== 'normal') {
+            <span class="pill pill--hot">{{ a.priority }}</span>
+          }
+          @if (late(a)) {
+            <span class="pill pill--late">Past deadline</span>
+          }
+        </span>
+      </div>
+    </header>
+
+    @if (a.status === 'revision') {
+      <div class="panel revision" role="alert">
+        <h2 class="block-title">Revision requested</h2>
+        <p class="timeline-note">{{ a.revisionNote || 'AI Law asked for changes. See the history below.' }}</p>
+        <p class="small">Make the changes and submit the result again below.</p>
+      </div>
+    }
+    @if (a.status === 'submitted') {
+      <p class="message message--ok">Your result is waiting for AI Law's approval.</p>
+    }
+
+    <dl class="facts panel">
+      <div><dt>Order</dt><dd>{{ a.orderNumber }}</dd></div>
+      <div><dt>Client</dt><dd>{{ a.client || '—' }}</dd></div>
+      <div><dt>Assigned</dt><dd>{{ a.assignedAt | date: 'MMM d, y' }}</dd></div>
+      <div>
+        <dt>Deadline</dt>
+        <dd [class.is-late]="late(a)">{{ a.dueAt ? (a.dueAt | date: 'MMM d, y') : 'None' }}</dd>
+      </div>
+      <div>
+        <dt>Compensation</dt>
+        <dd>{{ a.fee !== null ? (a.fee | number: '1.0-2') + ' ' + a.currency : '—' }}</dd>
+      </div>
+      <div>
+        <dt>Fee payment</dt>
+        <dd>{{ a.payout.status === 'paid' ? 'Paid ' + (a.payout.paidAt | date: 'MMM d') : 'Not paid yet' }}</dd>
+      </div>
+      <div><dt>Client's payment</dt><dd>{{ a.paymentStatus || '—' }}</dd></div>
+      @if (a.rating) {
+        <div><dt>Client's rating</dt><dd>{{ a.rating }} / 5</dd></div>
+      }
+    </dl>
+
+    <!-- ---------- Progress: the order's steps ---------- -->
+    <section class="panel">
+      <h2 class="block-title">Progress</h2>
+      <app-progress-tracker
+        [progress]="c.progress"
+        mode="lawyer"
+        [lead]="a.role === 'lead'"
+        [busy]="busy()"
+        (act)="step($event)"
+      />
+    </section>
+
+    <div class="columns">
+      <div class="stack">
+        <!-- ---------- Instructions ---------- -->
+        <section class="panel">
+          <h2 class="block-title">Instructions</h2>
+          @if (tasks().length) {
+            <ol class="list">
+              @for (t of tasks(); track $index) {
+                <li>{{ t }}</li>
+              }
+            </ol>
+          } @else {
+            <p class="small">No tasks listed for this assignment yet.</p>
+          }
+        </section>
+
+        @if (detailRows().length || c.notes) {
+          <section class="panel">
+            <h2 class="block-title">From the client</h2>
+            <dl class="facts">
+              @for (row of detailRows(); track row.label) {
+                <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+              }
+              @if (c.notes) {
+                <div class="wide"><dt>Note</dt><dd class="timeline-note">{{ c.notes }}</dd></div>
+              }
+            </dl>
+          </section>
+        }
+
+        <!-- ---------- Documents ---------- -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="block-title">Documents</h2>
+            @if (a.status !== 'done') {
+              <label class="action">
+                + Upload a working file
+                <input
+                  #file
+                  type="file"
+                  class="visually-hidden"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt"
+                  [disabled]="busy()"
+                  (change)="upload(file)"
+                />
+              </label>
+            }
+          </div>
+          @for (folder of c.documents; track folder.title) {
+            <p class="folder">{{ folder.title }}</p>
+            @for (f of folder.files; track f.path) {
+              <button type="button" class="file" (click)="download(f.path)">
+                <span class="file-name">{{ f.name }}</span>
+                <span class="small">{{ f.size / 1024 | number: '1.0-0' }} KB</span>
+              </button>
+            } @empty {
+              <p class="small">Empty.</p>
+            }
+          } @empty {
+            <p class="small">No documents yet.</p>
+          }
+          <p class="small">Working files stay inside AI Law; the client only sees what you deliver.</p>
+        </section>
+
+        <!-- ---------- Submit ---------- -->
+        @if (canSubmit()) {
+          <form #submitForm class="panel" (submit)="submit(submitForm, $event)">
+            <h2 class="block-title">{{ a.status === 'revision' ? 'Resubmit your work' : 'Submit your work' }}</h2>
+            <p class="small">
+              Your result goes to the client through AI Law (their Documents page and email), or
+              first to AI Law for approval when the service asks for it.
+            </p>
+            <input class="file-input" name="result" type="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" />
+            <textarea class="area" name="note" rows="2" maxlength="2000" placeholder="A short note (optional)"></textarea>
+            <button type="submit" class="btn" [disabled]="busy()">
+              <app-shape name="bar-notch">{{ busy() ? 'Sending…' : a.status === 'revision' ? 'Resubmit' : 'Submit' }}</app-shape>
+            </button>
+          </form>
+        }
+      </div>
+
+      <div class="stack">
+        <!-- ---------- Communication: the case chat ---------- -->
+        <section class="panel chat">
+          <h2 class="block-title">Case assistant</h2>
+          <div #thread class="thread">
+            @for (m of messages(); track m.id) {
+              <div class="msg" [class.msg--user]="m.role === 'user'" [class.msg--failed]="m.failed">
+                @for (part of m.parts; track $index) {
+                  @if (part.type === 'text') {
+                    @if (m.role === 'user') {
+                      <p class="msg-text">{{ part.text }}</p>
+                    } @else {
+                      <div class="msg-text" [innerHTML]="format(part.text || (m.streaming ? '…' : ''))"></div>
+                    }
+                  }
+                  @if (part.type === 'action') {
+                    <app-action-card [part]="part" [chat]="workspace" />
+                  }
+                }
+              </div>
+            } @empty {
+              <p class="small">
+                Ask about this case: the law, a draft, what to check. The assistant knows this case and
+                its service's know-how, and nothing about other cases.
+              </p>
+            }
+          </div>
+          <app-chat-input placeholder="Ask about this case…" [disabled]="asking()" (submitted)="ask($event)" />
+        </section>
+
+        <!-- ---------- History ---------- -->
+        <section class="panel">
+          <h2 class="block-title">History</h2>
+          <ol class="timeline">
+            @for (h of history(); track $index) {
+              <li>
+                <span class="timeline-event">{{ eventLabel(h.event) }}</span>
+                <span class="small">{{ h.at | date: 'MMM d, y, HH:mm' }}</span>
+                @if (h.note) {
+                  <span class="timeline-note">{{ h.note }}</span>
+                }
+              </li>
+            } @empty {
+              <li><span class="small">Nothing recorded yet.</span></li>
+            }
+          </ol>
+        </section>
+      </div>
+    </div>
+  } @else if (!error()) {
+    <p class="empty">Opening the assignment…</p>
+  }
+</section>

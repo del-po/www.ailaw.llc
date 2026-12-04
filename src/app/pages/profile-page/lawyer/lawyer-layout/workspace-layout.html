@@ -1,0 +1,17 @@
+<div class="panel-page">
+  <app-header />
+  <app-profile-page
+    brandLink="/workspace"
+    [items]="items()"
+    [person]="person()"
+    (signOut)="signOut()"
+  >
+    @if (error()) {
+      <p class="message" role="alert">
+        Your Workspace could not be opened. If this keeps happening, contact AI Law.
+      </p>
+    }
+    <router-outlet />
+  </app-profile-page>
+  <app-footer />
+</div>

@@ -1,0 +1,131 @@
+<section class="head">
+  <div class="code" aria-hidden="true"><span class="code-tag">Profile</span></div>
+  <h1 class="title">Settings</h1>
+  <p class="lead">How we reach you, and your account.</p>
+</section>
+
+<!-- ---------- How AI Law reaches you: one card per channel ---------- -->
+<section class="block" aria-labelledby="channels-title">
+  <h2 class="block-title" id="channels-title">How we reach you</h2>
+  <p class="small">
+    Messages and documents always come by email; connect Telegram to get them there too.
+  </p>
+
+  @if (channels(); as c) {
+    <div class="channels">
+      <div class="channel">
+        <app-icon class="channel-icon" name="email" />
+        <div class="channel-text">
+          <span class="channel-name">Email</span>
+          <span class="channel-value">{{ c.email || '—' }}</span>
+        </div>
+        <span class="channel-status is-on">Always on</span>
+      </div>
+
+      @if (telegramOn()) {
+        <div class="channel" [class.is-off]="!c.telegram">
+          <app-icon class="channel-icon" name="telegram" />
+          <div class="channel-text">
+            <span class="channel-name">Telegram</span>
+            <span class="channel-value">
+              @if (c.telegram; as t) {
+                {{ t.username ? '@' + t.username : 'Connected' }} · since
+                {{ t.connectedAt | date: 'MMM d, y' }}
+              } @else {
+                Not connected
+              }
+            </span>
+          </div>
+          <span class="channel-status" [class.is-on]="!!c.telegram">{{
+            c.telegram ? 'Connected' : 'Off'
+          }}</span>
+          <div class="channel-actions">
+            @if (c.telegram) {
+              <button
+                type="button"
+                class="action"
+                [disabled]="telegram().busy"
+                (click)="disconnectTelegram()"
+              >
+                Disconnect Telegram
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn"
+                [disabled]="telegram().busy"
+                (click)="connectTelegram()"
+              >
+                <app-shape name="field">Connect Telegram</app-shape>
+              </button>
+              @if (waiting()) {
+                <span class="small">Press Start in Telegram; this updates by itself.</span>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (telegram().error) {
+      <p class="message" role="alert">{{ telegram().error }}</p>
+    }
+    @if (telegram().done) {
+      <p class="message message--ok" role="status">{{ telegram().done }}</p>
+    }
+  } @else {
+    <p class="small">Loading…</p>
+  }
+</section>
+
+<!-- ---------- Delete account ---------- -->
+<section class="block block--danger" aria-labelledby="delete-title">
+  <h2 class="block-title" id="delete-title">⚠️ Delete account</h2>
+  <p class="danger-text">
+    This can't be undone. Your login and profile are removed for good, and you lose access to your
+    orders and documents here. Orders, invoices and legal documents we're required to keep are not
+    deleted.
+  </p>
+
+  @if (!confirmingDelete()) {
+    <button type="button" class="btn btn--danger" (click)="confirmingDelete.set(true)">
+      <app-shape name="field">Delete my account</app-shape>
+    </button>
+  } @else {
+    <form #deleteForm class="form" (submit)="deleteAccount($event, deleteForm)">
+      @if (auth.hasPassword()) {
+        <label class="field">
+          <span class="field-label">Current password</span>
+          <app-shape class="field-box" name="field">
+            <input name="password" type="password" autocomplete="current-password" required />
+          </app-shape>
+        </label>
+      } @else {
+        <p class="small">Google will ask you to sign in once more to confirm.</p>
+      }
+
+      <label class="field">
+        <span class="field-label">Type {{ deleteWord }} to confirm</span>
+        <app-shape class="field-box" name="field">
+          <input name="confirm" autocomplete="off" required />
+        </app-shape>
+      </label>
+
+      @if (removal().error) {
+        <p class="message" role="alert">{{ removal().error }}</p>
+      }
+
+      <button type="submit" class="btn btn--danger" [disabled]="removal().busy">
+        <app-shape name="field">{{ removal().busy ? 'Deleting…' : 'Delete for good' }}</app-shape>
+      </button>
+      <button
+        type="button"
+        class="btn btn--light"
+        [disabled]="removal().busy"
+        (click)="confirmingDelete.set(false)"
+      >
+        <app-shape name="field">Cancel</app-shape>
+      </button>
+    </form>
+  }
+</section>

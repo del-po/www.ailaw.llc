@@ -1,0 +1,43 @@
+@use 'mixins' as *;
+@use 'page' as *;
+
+// ==========================================================
+// The lawyer's own pages (Assignments, Auction): header, framed main, footer
+// ==========================================================
+
+@include page-theme;
+
+.page {
+  @include page-shell;
+}
+
+.lawyer {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-height: 50vh;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.code {
+  @include barcode-strip;
+}
+
+.code-tag {
+  @include tag;
+}
+
+.title {
+  @include page-title;
+}
+
+.lead {
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.6;
+  color: var(--text-muted);
+}

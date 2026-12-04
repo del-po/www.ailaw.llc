@@ -1,0 +1,277 @@
+<a class="back" routerLink="/profile/orders">← All orders</a>
+
+@if (error()) {
+  <p class="message" role="alert">{{ error() }}</p>
+}
+
+@if (order(); as o) {
+  <!-- ---------- Head ---------- -->
+  <section class="head">
+    <div class="code" aria-hidden="true"><span class="code-tag">{{ o.orderNumber }}</span></div>
+    <h1 class="title">{{ o.service || 'Order' }}</h1>
+    <div class="meta">
+      <span class="cell-sub">Ordered {{ o.createdAt | date: 'MMM d, y' }}</span>
+      <span class="labels">
+        <span class="status" [class.status--active]="o.orderStatus === 'completed'">
+          {{ orderLabels[o.orderStatus] }}
+        </span>
+        <span class="status" [class.status--active]="o.paymentStatus === 'paid'">
+          {{ paymentLabels[o.paymentStatus] }}
+        </span>
+      </span>
+    </div>
+  </section>
+
+  <!-- ---------- Tabs ---------- -->
+  <div class="tabs" role="tablist" aria-label="Order">
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.is-active]="tab() === t.id"
+        [attr.aria-selected]="tab() === t.id"
+        (click)="open(t.id)"
+      >
+        {{ t.label }}
+        @if (t.id === 'messages' && messages().length) {
+          <span class="tab-count">{{ messages().length }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  @switch (tab()) {
+    <!-- ---------- Progress ---------- -->
+    @case ('progress') {
+      <section class="pane" role="tabpanel">
+        @if (isDeclarations()) {
+          <a class="pinned" routerLink="/profile/orders/declarations">
+            <span class="pinned-title">Report income · your declarations</span>
+            <span class="cell-sub">Every month's income, tax and declaration file.</span>
+          </a>
+        }
+
+        @if (!cancelled()) {
+          <app-auction-status [orderId]="o.orderId" />
+        }
+
+        @if (o.tracker && !cancelled()) {
+          <app-progress-tracker [progress]="o.tracker" mode="client" />
+        } @else if (cancelled()) {
+          <p class="small">This order was cancelled.</p>
+        }
+
+        <div class="block">
+          <h2 class="block-title">What you ordered</h2>
+          <ul class="items">
+            @for (item of o.items ?? []; track item.orderItemId) {
+              <li class="item">
+                <span>
+                  {{ item.name }}
+                  @if (item.quantity > 1) {
+                    <span class="qty">× {{ item.quantity }}</span>
+                  }
+                </span>
+                <span class="cell-mono">{{ item.lineTotal | number: '1.2-2' }} {{ o.currency }}</span>
+              </li>
+            }
+          </ul>
+          @if (o.customerNotes) {
+            <p class="cell-sub">Your note: {{ o.customerNotes }}</p>
+          }
+        </div>
+
+        <!-- A completed order can be rated (1–5 stars) -->
+        @if (o.orderStatus === 'completed') {
+          <div class="rate">
+            <span class="cell-sub">{{ o.rating ? 'Your rating' : 'How did we do?' }}</span>
+            <span class="stars" role="group" aria-label="Rate this order">
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+                <button
+                  type="button"
+                  class="star"
+                  [class.is-on]="n <= (o.rating || 0)"
+                  [attr.aria-label]="n + ' of 5'"
+                  [disabled]="rating()"
+                  (click)="rate(n)"
+                >
+                  ★
+                </button>
+              }
+            </span>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ---------- Payment ---------- -->
+    @case ('payment') {
+      <section class="pane" role="tabpanel">
+        <dl class="facts">
+          @if (ongoing()) {
+            <div class="fact">
+              <dt>Price</dt>
+              <dd>{{ o.rate | number: '1.2-2' }} {{ o.currency }} per {{ o.unitLabel }}</dd>
+            </div>
+          }
+          <div class="fact">
+            <dt>Subtotal</dt>
+            <dd>{{ o.subtotal | number: '1.2-2' }} {{ o.currency }}</dd>
+          </div>
+          @if (o.discountTotal > 0) {
+            <div class="fact">
+              <dt>Discount</dt>
+              <dd>−{{ o.discountTotal | number: '1.2-2' }} {{ o.currency }}</dd>
+            </div>
+          }
+          @if (o.taxTotal > 0) {
+            <div class="fact">
+              <dt>Tax</dt>
+              <dd>{{ o.taxTotal | number: '1.2-2' }} {{ o.currency }}</dd>
+            </div>
+          }
+          <div class="fact fact--total">
+            <dt>Total</dt>
+            <dd>{{ o.total | number: '1.2-2' }} {{ o.currency }}</dd>
+          </div>
+          <div class="fact">
+            <dt>Status</dt>
+            <dd>{{ paymentLabels[o.paymentStatus] }}</dd>
+          </div>
+          <div class="fact">
+            <dt>Method</dt>
+            <dd>{{ o.paymentProvider || 'Invoice' }}</dd>
+          </div>
+          <div class="fact">
+            <dt>Reference</dt>
+            <dd>{{ o.paymentReference || o.orderNumber }}</dd>
+          </div>
+          @if (o.paidAt) {
+            <div class="fact">
+              <dt>Paid on</dt>
+              <dd>{{ o.paidAt | date: 'MMM d, y' }}</dd>
+            </div>
+          }
+        </dl>
+
+        @if (o.paymentStatus === 'unpaid' && !cancelled()) {
+          <app-bank-transfer [amount]="o.total" [currency]="o.currency" [reference]="o.orderNumber" />
+        }
+
+        <div class="block">
+          <h2 class="block-title">Invoices and receipts</h2>
+          @if (paymentFiles().length) {
+            <ul class="files">
+              @for (file of paymentFiles(); track file.fileId) {
+                <ng-container
+                  [ngTemplateOutlet]="fileRow"
+                  [ngTemplateOutletContext]="{ $implicit: file }"
+                />
+              }
+            </ul>
+          } @else {
+            <p class="small">No invoice or receipt yet. They appear here once AI Law sends them.</p>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ---------- Documents ---------- -->
+    @case ('documents') {
+      <section class="pane" role="tabpanel">
+        @if (!o.folderId) {
+          <p class="small">This order's documents folder isn't ready yet.</p>
+        } @else {
+          <!-- Where we are inside the order's folder -->
+          @if (subPath().length) {
+            <nav class="crumbs" aria-label="Folder">
+              <button type="button" class="crumb" (click)="up(subPath().length)">{{ o.orderNumber }}</button>
+              @for (name of subPath(); track $index; let last = $last; let i = $index) {
+                <span aria-hidden="true">›</span>
+                @if (last) {
+                  <span class="crumb is-here">{{ name }}</span>
+                } @else {
+                  <button type="button" class="crumb" (click)="up(subPath().length - i - 1)">
+                    {{ name }}
+                  </button>
+                }
+              }
+            </nav>
+          }
+
+          @if (folderError()) {
+            <p class="message" role="alert">{{ folderError() }}</p>
+          }
+
+          @if (folderLoading() && !folder()) {
+            <div class="skeleton" aria-busy="true"></div>
+          } @else if (folder(); as view) {
+            <ul class="files" [attr.aria-busy]="folderLoading()">
+              @for (f of view.folders; track f.folderId) {
+                <li>
+                  <button type="button" class="file" (click)="openFolder(f.name)">
+                    <span class="file-kind">DIR</span>
+                    <span class="file-name">{{ f.name }}</span>
+                    <span class="cell-sub">{{ f.updatedAt | date: 'MMM d, y' }}</span>
+                  </button>
+                </li>
+              }
+              @for (file of view.files; track file.fileId) {
+                <ng-container
+                  [ngTemplateOutlet]="fileRow"
+                  [ngTemplateOutletContext]="{ $implicit: file }"
+                />
+              }
+              @if (!view.folders.length && !view.files.length) {
+                <li class="small">No documents here yet.</li>
+              }
+            </ul>
+          }
+        }
+      </section>
+    }
+
+    <!-- ---------- Messages ---------- -->
+    @case ('messages') {
+      <section class="pane" role="tabpanel">
+        @if (messages().length) {
+          <ol class="messages">
+            @for (m of messages(); track $index) {
+              <li class="msg">
+                <span class="cell-sub">{{ m.at | date: 'MMM d, y, HH:mm' }} · {{ m.step }}</span>
+                <p class="msg-text">{{ m.text }}</p>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="small">No messages on this order yet. Updates from AI Law appear here.</p>
+        }
+
+        <a class="btn" routerLink="/chat" [queryParams]="{ q: askLink() }">
+          <app-shape name="field">Ask AI Law about this order</app-shape>
+        </a>
+      </section>
+    }
+  }
+} @else if (!error()) {
+  <div class="skeleton" aria-busy="true"></div>
+}
+
+<!-- One file with its download button -->
+<ng-template #fileRow let-file>
+  <li>
+    <button
+      type="button"
+      class="file"
+      [disabled]="downloading() === file.fileId"
+      (click)="download(file)"
+    >
+      <span class="file-kind">{{ kind(file) }}</span>
+      <span class="file-name">{{ file.name }}</span>
+      <span class="cell-sub">
+        {{ downloading() === file.fileId ? 'Downloading…' : size(file.size) }}
+      </span>
+    </button>
+  </li>
+</ng-template>
