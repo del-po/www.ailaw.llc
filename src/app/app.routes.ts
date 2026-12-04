@@ -5,7 +5,6 @@ import { guestGuard } from './core/guards/guest-guard';
 import { authActionGuard } from './core/guards/auth-action-guard';
 import { staffGuard } from './core/guards/staff-guard';
 import { notLawyerGuard } from './core/guards/lawyer-guard';
-import { RecordKind } from './core/models/records';
 
 export const routes: Routes = [
   // Main
@@ -356,7 +355,7 @@ export const routes: Routes = [
         path: 'services',
         data: { kind: 'services' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/records').then(
+          import('./pages/profile-page/admin/services/records').then(
             (m) => m.AdminRecordsPage,
           ),
       },
@@ -364,7 +363,7 @@ export const routes: Routes = [
         path: 'services/new',
         data: { kind: 'services' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/record').then(
+          import('./pages/profile-page/admin/services/record').then(
             (m) => m.AdminRecordPage,
           ),
       },
@@ -390,7 +389,7 @@ export const routes: Routes = [
         path: 'orders',
         data: { kind: 'orders' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/records').then(
+          import('./pages/profile-page/admin/orders/records').then(
             (m) => m.AdminRecordsPage,
           ),
       },
@@ -398,7 +397,7 @@ export const routes: Routes = [
         path: 'orders/new',
         data: { kind: 'orders' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/record').then(
+          import('./pages/profile-page/admin/orders/record').then(
             (m) => m.AdminRecordPage,
           ),
       },
@@ -435,24 +434,25 @@ export const routes: Routes = [
   { path: '**', redirectTo: '' },
 ];
 
-// A section run by the editing engine: its list, and one record (or "new")
-function recordRoutes(kind: RecordKind): Routes {
+// A section run by the editing engine: its list, and one record (or "new"),
+// each from the section's own folder
+function recordRoutes(kind: 'clients' | 'lawyers' | 'blog'): Routes {
+  const pages = {
+    clients: {
+      list: () => import('./pages/profile-page/admin/clients/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin/clients/record').then((m) => m.AdminRecordPage),
+    },
+    lawyers: {
+      list: () => import('./pages/profile-page/admin/lawyers/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin/lawyers/record').then((m) => m.AdminRecordPage),
+    },
+    blog: {
+      list: () => import('./pages/profile-page/admin/blog/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin/blog/record').then((m) => m.AdminRecordPage),
+    },
+  }[kind];
   return [
-    {
-      path: kind,
-      data: { kind },
-      loadComponent: () =>
-        import('./pages/profile-page/admin/records').then(
-          (m) => m.AdminRecordsPage,
-        ),
-    },
-    {
-      path: kind + '/:id',
-      data: { kind },
-      loadComponent: () =>
-        import('./pages/profile-page/admin/record').then(
-          (m) => m.AdminRecordPage,
-        ),
-    },
+    { path: kind, data: { kind }, loadComponent: pages.list },
+    { path: kind + '/:id', data: { kind }, loadComponent: pages.one },
   ];
 }

@@ -1,10 +1,10 @@
 import { Component, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
-import { StorageFolder } from '../../../core/models/admin';
-import { AdminService } from '../../../core/services/admin.service';
-import { readUpload } from '../../../core/services/read-upload';
-import { saveDownload } from '../../../core/services/save-download';
-import { adminErrorMessage } from './admin';
+import { StorageFolder } from '../../../../core/models/admin';
+import { AdminService } from '../../../../core/services/admin.service';
+import { readUpload } from '../../../../core/services/read-upload';
+import { saveDownload } from '../../../../core/services/save-download';
+import { adminErrorMessage } from '../admin';
 
 // A record's own folder in Storage, live: its subfolders (years, orders)
 // and files, with upload, new folder, download, rename and delete (deleted

@@ -1,0 +1,224 @@
+<header class="p-head">
+  <div>
+    <a class="back" [routerLink]="['/admin', kind]">‹ {{ names.title }}</a>
+    <h1 class="p-title">{{ creating() ? 'New ' + names.one : record()?.title || '…' }}</h1>
+    @if (record(); as r) {
+      <p class="p-lead">
+        <span class="pill">{{ r.id }}</span>
+        @if (r.archived) {
+          <span class="pill pill--yellow">Archived</span>
+        }
+      </p>
+    }
+  </div>
+
+  @if (record(); as r) {
+    <div class="p-actions">
+      <!-- Buttons for fields with a step of their own -->
+      @if (kind === 'services' || kind === 'blog') {
+        <label class="btn btn--ghost" [class.is-busy]="busy()">
+          {{ kind === 'blog' ? 'Upload cover' : 'Upload picture' }}
+          <input type="file" accept="image/*" hidden (change)="upload($any($event.target))" />
+        </label>
+      }
+      @if (kind === 'blog') {
+        <a class="btn btn--ghost" routerLink="/admin/blog/write">Writing editor</a>
+      }
+      @if (kind === 'clients') {
+        @if (text('type') === 'verified') {
+          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="unverify()">Unverify</button>
+        } @else {
+          <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="verifying.set(!verifying())">Verify</button>
+        }
+      }
+      @if (kind === 'lawyers') {
+        <button type="button" class="btn btn--yellow" (click)="pick(tab() === 'details' ? 'assignments' : 'details')">
+          {{ tab() === 'details' ? 'Close edit' : 'Edit' }}
+        </button>
+      }
+      @if (kind === 'lawyers' && (text('status') === 'approved' || text('status') === 'active')) {
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="sendLogin()">Send login link</button>
+      }
+      @if (kind === 'lawyers' && text('status') === 'applied') {
+        <button type="button" class="btn btn--yellow" [disabled]="busy()" (click)="approve()">Approve</button>
+        <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="reject()">Reject</button>
+      }
+      @if (r.archived) {
+        <button type="button" class="btn" [disabled]="busy()" (click)="restore()">Restore</button>
+      } @else {
+        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="remove()">
+          {{ kind === 'services' || kind === 'blog' ? 'Delete' : 'Archive' }}
+        </button>
+      }
+      @if (kind !== 'services' && kind !== 'blog' && isSuperadmin()) {
+        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="purge()">Delete for good</button>
+      }
+    </div>
+  }
+</header>
+
+@if (lawyerCard(); as card) {
+  <app-admin-lawyer-card class="lawyer-card" [lawyer]="card" [wide]="true" />
+}
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<!-- ---------- Verifying a client (passport check done) ---------- -->
+@if (verifying()) {
+  <form class="card verify" (submit)="$event.preventDefault(); verify(vf)" #vf>
+    <h2 class="card-title">Verify client <span class="card-note">after checking their passport</span></h2>
+    <div class="row-fields">
+      <div><label class="label" for="v-passport">Passport</label><input class="input" id="v-passport" name="passport" [value]="text('passport')" /></div>
+      <div><label class="label" for="v-id">ID number</label><input class="input" id="v-id" name="idNumber" [value]="text('idNumber')" /></div>
+      <div><label class="label" for="v-address">Address</label><input class="input" id="v-address" name="address" [value]="text('address')" /></div>
+      <div><label class="label" for="v-phone">Phone</label><input class="input" id="v-phone" name="phone" [value]="text('phone')" /></div>
+    </div>
+    <div class="p-actions">
+      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Verify</button>
+      <button type="button" class="btn btn--ghost" (click)="verifying.set(false)">Cancel</button>
+    </div>
+  </form>
+}
+
+<!-- ---------- A new order: the order form ---------- -->
+@if (creating() && kind === 'orders') {
+  <form class="card" (submit)="$event.preventDefault(); placeOrder(of)" #of>
+    <h2 class="card-title">New order <span class="card-note">agreement, invoice and email go out as for website orders</span></h2>
+    <div class="row-fields">
+      <div>
+        <label class="label" for="o-client">Client</label>
+        <select class="select" id="o-client" name="clientId" required (change)="guest.set($any($event.target).value === 'guest')">
+          <option value="" selected disabled>Choose a client</option>
+          <option value="guest">Guest (not a client yet)</option>
+          @for (c of clientOptions(); track c.id) {
+            <option [value]="c.id">{{ c.title }} · {{ c.id }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="label" for="o-service">Service</label>
+        <select class="select" id="o-service" name="service" required>
+          @for (s of serviceOptions(); track s.id) {
+            <option [value]="s.id">{{ s.title }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="label" for="o-payment">Payment</label>
+        <select class="select" id="o-payment" name="payment">
+          <option value="invoice">Invoice (to be paid)</option>
+          <option value="paid">Already paid</option>
+        </select>
+      </div>
+    </div>
+    <!-- The guest's own details, only once Guest is chosen -->
+    @if (guest()) {
+      <div class="row-fields">
+        <div><label class="label" for="o-first">First name</label><input class="input" id="o-first" name="firstName" required /></div>
+        <div><label class="label" for="o-last">Last name</label><input class="input" id="o-last" name="lastName" required /></div>
+        <div><label class="label" for="o-email">Email</label><input class="input" id="o-email" name="email" type="email" required /></div>
+        <div><label class="label" for="o-phone">Phone</label><input class="input" id="o-phone" name="phone" /></div>
+      </div>
+    }
+    <div class="p-actions">
+      <button type="submit" class="btn btn--yellow" [disabled]="busy()">Place order</button>
+    </div>
+  </form>
+} @else {
+  <!-- ---------- Tabs ---------- -->
+  @if (tabs().length > 1) {
+    <nav class="tabs" aria-label="Record">
+      @for (t of tabs(); track t.key) {
+        <button type="button" class="tab" [class.is-on]="tab() === t.key" (click)="pick(t.key)">{{ t.label }}</button>
+      }
+    </nav>
+  }
+
+  @switch (tab()) {
+    @case ('files') {
+      @if (related().folder) {
+        <app-admin-file-browser [root]="related().folder!" />
+      } @else {
+        <p class="empty">No folder yet.</p>
+      }
+      @if (related().internalFolder) {
+        <h2 class="sub-title">Internal (lawyers only)</h2>
+        <app-admin-file-browser [root]="related().internalFolder!" />
+      }
+    }
+
+    @case ('orders') {
+      <section class="card">
+        @if (related().orders?.length) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Order</th><th>Service</th><th>Client</th><th>Total</th><th>Status</th><th>Payment</th><th>Placed</th></tr>
+              </thead>
+              <tbody>
+                @for (o of related().orders; track o.orderNumber) {
+                  <tr [routerLink]="['/admin/orders', o.orderNumber]">
+                    <td><strong>{{ o.orderNumber }}</strong></td>
+                    <td>{{ o.serviceName }}</td>
+                    <td>{{ o.customerName }}</td>
+                    <td>{{ o.total }} {{ o.currency }}</td>
+                    <td><span class="pill">{{ o.orderStatus }}</span></td>
+                    <td><span class="pill">{{ o.paymentStatus }}</span></td>
+                    <td>{{ o.createdAt | date: 'dd MMM yyyy' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty">No orders.</p>
+        }
+      </section>
+    }
+
+    @case ('assignments') {
+      <section class="card">
+        @if (rows(related().assignments).length) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Order</th><th>Role</th><th>Status</th><th>Fee</th><th>Assigned</th><th>Due</th></tr></thead>
+              <tbody>
+                @for (a of rows(related().assignments); track $index) {
+                  <tr [routerLink]="['/admin/orders', str(a['orderNumber'])]">
+                    <td><strong>{{ str(a['orderNumber']) }}</strong></td>
+                    <td>{{ str(a['role']) }}</td>
+                    <td><span class="pill">{{ str(a['status']) }}</span></td>
+                    <td>{{ str(a['fee']) }}</td>
+                    <td>{{ str(a['assignedAt']) | date: 'dd MMM yyyy' }}</td>
+                    <td>{{ str(a['dueAt']) ? (str(a['dueAt']) | date: 'dd MMM yyyy') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty">No assignments yet.</p>
+        }
+      </section>
+    }
+
+    @default {
+      @if (fields().length) {
+        <app-admin-record-form
+          [fields]="fields()"
+          [values]="values()"
+          [creating]="creating()"
+          [busy]="busy()"
+          (save)="save($event)"
+        />
+      } @else if (!error()) {
+        <p class="empty">Loading…</p>
+      }
+    }
+  }
+}

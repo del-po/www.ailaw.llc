@@ -1,6 +1,6 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Field, FieldValue } from '../../../core/models/records';
+import { Field, FieldValue } from '../../../../core/models/records';
 
 const TBILISI = 'Asia/Tbilisi';
 

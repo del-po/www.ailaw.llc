@@ -1,0 +1,57 @@
+<div class="card">
+  <div class="top">
+    <nav class="crumbs" aria-label="Folder">
+      @for (c of crumbs(); track c.path; let last = $last) {
+        @if (last) {
+          <span class="crumb crumb--here">{{ c.name }}</span>
+        } @else {
+          <button type="button" class="crumb" (click)="open(c.path)">{{ c.name }}</button>
+          <span class="sep" aria-hidden="true">›</span>
+        }
+      }
+    </nav>
+    <div class="p-actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="newFolder()">New folder</button>
+      <label class="btn btn--yellow" [class.is-busy]="busy()">
+        Upload
+        <input type="file" multiple hidden (change)="upload($any($event.target))" />
+      </label>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (folder(); as f) {
+    @if (!f.folders.length && !f.files.length) {
+      <p class="empty">This folder is empty.</p>
+    }
+    <ul class="list">
+      @for (sub of f.folders; track sub.path) {
+        <li class="row row--folder">
+          <button type="button" class="name" (click)="open(sub.path)">
+            <span class="icon icon--folder" aria-hidden="true"></span>{{ sub.name }}
+          </button>
+        </li>
+      }
+      @for (file of f.files; track file.path) {
+        <li class="row">
+          <button type="button" class="name" (click)="download(file.path)" title="Download">
+            <span class="icon" aria-hidden="true"></span>{{ file.name }}
+          </button>
+          <span class="meta">{{ size(file.size) }}</span>
+          <span class="meta">{{ file.updatedAt | date: 'dd MMM yyyy, HH:mm' }}</span>
+          <span class="row-actions">
+            <button type="button" class="link" [disabled]="busy()" (click)="rename(file.path, file.name)">Rename</button>
+            <button type="button" class="link link--danger" [disabled]="busy()" (click)="remove(file.path, file.name)">
+              Delete
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+  } @else if (!error()) {
+    <p class="empty">Opening…</p>
+  }
+</div>

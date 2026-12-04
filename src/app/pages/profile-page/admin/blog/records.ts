@@ -1,10 +1,10 @@
 import { Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Field, FieldValue, RecordKind, RecordRow } from '../../../core/models/records';
-import { AdminRecordsService } from '../../../core/services/admin-records.service';
-import { KIND_NAMES, adminErrorMessage } from './admin';
-import { AdminLawyerCard } from './lawyers/lawyer-card';
+import { Field, FieldValue, RecordKind, RecordRow } from '../../../../core/models/records';
+import { AdminRecordsService } from '../../../../core/services/admin-records.service';
+import { KIND_NAMES, adminErrorMessage } from '../admin';
+import { AdminLawyerCard } from '../lawyers/lawyer-card';
 
 // One section's list (Services, Clients, Orders, Lawyers, Blog), the same
 // page for all five: the section comes from the route (data.kind). The

@@ -8,14 +8,14 @@ import {
   RecordDetail,
   RecordKind,
   RecordRow,
-} from '../../../core/models/records';
-import { AdminRecordsService } from '../../../core/services/admin-records.service';
-import { AdminService } from '../../../core/services/admin.service';
-import { readUpload } from '../../../core/services/read-upload';
+} from '../../../../core/models/records';
+import { AdminRecordsService } from '../../../../core/services/admin-records.service';
+import { AdminService } from '../../../../core/services/admin.service';
+import { readUpload } from '../../../../core/services/read-upload';
 import { AdminFileBrowser } from './file-browser';
-import { AdminLawyerCard, LawyerCardData } from './lawyers/lawyer-card';
+import { AdminLawyerCard, LawyerCardData } from './lawyer-card';
 import { AdminRecordForm } from './record-form';
-import { KIND_NAMES, adminErrorMessage } from './admin';
+import { KIND_NAMES, adminErrorMessage } from '../admin';
 
 type Tab = 'details' | 'files' | 'orders' | 'assignments';
 

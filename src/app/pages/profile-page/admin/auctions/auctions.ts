@@ -17,7 +17,7 @@ import {
   remaining,
 } from '../../../../core/models/auction';
 import { Shape } from '../../../../shared/kit/shapes/shape';
-import { AdminAuctionPanel } from '../auction-panel';
+import { AdminAuctionPanel } from './auction-panel';
 
 // How bids are compared: the first criterion that differs decides
 const COMPARE: { key: string; label: string; fields: BidField[] }[] = [

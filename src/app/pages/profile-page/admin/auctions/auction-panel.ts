@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { AuctionService, startTicker } from '../../../core/services/auction.service';
+import { AuctionService, startTicker } from '../../../../core/services/auction.service';
 import {
   AUCTION_STATUS_LABELS,
   AdminAuction,
@@ -20,8 +20,8 @@ import {
   clockOffset,
   hoursText,
   remaining,
-} from '../../../core/models/auction';
-import { Shape } from '../../../shared/kit/shapes/shape';
+} from '../../../../core/models/auction';
+import { Shape } from '../../../../shared/kit/shapes/shape';
 
 // One order's auction for the admin: its clock, every bid with its lawyer,
 // who got the order and how; and the admin's hand on it: give the order to

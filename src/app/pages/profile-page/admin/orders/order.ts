@@ -11,8 +11,8 @@ import { Shape } from '../../../../shared/kit/shapes/shape';
 import { Icon } from '../../../../shared/kit/icon/icon';
 import { SteppedFrame } from '../../../../shared/kit/stepped-frame/stepped-frame';
 import { ProgressTracker } from '../../../../shared/components/progress-tracker/progress-tracker';
-import { AdminAuctionPanel } from '../auction-panel';
-import { AdminFileBrowser } from '../file-browser';
+import { AdminAuctionPanel } from './auction-panel';
+import { AdminFileBrowser } from './file-browser';
 import { adminErrorMessage } from '../admin';
 
 // One order, on one page: its progress (steps, %, deadline), its details

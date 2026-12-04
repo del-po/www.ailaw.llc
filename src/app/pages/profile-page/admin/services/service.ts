@@ -8,7 +8,7 @@ import { readUpload } from '../../../../core/services/read-upload';
 import { Shape } from '../../../../shared/kit/shapes/shape';
 import { SteppedFrame } from '../../../../shared/kit/stepped-frame/stepped-frame';
 import { AdminDeclarationsPage } from './declarations';
-import { AdminRecordForm } from '../record-form';
+import { AdminRecordForm } from './record-form';
 import { AdminWorkflowEditor } from './workflow-editor';
 import { adminErrorMessage } from '../admin';
 
