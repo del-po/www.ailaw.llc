@@ -77,10 +77,14 @@
           <label class="label" for="e-new">New email</label>
           <input class="input" id="e-new" name="newEmail" type="email" autocomplete="email" maxlength="200" required />
         </div>
-        <div>
-          <label class="label" for="e-pass">Current password</label>
-          <input class="input" id="e-pass" name="password" type="password" autocomplete="current-password" required />
-        </div>
+        <!-- Only when Firebase asks: a sign-in more than a few minutes old -->
+        @if (emailNeedsPassword()) {
+          <div>
+            <label class="label" for="e-pass">Current password</label>
+            <input class="input" id="e-pass" name="password" type="password" autocomplete="current-password" required />
+            <p class="hint">For your security, confirm it's you.</p>
+          </div>
+        }
       </div>
       <div class="p-actions">
         <button type="submit" class="btn btn--yellow" [disabled]="busy()">Change email</button>
@@ -98,8 +102,9 @@
         <input class="input" id="w-current" name="current" type="password" autocomplete="current-password" required />
       </div>
       <div>
-        <label class="label" for="w-new">New password · at least {{ minPassword }} characters</label>
+        <label class="label" for="w-new">New password</label>
         <input class="input" id="w-new" name="next" type="password" autocomplete="new-password" [minLength]="minPassword" required />
+        <p class="hint">At least {{ minPassword }} characters</p>
       </div>
       <div>
         <label class="label" for="w-repeat">Repeat new password</label>

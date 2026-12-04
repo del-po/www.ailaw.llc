@@ -82,20 +82,38 @@ export class AdminProfilePage {
     }, 'Profile saved.');
   }
 
-  // The new address gets a link; the email changes once it is opened
+  // The new address gets a link; the email changes once it is opened. The
+  // current password is asked for only when Firebase wants a fresh sign-in
   protected readonly emailSent = signal<string | null>(null);
+  protected readonly emailNeedsPassword = signal(false);
 
-  protected changeEmail(form: HTMLFormElement): void {
-    const field = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+  protected async changeEmail(form: HTMLFormElement): Promise<void> {
+    const field = (name: string) =>
+      (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? '';
     const email = field('newEmail').toLowerCase();
     if (email === (this.me()?.email ?? '').toLowerCase()) {
       this.error.set('That is already your email.');
       return;
     }
-    this.run(async () => {
-      await this.auth.changeEmail(field('password'), email);
+    const password = this.emailNeedsPassword() ? field('password') : null;
+    this.error.set(null);
+    this.notice.set(null);
+    this.busy.set(true);
+    try {
+      await this.auth.changeEmail(password, email);
       this.emailSent.set(email);
-    }, `A confirmation link is on its way to ${email}.`);
+      this.emailNeedsPassword.set(false);
+      this.notice.set(`A confirmation link is on its way to ${email}.`);
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'auth/requires-recent-login') {
+        this.emailNeedsPassword.set(true);
+        this.error.set('For your security, type your current password, then press Change email again.');
+      } else {
+        this.error.set(adminErrorMessage(error));
+      }
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   // Current password, then the new one twice; the same password next sign-in on

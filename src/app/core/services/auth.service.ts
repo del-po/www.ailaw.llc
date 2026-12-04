@@ -342,9 +342,11 @@ export class AuthService {
   // it is opened (/auth/action → /verify-email), and the next sign-in
   // brings it to the client's (or the admin's) record. Clients and admins
   // alike: the link leads back to their own login page
-  async changeEmail(currentPassword: string, newEmail: string): Promise<void> {
+  // currentPassword: only when Firebase asks for it (a sign-in older than a
+  // few minutes: auth/requires-recent-login); without it, none is checked
+  async changeEmail(currentPassword: string | null, newEmail: string): Promise<void> {
     const { auth, verifyBeforeUpdateEmail } = await this.sdk();
-    await this.reauthenticate(currentPassword);
+    if (currentPassword !== null) await this.reauthenticate(currentPassword);
     await verifyBeforeUpdateEmail(auth.currentUser!, newEmail, this.linkSettings(this.portal()));
   }
 
