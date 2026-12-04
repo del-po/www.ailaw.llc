@@ -1,0 +1,327 @@
+@use 'mixins' as *;
+@use 'admin-panel' as *;
+
+// ==========================================================
+// Admin 1% declarations
+// ==========================================================
+
+@include admin-page;
+@include admin-editor;
+@include admin-filters;
+
+.sending {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1px solid var(--text);
+  color: var(--text);
+
+  &.is-live {
+    border-color: rgb(var(--yellow));
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.search {
+  width: 300px;
+  margin-left: auto;
+
+  input {
+    font-size: 13px;
+  }
+}
+
+// ---------- Adding and deleting ----------
+
+.add-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -16px;
+}
+
+.danger {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+// ---------- The year sheet ----------
+
+// Per client an Income line and a Tax line: name, label, twelve months,
+// the year's total and the debt on rs.ge; all clients added up at the bottom.
+// Like frozen columns in the sheet, name and label stay put while the months
+// scroll sideways.
+$columns: 170px 48px repeat(12, 78px) 92px 76px;
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: $columns;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  padding: 1px 0;
+
+  &--head {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  &--tax {
+    padding-bottom: 6px;
+  }
+
+  &--sum {
+    font-weight: 700;
+  }
+}
+
+.client-block {
+  border-bottom: 1px solid var(--line);
+
+  &.is-open,
+  &:hover {
+    background: var(--card-bg);
+
+    .name,
+    .kind {
+      background: var(--sticky-open);
+    }
+  }
+
+  &.is-ended .cell-title {
+    color: var(--text-muted);
+  }
+}
+
+.sum-block {
+  border-top: 2px solid var(--text);
+  padding-top: 6px;
+}
+
+// Total and Debt stay pinned on the right, so the year's sums are always in view
+.pin-total,
+.pin-debt {
+  position: sticky;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--sticky-bg);
+}
+
+.pin-total {
+  right: 78px;
+  border-left: 1px solid var(--line);
+  // Covers the 2px gap to Debt, where scrolled months would peek through
+  box-shadow: 2px 0 0 var(--sticky-bg);
+}
+
+.pin-debt {
+  right: 0;
+}
+
+.client-block.is-open,
+.client-block:hover {
+  .pin-total,
+  .pin-debt {
+    background: var(--sticky-open);
+  }
+
+  .pin-total {
+    box-shadow: 2px 0 0 var(--sticky-open);
+  }
+}
+
+// The page background is see-through, so the frozen cells get a solid copy of it
+:host {
+  --sticky-bg: color-mix(in srgb, rgb(var(--grey)) 40%, white);
+  --sticky-open: color-mix(in srgb, white 55%, var(--sticky-bg));
+}
+
+:host-context(body.dark) {
+  --sticky-bg: rgb(var(--black));
+  --sticky-open: color-mix(in srgb, white 4%, rgb(var(--black)));
+}
+
+.name,
+.kind {
+  position: sticky;
+  z-index: 1;
+  align-self: stretch;
+  background: var(--sticky-bg);
+}
+
+.name {
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: left;
+
+  .status {
+    margin-top: 4px;
+  }
+}
+
+.kind {
+  left: 170px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+// A month: reported (outlined) or declaration delivered (yellow); "—" when empty
+.num {
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.cell {
+  color: var(--text-muted);
+
+  &:hover {
+    border-color: var(--line);
+  }
+
+  &.is-reported {
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  &.is-delivered {
+    background: rgb(var(--yellow) / 0.35);
+    color: var(--text);
+  }
+
+  &.is-picked {
+    outline: 2px solid rgb(var(--yellow));
+  }
+}
+
+.line--tax .cell {
+  color: var(--text);
+}
+
+.total {
+  font-weight: 700;
+}
+
+.is-debt {
+  color: var(--text);
+  font-weight: 700;
+}
+
+// ---------- A client's panel ----------
+
+.client-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1100px;
+  padding: 16px 8px 24px;
+}
+
+.month-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.month-pick {
+  width: 200px;
+}
+
+.field--action {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+
+  .btn {
+    width: 200px;
+  }
+}
+
+.file {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+
+  .editor {
+    align-self: stretch;
+  }
+}
+
+// ==========================================================
+// Responsive (largest → smallest)
+// ==========================================================
+
+@include below(tablet) {
+  .search {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .panel {
+    min-width: 0;
+  }
+}
