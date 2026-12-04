@@ -1,0 +1,1 @@
+var r=`ailaw.guest`;function e(){try{let t=localStorage.getItem(r);return t||(t=crypto.randomUUID(),localStorage.setItem(r,t)),t}catch{return crypto.randomUUID()}}export{e as t};
