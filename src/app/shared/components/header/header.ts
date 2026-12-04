@@ -23,6 +23,8 @@ interface NavLink {
   label: string;
   link: string;
   icon: IconName;
+  // Active only on this very address, not the pages under it (/workspace)
+  exact?: boolean;
 }
 
 @Component({
@@ -50,11 +52,12 @@ export class Header {
     { label: 'Profile', link: '/profile', icon: 'user' },
   ];
 
-  // A lawyer session: the Workspace is their whole site (the logo is Home)
+  // A lawyer session: the Workspace is their whole site (the logo is Home);
+  // Chat is their AI assistant
   private readonly lawyerLinks: NavLink[] = [
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
-    { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
-    { label: 'AI Assistant', link: '/workspace', icon: 'chat' },
+    { label: 'Auction', link: '/workspace/auctions', icon: 'gavel' },
+    { label: 'Chat', link: '/workspace', icon: 'chat', exact: true },
   ];
 
   private readonly lawyerExtraLinks: NavLink[] = [

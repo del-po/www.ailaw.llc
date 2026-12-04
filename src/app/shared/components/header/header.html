@@ -9,9 +9,13 @@
   <div class="nav">
     <nav class="nav-links" aria-label="Site">
       @for (item of links(); track item.link) {
-        <a class="nav-link" [routerLink]="item.link" routerLinkActive="is-active">{{
-          item.label
-        }}</a>
+        <a
+          class="nav-link"
+          [routerLink]="item.link"
+          routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          >{{ item.label }}</a
+        >
       }
     </nav>
 
@@ -117,6 +121,7 @@
           class="nav-link"
           [routerLink]="item.link"
           routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
           (click)="menuOpen.set(false)"
         >
           <app-icon class="nav-ico" [name]="item.icon" />{{ item.label }}

@@ -66,21 +66,13 @@ export class ChatPage {
 
   // ---------- AI Legal Assistant ----------
   // A lawyer session (/workspace/login) gets the lawyer's own chat here,
-  // through the lawyer door. For lawyers this page is the Workspace
-  // (/workspace): no header, the sidebar always shown, with their photo
-  // at its bottom leading to their profile pages.
+  // through the lawyer door. For lawyers this page is the Workspace's Chat
+  // (/workspace), with the site header (their menu: Assignments, Auction,
+  // Chat) and the history sidebar always shown.
   private readonly lawyerChat = signal<LawyerChatService | null>(null);
   protected readonly lawyerMode = computed(() => this.auth.isStaff() && !!this.lawyerChat());
   protected readonly staff = this.auth.isStaff;
   protected readonly workspace = inject(WorkspaceService);
-  protected readonly me = computed(() => {
-    const me = this.workspace.current();
-    const name = me ? `${me.firstName} ${me.lastName}`.trim() : '';
-    return {
-      name: name || this.auth.user()?.displayName || 'Lawyer',
-      photo: me?.photoUrl || this.auth.user()?.photoURL || '',
-    };
-  });
 
   // The chat this page shows: the admin's, the lawyer's or the website's
   protected get chat(): ChatService {

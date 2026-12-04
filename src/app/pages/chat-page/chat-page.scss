@@ -89,12 +89,6 @@
   min-height: 520px;
 }
 
-// Lawyers' Workspace: no header, so the chat takes its height too
-.page.no-header .body {
-  height: calc(100vh - 2 * var(--frame-edge-y));
-  height: calc(100dvh - 2 * var(--frame-edge-y));
-}
-
 .main {
   --frame-fill: var(--panel-fill);
   --frame-stroke: rgb(var(--black) / 0.22);
@@ -868,82 +862,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-// ---------- The lawyer, at the sidebar's bottom ----------
-
-.me {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 12px 10px;
-  border-top: 1px solid var(--line);
-  color: inherit;
-  text-decoration: none;
-  transition: background-color var(--ease);
-
-  &:hover {
-    background: rgb(var(--yellow) / 0.12);
-  }
-}
-
-.me-photo {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border: 2px solid rgb(var(--yellow));
-  border-radius: 50%;
-  background: rgb(var(--black));
-  font-family: var(--font-display);
-  font-size: 16px;
-  color: rgb(var(--yellow));
-
-  img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-}
-
-// Unread notifications, on the photo's corner
-.me-badge {
-  position: absolute;
-  top: -6px;
-  right: -8px;
-  min-width: 18px;
-  padding: 0 4px;
-  background: rgb(var(--yellow));
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 16px;
-  text-align: center;
-  color: rgb(var(--black));
-}
-
-.me-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.me-name {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.me-sub {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 .history-item {

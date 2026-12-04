@@ -3,19 +3,20 @@ import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { WorkspaceService } from '../../../core/services/workspace.service';
 import { Footer } from '../../../shared/components/footer/footer';
+import { Header } from '../../../shared/components/header/header';
 import {
   PanelLayout,
   PanelNavItem,
   PanelPerson,
 } from '../../../shared/components/panel-layout/panel-layout';
 
-// The lawyer's profile pages in the shared panel layout, with no header (the
-// lawyers' site has none) and the footer: the lawyer and their menu in the
-// sidebar, the open page in the main area. The Workspace
-// itself (the chat, /workspace) is not here; the brand leads back to it.
+// The lawyer's profile pages in the shared panel layout, with the header
+// (their menu: Assignments, Auction, Chat) and the footer: the lawyer and
+// their menu in the sidebar, the open page in the main area. Their Chat
+// (/workspace) is not here; the header and the brand lead to it.
 @Component({
   selector: 'app-workspace-layout',
-  imports: [RouterOutlet, PanelLayout, Footer],
+  imports: [RouterOutlet, PanelLayout, Header, Footer],
   templateUrl: './workspace-layout.html',
   styleUrl: './workspace-layout.scss',
 })
@@ -25,14 +26,12 @@ export class WorkspaceLayout {
   private readonly router = inject(Router);
   protected readonly error = signal(false);
 
-  // My Profile first. The AI Assistant is the Workspace itself: the chat page
-  // in its lawyer mode (/workspace)
+  // My Profile first. Their Chat (the AI assistant, /workspace) is in the header
   protected readonly items = computed<PanelNavItem[]>(() => [
     { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
     { label: 'Assignments', link: '/workspace/assignments', icon: 'file' },
     { label: 'Auction Orders', link: '/workspace/auctions', icon: 'gavel' },
     { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
-    { label: 'AI Assistant', link: '/workspace', icon: 'chat', exact: true },
     {
       label: 'Notifications',
       link: '/workspace/notifications',

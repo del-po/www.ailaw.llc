@@ -1,8 +1,7 @@
 <div class="panel-page">
-  <!-- The lawyers' site has no header -->
+  <app-header />
   <app-panel-layout
     brandLink="/workspace"
-    [belowHeader]="false"
     [items]="items()"
     [person]="person()"
     (signOut)="signOut()"
