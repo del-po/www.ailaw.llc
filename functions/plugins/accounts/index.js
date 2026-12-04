@@ -5,9 +5,10 @@
 //                       record, its ID-XXXXXX code and its Storage folder
 //   getProfile, updateProfile
 //   setPhoto            the client's own picture: { photo: upload } saves
-//                       it (Clients/ID-…_Name/Profile, never shown in their
-//                       Documents), { remove: true } takes it away, and with
-//                       it the picture of their Google login
+//                       it as Clients/ID-…_Name/Profile/Profile Picture.jpg
+//                       (one file, replaced each time; never shown in their
+//                       Documents), { remove: true } deletes it and hides the
+//                       picture of their Google login too
 //   prepareAccountDeletion → (the browser deletes the Firebase login) →
 //   finalizeAccountDeletion   removes the client's account link; orders and
 //                             documents stay, as legal records
@@ -30,7 +31,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ApiError, cleanKey, cleanText, db, iso, log, newCode, now, titleCase } from '../../core/app.js';
-import { clientFolder, join, makeFolder, moveFolder, publicUrl, savePicture } from '../../core/files.js';
+import { clientFolder, join, makeFolder, moveFolder, removeProfilePicture, saveProfilePicture } from '../../core/files.js';
 import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { clientById, clientByUid, docs } from '../../core/records.js';
@@ -231,13 +232,13 @@ export const PHOTO_FOLDER = 'Profile';
 async function setPhoto(caller, data) {
   const client = await ownClient(caller);
   let changes;
+  const folder = client.folder && !client.folder.startsWith('drive:') ? join(client.folder, PHOTO_FOLDER) : '';
   if (data.remove === true) {
+    if (folder) await removeProfilePicture(folder);
     changes = { ownPhoto: '', photoHidden: true, updatedAt: now() };
   } else if (data.photo) {
-    const folder = client.folder && !client.folder.startsWith('drive:') ? client.folder : '';
     if (!folder) throw new ApiError('NO_DOCUMENTS_FOLDER');
-    const path = await savePicture(join(folder, PHOTO_FOLDER, 'photo'), data.photo);
-    changes = { ownPhoto: await publicUrl(path), photoHidden: false, updatedAt: now() };
+    changes = { ownPhoto: await saveProfilePicture(folder, data.photo), photoHidden: false, updatedAt: now() };
   } else {
     throw new ApiError('INVALID_REQUEST');
   }

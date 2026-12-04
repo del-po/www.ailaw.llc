@@ -2,7 +2,8 @@
 // Core: files
 //   - Storage folders: a folder is a path prefix; an empty ".keep" file
 //     makes it exist before anything is put in it
-//   - save, list, read; pictures uploaded from admin pages
+//   - save, list, read; pictures uploaded from admin pages; a person's
+//     profile picture (one file, "Profile Picture.<ext>", in their folder)
 //   - PDF: turns simple blocks (title, heading, paragraph, table, page break)
 //     into a PDF, with DejaVu Sans so Georgian and symbols like № print
 // ==========================================================
@@ -92,6 +93,37 @@ export async function savePicture(base, upload) {
   const path = `${base}-${Date.now().toString(36)}${PICTURES[type]}`;
   await saveFile(path, content, type);
   return path;
+}
+
+// ---------- Profile picture ----------
+
+// A lawyer's or client's picture: always one file, "Profile Picture.jpg"
+// (or .png, .webp), directly in the folder given. A new one replaces the
+// old, whatever its extension; older pictures named photo-….jpg go too.
+export const PROFILE_PICTURE = 'Profile Picture';
+const isProfilePicture = (name) =>
+  Object.values(PICTURES).some((ext) => name === PROFILE_PICTURE + ext) ||
+  /^photo-[a-z0-9]+\.(jpg|png|webp)$/.test(name);
+
+// → its public link: a new download token each time, so the link changes
+// and browsers don't keep showing the old picture
+export async function saveProfilePicture(folder, upload) {
+  const type = String(upload?.type || '').toLowerCase();
+  if (!PICTURES[type]) throw new ApiError('INVALID_FILE_TYPE');
+  const content = Buffer.from(String(upload.data || ''), 'base64');
+  if (!content.length) throw new ApiError('INVALID_FILE');
+  if (content.length > 5 * 1024 * 1024) throw new ApiError('FILE_TOO_LARGE');
+  await removeProfilePicture(folder);
+  const path = join(folder, PROFILE_PICTURE + PICTURES[type]);
+  await bucket()
+    .file(path)
+    .save(content, { contentType: type, resumable: false, metadata: { metadata: { firebaseStorageDownloadTokens: randomUUID() } } });
+  return publicUrl(path);
+}
+
+export async function removeProfilePicture(folder) {
+  const { files } = await listFolder(folder);
+  await Promise.all(files.filter((f) => isProfilePicture(f.name)).map((f) => bucket().file(f.path).delete({ ignoreNotFound: true })));
 }
 
 // A link anyone can open (for public pictures such as blog covers): a
