@@ -45,6 +45,8 @@ const MESSAGES: Record<string, string> = {
   VERIFICATION_PENDING: 'Your registration is waiting for verification by AI Law.',
   NO_INCOME_ENTRIES: 'Add at least one payment, or choose a month without income.',
   INVALID_DATE: 'Each payment needs a date in the month you are reporting.',
+  INVALID_PHONE:
+    'Enter the phone with its country code, like +995 591 12 34 56 (8 to 15 digits).',
   MONTH_NOT_OVER: 'You can report a month once it is over.',
   BEFORE_SERVICE_START: 'This month is before your service started.',
   INVALID_CURRENCY: 'Choose GEL, USD, EUR or GBP.',

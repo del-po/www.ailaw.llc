@@ -209,6 +209,16 @@ const DIAL_CODES: Record<string, string> = {
   '998': 'Uzbekistan',
 };
 
+// A phone number as it is saved: "+" and the digits, with the country code
+// ("+995 (591) 89-38-93" → "+995591893893"); '' for none; null when it has
+// no country code or isn't 8–15 digits long (the server checks the same)
+export function cleanPhone(value: string): string | null {
+  const text = value.trim();
+  if (!text) return '';
+  const digits = text.replace(/^00/, '+').replace(/[^\d+]/g, '');
+  return /^\+\d{8,15}$/.test(digits) ? digits : null;
+}
+
 // "+995 591 …" or "00995591…" → "Georgia"; '' when it can't tell
 export function countryFromPhone(phone: string): string {
   const digits = phone.trim().replace(/[\s().-]/g, '');

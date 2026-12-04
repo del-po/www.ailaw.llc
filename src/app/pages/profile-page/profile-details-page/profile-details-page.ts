@@ -4,7 +4,7 @@ import { ProfileUpdate } from '../../../core/models/profile';
 import { AuthService } from '../../../core/services/auth.service';
 import { authErrorMessage } from '../../../core/services/auth-errors';
 import { Shape } from '../../../shared/kit/shapes/shape';
-import { countryFromPhone } from '../../../core/content/dial-codes';
+import { cleanPhone, countryFromPhone } from '../../../core/content/dial-codes';
 import { readUpload } from '../../../core/services/read-upload';
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -103,6 +103,11 @@ export class ProfileDetailsPage {
     event.preventDefault();
     const value = (name: string) =>
       (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value.trim();
+    const phone = cleanPhone(value('phone'));
+    if (phone === null) {
+      this.details.set({ ...IDLE, error: authErrorMessage(new Error('INVALID_PHONE')) });
+      return;
+    }
 
     this.details.set({ busy: true, error: null, done: null });
     try {
@@ -110,7 +115,7 @@ export class ProfileDetailsPage {
         firstName: value('firstName'),
         lastName: value('lastName'),
         displayName: value('displayName'),
-        phone: value('phone'),
+        phone,
         country: value('country'),
         entityType: value('entityType') as ProfileUpdate['entityType'],
         gender: value('gender') as ProfileUpdate['gender'],

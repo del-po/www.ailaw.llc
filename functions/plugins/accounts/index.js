@@ -190,6 +190,17 @@ export const PROFILE_CHOICES = Object.freeze({
   entityType: ['individual', 'company'],
 });
 
+// A phone number in one form: "+" and the digits, with the country code
+// ("+995 (591) 89-38-93" or "00995591893893" → "+995591893893"); '' clears
+// it. Anything without a country code, or not 8–15 digits long, is refused.
+export function cleanPhone(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  const digits = text.replace(/^00/, '+').replace(/[^\d+]/g, '');
+  if (!/^\+\d{8,15}$/.test(digits)) throw new ApiError('INVALID_PHONE');
+  return digits;
+}
+
 async function updateProfile(caller, input) {
   const client = await ownClient(caller);
   const changes = { updatedAt: now() };
@@ -200,6 +211,7 @@ async function updateProfile(caller, input) {
       changes[key] = cleanText(input[key], max, 'INVALID_PROFILE_DATA');
     }
   }
+  if ('phone' in changes) changes.phone = cleanPhone(changes.phone);
   // Optional choices, for Analytics
   for (const [key, allowed] of Object.entries(PROFILE_CHOICES)) {
     if (Object.prototype.hasOwnProperty.call(input, key)) {
