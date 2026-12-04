@@ -1,7 +1,7 @@
 @use 'mixins' as *;
 
 :host {
-  --input-bg: rgb(247 247 245);
+  --input-bg: rgb(255 255 255);
   --input-border: rgb(var(--black) / 0.12);
   --attach-bg: rgb(var(--black) / 0.06);
   --send-bg: rgb(var(--black));
