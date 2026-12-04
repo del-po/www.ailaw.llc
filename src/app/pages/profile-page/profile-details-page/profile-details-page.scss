@@ -76,15 +76,15 @@
   }
 }
 
-// Read-only facts above a form: label on the left, value on the right
+// Read-only facts above a form: the label, and the value under it
 .facts {
   border-top: 1px solid var(--line);
 }
 
 .fact {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
 
