@@ -26,17 +26,17 @@ export class WorkspaceLayout {
   private readonly router = inject(Router);
   protected readonly error = signal(false);
 
-  // My Profile first. Their Chat (the AI assistant, /workspace) is in the header
+  // In alphabetical order. Their Chat (the AI assistant, /workspace) is in the header
   protected readonly items = computed<PanelNavItem[]>(() => [
-    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
     { label: 'Auction Orders', link: '/workspace/auctions', icon: 'gavel' },
-    { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
+    { label: 'My Profile', link: '/workspace/profile', icon: 'user' },
     {
       label: 'Notifications',
       link: '/workspace/notifications',
       icon: 'bell',
       count: this.workspace.unread(),
     },
+    { label: 'Performance', link: '/workspace/performance', icon: 'chart' },
   ]);
 
   protected readonly person = computed<PanelPerson>(() => {
