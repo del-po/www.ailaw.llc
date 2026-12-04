@@ -51,23 +51,6 @@
   gap: 10px;
 }
 
-.code-tag {
-  --shape-fill: rgb(var(--yellow));
-  --shape-stroke: rgb(var(--black));
-
-  width: 112px;
-  height: 18px;
-
-  span {
-    padding-bottom: 2px;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: rgb(var(--black));
-  }
-}
-
 // Green and slowly dimming when they can take an order; red when not
 .light {
   display: inline-flex;

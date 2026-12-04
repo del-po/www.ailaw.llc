@@ -57,12 +57,34 @@ import myOrders from '../plugins/my-orders/index.js';
 import notifications from '../plugins/notifications/index.js';
 import records from '../plugins/records/index.js';
 import ordering, { sendReceipt, setupOrder } from '../plugins/ordering/index.js';
-import declarations, { dailyReminders, handleUpdate } from '../plugins/small-business-declarations/index.js';
+import declarations, {
+  dailyReminders,
+  handleUpdate,
+} from '../plugins/small-business-declarations/index.js';
 import { setWebhook } from '../plugins/small-business-declarations/telegram-api.js';
 import taskDesk from '../plugins/task-desk/index.js';
 
-const CLIENT = [accounts, catalogue, ordering, myOrders, documents, blog, content, declarations, notifications, auctions, communications];
-const LAWYER = [lawyerVerification, assignments, auctions, lawyerProfile, notifications, communications];
+const CLIENT = [
+  accounts,
+  catalogue,
+  ordering,
+  myOrders,
+  documents,
+  blog,
+  content,
+  declarations,
+  notifications,
+  auctions,
+  communications,
+];
+const LAWYER = [
+  lawyerVerification,
+  assignments,
+  auctions,
+  lawyerProfile,
+  notifications,
+  communications,
+];
 const ADMIN = [
   accounts,
   catalogue,
@@ -138,7 +160,10 @@ export const onOrderPaid = onDocumentUpdated(
     }
     // A lawyer who won it while unpaid: their promised time starts now
     try {
-      await startPromisedClock(after.orderNumber, changes.paidAt || after.paidAt?.toDate?.() || new Date());
+      await startPromisedClock(
+        after.orderNumber,
+        changes.paidAt || after.paidAt?.toDate?.() || new Date(),
+      );
     } catch (err) {
       await log('promised clock ' + after.orderNumber, err);
     }
@@ -182,7 +207,9 @@ export const declarationsMonthChanged = onDocumentWritten(
   },
   async (event) => {
     try {
-      const client = (await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()).data();
+      const client = (
+        await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()
+      ).data();
       if (!client?.clientId) return;
       await refreshCompany();
       await loadPlugins('client', CLIENT);
@@ -207,7 +234,9 @@ export const daily = onSchedule(
     const env = jobEnvironment();
     await refreshCompany();
     await loadPlugins('client', CLIENT);
-    const open = docs(await db.collection('Orders').where('orderStatus', 'in', ['placed', 'in_progress']).get());
+    const open = docs(
+      await db.collection('Orders').where('orderStatus', 'in', ['placed', 'in_progress']).get(),
+    );
     for (const order of open) {
       if (order.folder?.startsWith('drive:')) continue;
       if (order.folder && order.agreement && order.emailedAt) continue;
@@ -285,7 +314,11 @@ const BOT_URL = 'https://europe-west1-website-ai-law.cloudfunctions.net/declarat
 
 // Telegram signs every call with this (derived from the token, so there is
 // no second secret to keep)
-const webhookSecret = (token) => createHash('sha256').update('ailaw-declarations:' + token).digest('hex').slice(0, 48);
+const webhookSecret = (token) =>
+  createHash('sha256')
+    .update('ailaw-declarations:' + token)
+    .digest('hex')
+    .slice(0, 48);
 
 export const declarationsBot = onRequest(
   { region: 'europe-west1', secrets: Object.values(SECRETS), timeoutSeconds: 60, memory: '512MiB' },

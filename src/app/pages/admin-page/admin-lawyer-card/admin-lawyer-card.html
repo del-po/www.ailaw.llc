@@ -5,8 +5,11 @@
 
   <!-- ---------- Code and the availability light ---------- -->
   <div class="top">
-    <app-shape class="code-tag" name="tab"><span>{{ l.id }}</span></app-shape>
-    <span class="light" [class.is-on]="available()" [attr.title]="available() ? 'Can take an order now' : 'Can’t take an order now'">
+    <span
+      class="light"
+      [class.is-on]="available()"
+      [attr.title]="available() ? 'Can take an order now' : 'Can’t take an order now'"
+    >
       <span class="dot" aria-hidden="true"></span>
       {{ available() ? 'Available' : 'Unavailable' }}
     </span>
@@ -49,7 +52,12 @@
   </div>
 
   <!-- ---------- Rating ---------- -->
-  <div class="rating" [attr.aria-label]="rating() ? 'Rating ' + rating()!.value.toFixed(1) + ' of 5' : 'Not rated yet'">
+  <div
+    class="rating"
+    [attr.aria-label]="
+      rating() ? 'Rating ' + rating()!.value.toFixed(1) + ' of 5' : 'Not rated yet'
+    "
+  >
     <div class="bar" aria-hidden="true">
       @for (s of segments; track s) {
         <span class="seg"><span class="seg-fill" [style.width.%]="fill(s)"></span></span>
@@ -65,7 +73,11 @@
   </div>
 
   @if (!wide()) {
-    <a class="details" [routerLink]="['/admin/lawyers', l.id]" [queryParams]="{ tab: 'assignments' }">
+    <a
+      class="details"
+      [routerLink]="['/admin/lawyers', l.id]"
+      [queryParams]="{ tab: 'assignments' }"
+    >
       <app-shape name="bar-notch"><span>Details ›</span></app-shape>
     </a>
   }
