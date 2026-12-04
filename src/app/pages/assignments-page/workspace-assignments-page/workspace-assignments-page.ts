@@ -12,7 +12,7 @@ import {
   inFilter,
   isLate,
   statusLabel,
-} from '../../profile-page/lawyer/lawyer-utils';
+} from '../../profile-page/lawyer-profile/lawyer-profile';
 
 // Assignments: first the services given to the lawyer as a whole
 // (service-based, e.g. 1% Declarations: a card opens its client sheet),

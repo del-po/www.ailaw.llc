@@ -147,13 +147,13 @@ export const routes: Routes = [
     path: 'profile',
     canActivate: [notLawyerGuard, authGuard],
     loadComponent: () =>
-      import('./pages/profile-page/client/client-layout/profile-layout').then((m) => m.ProfileLayout),
+      import('./pages/profile-page/client-profile/client-profile').then((m) => m.ProfileLayout),
     children: [
       // My Profile: personal and contact details
       {
         path: '',
         loadComponent: () =>
-          import('./pages/profile-page/client/my-profile/profile-details-page/profile-details-page').then(
+          import('./pages/profile-page/client-profile/my-profile/my-profile').then(
             (m) => m.ProfileDetailsPage,
           ),
       },
@@ -161,21 +161,21 @@ export const routes: Routes = [
       {
         path: 'orders',
         loadComponent: () =>
-          import('./pages/profile-page/client/orders/profile-orders-page/profile-orders-page').then(
+          import('./pages/profile-page/client-profile/orders/orders').then(
             (m) => m.ProfileOrdersPage,
           ),
       },
       {
         path: 'orders/declarations',
         loadComponent: () =>
-          import('./pages/profile-page/client/orders/profile-declarations-page/profile-declarations-page').then(
+          import('./pages/profile-page/client-profile/orders/declarations').then(
             (m) => m.ProfileDeclarationsPage,
           ),
       },
       {
         path: 'orders/:orderId',
         loadComponent: () =>
-          import('./pages/profile-page/client/orders/profile-order-page/profile-order-page').then(
+          import('./pages/profile-page/client-profile/orders/order').then(
             (m) => m.ProfileOrderPage,
           ),
       },
@@ -183,7 +183,7 @@ export const routes: Routes = [
       {
         path: 'settings',
         loadComponent: () =>
-          import('./pages/profile-page/client/settings/profile-settings-page/profile-settings-page').then(
+          import('./pages/profile-page/client-profile/settings/settings').then(
             (m) => m.ProfileSettingsPage,
           ),
       },
@@ -232,7 +232,7 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./pages/profile-page/lawyer/lawyer-layout/workspace-layout').then(
+          import('./pages/profile-page/lawyer-profile/lawyer-profile').then(
             (m) => m.WorkspaceLayout,
           ),
         children: [
@@ -245,28 +245,28 @@ export const routes: Routes = [
           {
             path: 'auctions',
             loadComponent: () =>
-              import('./pages/profile-page/lawyer/auction-orders/workspace-auctions-page/workspace-auctions-page').then(
+              import('./pages/profile-page/lawyer-profile/auction-orders/auction-orders').then(
                 (m) => m.WorkspaceAuctionsPage,
               ),
           },
           {
             path: 'performance',
             loadComponent: () =>
-              import('./pages/profile-page/lawyer/performance/workspace-performance-page/workspace-performance-page').then(
+              import('./pages/profile-page/lawyer-profile/performance/performance').then(
                 (m) => m.WorkspacePerformancePage,
               ),
           },
           {
             path: 'profile',
             loadComponent: () =>
-              import('./pages/profile-page/lawyer/my-profile/workspace-profile-page/workspace-profile-page').then(
+              import('./pages/profile-page/lawyer-profile/my-profile/my-profile').then(
                 (m) => m.WorkspaceProfilePage,
               ),
           },
           {
             path: 'notifications',
             loadComponent: () =>
-              import('./pages/profile-page/lawyer/notifications/workspace-notifications-page/workspace-notifications-page').then(
+              import('./pages/profile-page/lawyer-profile/notifications/notifications').then(
                 (m) => m.WorkspaceNotificationsPage,
               ),
           },
@@ -323,14 +323,14 @@ export const routes: Routes = [
     path: 'admin',
     canMatch: [adminGuard],
     loadComponent: () =>
-      import('./pages/profile-page/admin/admin').then((m) => m.AdminLayout),
+      import('./pages/profile-page/admin-profile/admin-profile').then((m) => m.AdminLayout),
     children: [
       // ---------- The panel: Admin Profile, Analytics, five sections ----------
       { path: '', pathMatch: 'full', redirectTo: 'analytics' },
       {
         path: 'profile',
         loadComponent: () =>
-          import('./pages/profile-page/admin/profile/profile').then(
+          import('./pages/profile-page/admin-profile/profile/profile').then(
             (m) => m.AdminProfilePage,
           ),
       },
@@ -338,14 +338,14 @@ export const routes: Routes = [
       {
         path: 'account',
         loadComponent: () =>
-          import('./pages/profile-page/admin/settings/settings').then(
+          import('./pages/profile-page/admin-profile/settings/settings').then(
             (m) => m.AdminAccountPage,
           ),
       },
       {
         path: 'analytics',
         loadComponent: () =>
-          import('./pages/profile-page/admin/analytics/analytics').then(
+          import('./pages/profile-page/admin-profile/analytics/analytics').then(
             (m) => m.AdminAnalyticsPage,
           ),
       },
@@ -355,7 +355,7 @@ export const routes: Routes = [
         path: 'services',
         data: { kind: 'services' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/services/records').then(
+          import('./pages/profile-page/admin-profile/services/records').then(
             (m) => m.AdminRecordsPage,
           ),
       },
@@ -363,14 +363,14 @@ export const routes: Routes = [
         path: 'services/new',
         data: { kind: 'services' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/services/record').then(
+          import('./pages/profile-page/admin-profile/services/record').then(
             (m) => m.AdminRecordPage,
           ),
       },
       {
         path: 'services/:id',
         loadComponent: () =>
-          import('./pages/profile-page/admin/services/service').then(
+          import('./pages/profile-page/admin-profile/services/service').then(
             (m) => m.AdminServicePage,
           ),
       },
@@ -379,7 +379,7 @@ export const routes: Routes = [
       {
         path: 'auctions',
         loadComponent: () =>
-          import('./pages/profile-page/admin/auctions/auctions').then(
+          import('./pages/profile-page/admin-profile/auctions/auctions').then(
             (m) => m.AdminAuctionsPage,
           ),
       },
@@ -389,7 +389,7 @@ export const routes: Routes = [
         path: 'orders',
         data: { kind: 'orders' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/orders/records').then(
+          import('./pages/profile-page/admin-profile/orders/records').then(
             (m) => m.AdminRecordsPage,
           ),
       },
@@ -397,14 +397,14 @@ export const routes: Routes = [
         path: 'orders/new',
         data: { kind: 'orders' },
         loadComponent: () =>
-          import('./pages/profile-page/admin/orders/record').then(
+          import('./pages/profile-page/admin-profile/orders/record').then(
             (m) => m.AdminRecordPage,
           ),
       },
       {
         path: 'orders/:orderNumber',
         loadComponent: () =>
-          import('./pages/profile-page/admin/orders/order').then(
+          import('./pages/profile-page/admin-profile/orders/order').then(
             (m) => m.AdminOrderPage,
           ),
       },
@@ -415,7 +415,7 @@ export const routes: Routes = [
       {
         path: 'blog/write',
         loadComponent: () =>
-          import('./pages/profile-page/admin/blog/blog').then((m) => m.AdminBlogPage),
+          import('./pages/profile-page/admin-profile/blog/blog').then((m) => m.AdminBlogPage),
       },
       ...recordRoutes('blog'),
 
@@ -423,7 +423,7 @@ export const routes: Routes = [
       {
         path: 'declarations',
         loadComponent: () =>
-          import('./pages/profile-page/admin/services/declarations').then(
+          import('./pages/profile-page/admin-profile/services/declarations').then(
             (m) => m.AdminDeclarationsPage,
           ),
       },
@@ -439,16 +439,16 @@ export const routes: Routes = [
 function recordRoutes(kind: 'clients' | 'lawyers' | 'blog'): Routes {
   const pages = {
     clients: {
-      list: () => import('./pages/profile-page/admin/clients/records').then((m) => m.AdminRecordsPage),
-      one: () => import('./pages/profile-page/admin/clients/record').then((m) => m.AdminRecordPage),
+      list: () => import('./pages/profile-page/admin-profile/clients/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin-profile/clients/record').then((m) => m.AdminRecordPage),
     },
     lawyers: {
-      list: () => import('./pages/profile-page/admin/lawyers/records').then((m) => m.AdminRecordsPage),
-      one: () => import('./pages/profile-page/admin/lawyers/record').then((m) => m.AdminRecordPage),
+      list: () => import('./pages/profile-page/admin-profile/lawyers/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin-profile/lawyers/record').then((m) => m.AdminRecordPage),
     },
     blog: {
-      list: () => import('./pages/profile-page/admin/blog/records').then((m) => m.AdminRecordsPage),
-      one: () => import('./pages/profile-page/admin/blog/record').then((m) => m.AdminRecordPage),
+      list: () => import('./pages/profile-page/admin-profile/blog/records').then((m) => m.AdminRecordsPage),
+      one: () => import('./pages/profile-page/admin-profile/blog/record').then((m) => m.AdminRecordPage),
     },
   }[kind];
   return [

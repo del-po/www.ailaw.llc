@@ -1,0 +1,190 @@
+@use 'mixins' as *;
+@use 'page' as *;
+@use 'client-panel' as *;
+
+// ==========================================================
+// My Profile (Settings shares these styles: profile-settings-page)
+// ==========================================================
+
+@include page-theme;
+@include section-head;
+@include form-controls;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+// One block per form, separated by a line; the whole width of the panel
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.block-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+// Fields side by side, two to a row; notes, messages and the button
+// take a row of their own
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  max-width: none;
+
+  > .small,
+  > .message {
+    grid-column: 1 / -1;
+  }
+
+  > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: 220px;
+  }
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// The facts in three columns on wide screens
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: 24px;
+}
+
+// Final delete button: yellow, so it reads as a warning in both themes
+.btn--danger {
+  --shape-fill: rgb(var(--yellow));
+  --shape-stroke: rgb(var(--yellow));
+  color: rgb(var(--black));
+
+  &:hover:not(:disabled) {
+    --shape-fill: var(--ink-bg);
+    --shape-stroke: var(--ink-bg);
+    color: var(--ink-text);
+  }
+}
+
+// Read-only facts above a form: the label, and the value under it
+.facts {
+  border-top: 1px solid var(--line);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 22px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  dd {
+    overflow-wrap: anywhere;
+  }
+}
+
+.pref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pref-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+// ---------- Photo ----------
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 3px solid rgb(var(--yellow));
+  border-radius: 50%;
+  background: #222;
+  font-family: var(--font-display);
+  font-size: 34px;
+  color: rgb(var(--yellow));
+
+  &.is-busy {
+    opacity: 0.5;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+
+  .small {
+    flex-basis: 100%;
+  }
+}
+
+.photo-upload {
+  width: 200px;
+  cursor: pointer;
+
+  &.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

@@ -12,7 +12,7 @@ import { ProgressTracker } from '../../../shared/components/progress-tracker/pro
 import { ProgressAction } from '../../../core/models/progress';
 import { Shape } from '../../../shared/kit/shapes/shape';
 import { formatMessage } from '../../chat-page/format-message';
-import { eventLabel, isLate, saveBase64, statusLabel } from '../../profile-page/lawyer/lawyer-utils';
+import { eventLabel, isLate, saveBase64, statusLabel } from '../../profile-page/lawyer-profile/lawyer-profile';
 
 // One assignment's workspace: details and instructions, the client's
 // documents, working files, submitting the result (and resubmitting after

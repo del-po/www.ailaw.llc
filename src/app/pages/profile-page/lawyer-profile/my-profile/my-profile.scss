@@ -1,0 +1,55 @@
+@use 'mixins' as *;
+@use 'lawyer-panel' as *;
+
+@include ws-content;
+
+.who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+
+  .avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 34px;
+  }
+
+  @include below(tablet-wide) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .licence {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @include below(phone) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.who-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.who-name {
+  font-size: 20px;
+}
+
+.who-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.licence {
+  min-width: 240px;
+}
+
+form.panel {
+  gap: 18px;
+}
+
