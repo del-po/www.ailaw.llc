@@ -65,7 +65,7 @@ export class ChatPage {
   );
 
   // ---------- AI Legal Assistant ----------
-  // A lawyer session (/workspace/login) gets the lawyer's own chat here,
+  // A lawyer session (/lawyer/login) gets the lawyer's own chat here,
   // through the lawyer door. For lawyers this page is the Workspace's Chat
   // (/workspace), with the site header (their menu: Assignments, Auction,
   // Chat) and the history sidebar always shown.

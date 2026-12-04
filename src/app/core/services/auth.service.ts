@@ -13,7 +13,7 @@ type FirebaseSdk = typeof import('./firebase-sdk');
 
 // Which login page the session started from. Each role has its own page:
 //   client  /login           clients only
-//   lawyer  /workspace/login lawyers only: the Workspace
+//   lawyer  /lawyer/login lawyers only: the Workspace
 //   admin   /admin/login     admins only: the Admin Control Panel
 // Lawyers and admins have logins of their own (LAWYER_TENANT, ADMIN_TENANT),
 // separate from client logins: one email can have all three, each with its
@@ -160,10 +160,10 @@ export class AuthService {
     await this.enter(portal);
   }
 
-  // Where someone goes right after signing in
+  // Where someone goes right after signing in (lawyers: the home page)
   homeUrl(): string {
     const portal = this.portal();
-    return portal === 'lawyer' ? '/workspace' : portal === 'admin' ? '/admin' : '/profile';
+    return portal === 'lawyer' ? '/' : portal === 'admin' ? '/admin' : '/profile';
   }
 
   // The login page of the current session
@@ -444,5 +444,5 @@ export class AuthService {
 }
 
 export function loginUrlOf(portal: Portal): string {
-  return portal === 'lawyer' ? '/workspace/login' : portal === 'admin' ? '/admin/login' : '/login';
+  return portal === 'lawyer' ? '/lawyer/login' : portal === 'admin' ? '/admin/login' : '/login';
 }

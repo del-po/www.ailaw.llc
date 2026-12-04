@@ -36,7 +36,7 @@ export class ResetPasswordPage {
     return this.tenantId === ADMIN_TENANT
       ? '/admin/login'
       : this.tenantId === LAWYER_TENANT
-        ? '/workspace/login'
+        ? '/lawyer/login'
         : '/login';
   }
 

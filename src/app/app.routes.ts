@@ -199,12 +199,14 @@ export const routes: Routes = [
   // The lawyers' and admins' own login pages (linked in their emails). The
   // general /login signs in clients only.
   {
-    path: 'workspace/login',
+    path: 'lawyer/login',
     canActivate: [guestGuard],
     data: { portal: 'lawyer' },
     loadComponent: () =>
       import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
   },
+  // The lawyers' login's older address (emails already sent)
+  { path: 'workspace/login', redirectTo: 'lawyer/login' },
   {
     path: 'admin/login',
     canActivate: [guestGuard],
@@ -213,7 +215,7 @@ export const routes: Routes = [
       import('./pages/auth-page/staff-login-page/staff-login-page').then((m) => m.StaffLoginPage),
   },
 
-  // Workspace (approved lawyers, signed in on /workspace/login). The
+  // Workspace (approved lawyers, signed in on /lawyer/login). The
   // Workspace itself is the chat page in its lawyer mode (no header); the
   // lawyer's profile pages open from its sidebar, in the panel layout.
   {

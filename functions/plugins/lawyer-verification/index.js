@@ -222,7 +222,7 @@ export async function activateLawyer(s, env) {
   }
   await auth.setCustomUserClaims(user.uid, { ...(user.customClaims || {}), staff: true, lawyerId: s.id });
   // Lawyers log in on their own page, sent only to them
-  const login = `${env.origin}/workspace/login`;
+  const login = `${env.origin}/lawyer/login`;
   const link = await passwordLink(auth, email, login);
 
   await db.doc('Staff/' + s.id).update({

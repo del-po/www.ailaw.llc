@@ -78,7 +78,7 @@ export class WorkspaceProfilePage {
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
     this.workspace.current.set(null);
-    await this.router.navigateByUrl('/workspace/login');
+    await this.router.navigateByUrl('/lawyer/login');
   }
 
   private async change(changes: ProfileChanges, done: string, after?: () => void): Promise<void> {

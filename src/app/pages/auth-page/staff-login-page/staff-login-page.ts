@@ -10,7 +10,7 @@ import { Shape } from '../../../shared/kit/shapes/shape';
 import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
 import { safeReturnUrl } from '../auth-utils';
 
-// The admins' and lawyers' own login pages (/admin/login, /workspace/login),
+// The admins' and lawyers' own login pages (/admin/login, /lawyer/login),
 // sent to them by email once they are made admin or approved as lawyers.
 // Which one is set by the route's data: { portal: 'admin' | 'lawyer' }.
 const TEXT: Record<'admin' | 'lawyer', { tag: string; title: string; lead: string; home: string }> = {
@@ -24,7 +24,8 @@ const TEXT: Record<'admin' | 'lawyer', { tag: string; title: string; lead: strin
     tag: 'Lawyer',
     title: 'Lawyer login',
     lead: 'Your AI Law Workspace and assignments.',
-    home: '/workspace',
+    // Signed in: the home page (or the page they asked for)
+    home: '/',
   },
 };
 
