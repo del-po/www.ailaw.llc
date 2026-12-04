@@ -12,7 +12,7 @@
 // ==========================================================
 
 import { ApiError, FieldValue, cleanText, db, formatDate, iso, now, slugify, toDate, today } from '../../core/app.js';
-import { publicUrl, savePicture } from '../../core/files.js';
+import { blogFolder, join, publicUrl, savePicture } from '../../core/files.js';
 import { toHtml } from '../../core/markdown.js';
 import { docs } from '../../core/records.js';
 
@@ -134,7 +134,7 @@ async function saveCover(data) {
   const slug = slugify(data.slug);
   const ref = db.doc('Blog/' + slug);
   if (!slug || !(await ref.get()).exists) throw new ApiError('SAVE_THE_POST_FIRST');
-  const cover = await savePicture(`blog/${slug}/cover`, data.file);
+  const cover = await savePicture(join(blogFolder(slug), 'cover'), data.file);
   await ref.update({ cover, updatedAt: now() });
   return adminGet(slug);
 }

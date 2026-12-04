@@ -616,7 +616,7 @@ async function create(caller, data, env) {
     const number = Math.max(0, ...records.map((s) => Number(s.number) || 0)) + 1;
     base = { serviceId: id, number, status: 'draft', currency: 'GEL', price: 0, requires: 'user', billing: 'once', assignmentModel: 'order-based', lawyers: [] };
     await checkServiceLawyers(values);
-    // services/<id>/: its picture and documents
+    // Services/<id>/: its picture and documents
     base.folder = await makeFolder(serviceFolder(id));
   } else if (kind === 'blog') {
     if (!values.title) throw new ApiError('MISSING_TITLE');

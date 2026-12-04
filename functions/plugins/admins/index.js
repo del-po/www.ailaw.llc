@@ -17,7 +17,7 @@
 // ==========================================================
 
 import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
-import { adminFolder, join, makeFolder, publicUrl, savePicture } from '../../core/files.js';
+import { adminFolder, makeFolder, removeProfilePicture, saveProfilePicture } from '../../core/files.js';
 import { PERMISSIONS, adminAuth, adminCode, permissionsOf, requireSuperadmin } from '../../core/guard.js';
 import { docs } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
@@ -67,14 +67,18 @@ async function updateMe(caller, data) {
   for (const [key, max] of Object.entries(OWN_FIELDS)) {
     if (data[key] !== undefined) changes[key] = cleanText(data[key], max, 'INVALID_PROFILE_DATA');
   }
-  // A new photo: saved in Storage, the record keeps its public link
+  // A new photo: "Profile Picture" in their folder, replacing the old one;
+  // the record keeps its public link. Removing it deletes the file too.
   if (data.photo) {
     const a = caller.admin;
     const folder = a.folder || (await makeFolder(adminFolder(a.adminId || a.id, a.displayName || a.email)));
     if (!a.folder) changes.folder = folder;
-    changes.photoUrl = await publicUrl(await savePicture(join(folder, 'photo'), data.photo));
+    changes.photoUrl = await saveProfilePicture(folder, data.photo);
   }
-  if (data.removePhoto === true) changes.photoUrl = '';
+  if (data.removePhoto === true) {
+    if (caller.admin.folder) await removeProfilePicture(caller.admin.folder);
+    changes.photoUrl = '';
+  }
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
   changes.updatedAt = now();
   await db.doc('Admins/' + caller.admin.id).update(changes);
@@ -140,7 +144,7 @@ async function add(caller, data, env) {
   const record = {
     adminId,
     uid: user.uid,
-    // admins/AD-… - Name/ (core/files.js)
+    // Admins/AD-… - Name/ (core/files.js)
     folder: await makeFolder(adminFolder(adminId, [firstName, lastName].filter(Boolean).join(' ') || email)),
     email,
     firstName,

@@ -38,12 +38,12 @@ function cleanFields(value) {
 const fromLabel = (label) => String(label || '').toLowerCase();
 const dateText = (value) => (toDate(value) ? formatDate(value) : '');
 
-// A Storage path (services/….jpg) becomes a picture link; Drive links and ids
+// A Storage path (Services/….jpg) becomes a picture link; Drive links and ids
 // and other URLs still work
 async function imageUrl(value) {
   const text = String(value ?? '').trim();
   if (!text) return '';
-  if (/^services\//.test(text)) {
+  if (/^services\//i.test(text)) {
     try {
       return await publicUrl(text);
     } catch {

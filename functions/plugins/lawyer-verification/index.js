@@ -91,7 +91,7 @@ async function apply(_, data, env) {
 
   const lawyerId = await newCode('LW', 'Staff');
   const fullName = `${a.firstName} ${a.lastName}`;
-  // lawyers/LW-… - Name/2026.11.30_Registration Documents/ (core/files.js)
+  // Lawyers/LW-… - Name/2026.11.30_Registration Documents/ (core/files.js)
   const folder = await makeFolder(lawyerFolder(lawyerId, fullName));
   const papers = await makeFolder(registrationFolder(folder));
   for (const f of files) {

@@ -155,16 +155,18 @@ export async function moveFolder(from, to) {
 }
 
 // ---------- Where people's and services' folders live ----------
+// Every top folder starts with a capital, like the Firestore collections.
 // Clients/     one folder per client, "ID-XXXXXX_Full Name", for everyone:
 //              website users, verified clients and guests alike. Made when
 //              someone registers or places their first order; every order
 //              of theirs goes inside it (yyyy/<date> - <service>)
-// lawyers/   "LW-XXXXXX - Full Name" per lawyer, with a dated
+// Lawyers/     "LW-XXXXXX - Full Name" per lawyer, with a dated
 //              "yyyy.MM.dd_Registration Documents" folder holding what they
-//              sent with their application
-// admins/      "AD-XXXXXX - Full Name" per admin (superadmins too)
-// services/    "<service id>" per service: its picture and documents
-// (staff/ holds lawyers' folders from before lawyers/ existed)
+//              sent with their application, and their Profile Picture
+// Admins/      "AD-XXXXXX - Full Name" per admin (superadmins too), with
+//              their Profile Picture
+// Services/    "<service id>" per service: its picture and documents
+// Blog/        "<article slug>" per article: its cover
 
 // The client is found by the ID; the name is only there to make the folder
 // readable, and is never used to look a client up
@@ -174,9 +176,10 @@ export const clientFolder = (clientId, name) => {
   return `${CLIENTS_ROOT}/${clientId}${label ? '_' + label : ''}`;
 };
 
-export const lawyerFolder =(lawyerId, name) => `lawyers/${lawyerId} - ${String(name).trim()}`;
-export const adminFolder = (adminId, name) => `admins/${adminId}${name ? ' - ' + String(name).trim() : ''}`;
-export const serviceFolder = (serviceId) => `services/${serviceId}`;
+export const lawyerFolder = (lawyerId, name) => `Lawyers/${lawyerId} - ${String(name).trim()}`;
+export const adminFolder = (adminId, name) => `Admins/${adminId}${name ? ' - ' + String(name).trim() : ''}`;
+export const serviceFolder = (serviceId) => `Services/${serviceId}`;
+export const blogFolder = (slug) => `Blog/${slug}`;
 
 // "2026.11.30_Registration Documents" inside a lawyer's folder (Tbilisi day)
 export const registrationFolder = (folder, day = new Date()) =>

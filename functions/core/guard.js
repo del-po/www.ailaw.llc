@@ -161,7 +161,7 @@ export async function adminOf(account) {
     adminId,
     uid: account.uid,
     email,
-    // admins/AD-… - Name/ (core/files.js)
+    // Admins/AD-… - Name/ (core/files.js)
     folder: await makeFolder(adminFolder(adminId, name)),
     firstName: legacy.firstName || '',
     lastName: legacy.lastName || '',
