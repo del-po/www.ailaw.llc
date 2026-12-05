@@ -521,16 +521,40 @@ async function changesFor(kind, input, records) {
   return changes;
 }
 
-async function update(caller, data) {
+async function update(caller, data, env) {
   const kind = data.kind;
   const k = kindOf(kind);
   const r = await requireRecord(kind, data.id);
   const changes = await changesFor(kind, data.values, await allOf(kind));
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
   if (kind === 'services') await checkServiceLawyers(changes);
+  // A client's or lawyer's email is also their login: it moves first, so a
+  // refused address (already someone's login) changes nothing
+  const newEmail = changes.email && String(changes.email).toLowerCase() !== String(r.email || '').toLowerCase();
+  if (newEmail) await moveLogin(kind, r, String(changes.email).toLowerCase());
   await docAt(`${k.collection}/${r.id}`).update({ ...changes, updatedAt: now() });
   await afterChange(kind, r, changes, caller);
+  // A client with no password yet gets the set-password email at the new address
+  if (newEmail && kind === 'clients' && r.userId && env) {
+    const user = await getAuth().getUser(r.userId).catch(() => null);
+    if (user && !user.providerData.some((p) => p.providerId === 'password' || p.providerId === 'google.com')) {
+      await welcomeClient({ ...r, ...changes, id: r.id }, env);
+    }
+  }
   return get({ kind, id: r.id });
+}
+
+// The login behind a client or lawyer record takes the new email
+async function moveLogin(kind, r, email) {
+  if (!r.userId || !['clients', 'lawyers'].includes(kind)) return;
+  const auth = kind === 'clients' ? getAuth() : lawyerAuth();
+  try {
+    await auth.updateUser(r.userId, { email, emailVerified: true });
+  } catch (err) {
+    if (err?.code === 'auth/email-already-exists') throw new ApiError('EMAIL_IN_USE');
+    if (err?.code === 'auth/user-not-found') return;
+    throw err;
+  }
 }
 
 // A service's lawyers (service-based): Staff ids of lawyers who can work,
@@ -893,7 +917,7 @@ export default {
       'records:list': (caller, data) => list(data),
       'records:get': (caller, data) => get(data),
       'records:create': (caller, data, env) => create(caller, data, env),
-      'records:update': (caller, data) => update(caller, data),
+      'records:update': (caller, data, env) => update(caller, data, env),
       'records:delete': (caller, data) => remove(caller, data),
       'records:archive': (caller, data) => archiveService(caller, data),
       'records:restore': (caller, data) => restore(data),
