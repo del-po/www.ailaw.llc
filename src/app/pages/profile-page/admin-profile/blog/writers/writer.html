@@ -1,0 +1,160 @@
+<header class="p-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a routerLink="/admin/blog/writers">Writers</a>
+      <span aria-hidden="true">›</span>
+      <span>Writer profile</span>
+    </nav>
+    <h1 class="p-title">{{ creating ? 'New writer' : form().name || 'Writer profile' }}</h1>
+    <p class="p-lead">
+      Manage the info shown on the writer’s public profile.
+      @if (!creating) {
+        {{ posts() }} {{ posts() === 1 ? 'post' : 'posts' }}.
+      }
+    </p>
+  </div>
+  <div class="p-actions">
+    <a class="btn btn--ghost" routerLink="/admin/blog/writers">Cancel</a>
+    <button type="button" class="btn btn--yellow" [disabled]="!canSave() || loading()" (click)="save()">
+      {{ busy() ? 'Saving…' : 'Save' }}
+    </button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+
+@if (loading()) {
+  <p class="empty">Loading the profile…</p>
+} @else {
+  <!-- ---------- Profile info ---------- -->
+  <section class="card">
+    <h2 class="card-title">Profile info</h2>
+    <div class="profile">
+      <div class="photo-box">
+        <span class="label">Profile picture</span>
+        <label class="photo" [class.has-image]="photo().url">
+          @if (photo().url) {
+            <img [src]="photo().url" alt="" />
+          } @else {
+            <span class="plus" aria-hidden="true">+</span>
+          }
+          <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPicture('photo', photoInput)" />
+        </label>
+        @if (photo().url) {
+          <button type="button" class="link" (click)="removePicture('photo')">Remove</button>
+        }
+      </div>
+
+      <div class="fields">
+        <label>
+          <span class="label">Name *</span>
+          <input
+            class="input"
+            type="text"
+            maxlength="80"
+            placeholder="Enter a name"
+            [value]="form().name"
+            (input)="set('name', $any($event.target).value)"
+          />
+        </label>
+        <label>
+          <span class="label">Title</span>
+          <input
+            class="input"
+            type="text"
+            maxlength="120"
+            placeholder="e.g. Professor at Tbilisi State University"
+            [value]="form().title"
+            (input)="set('title', $any($event.target).value)"
+          />
+        </label>
+        <label>
+          <span class="label">Role</span>
+          <select class="select" [value]="form().role" (change)="set('role', $any($event.target).value)">
+            @for (r of roles; track r[0]) {
+              <option [value]="r[0]">{{ r[1] }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- Cover image ---------- -->
+  <section class="card">
+    <h2 class="card-title">
+      Cover image
+      @if (cover().url) {
+        <span class="title-actions">
+          <button type="button" class="link" (click)="coverInput.click()">Change</button>
+          <button type="button" class="link" (click)="removePicture('cover')">Remove</button>
+        </span>
+      } @else {
+        <button type="button" class="btn btn--ghost btn--small" (click)="coverInput.click()">+ Add cover image</button>
+      }
+    </h2>
+    <input #coverInput class="hidden-input" type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPicture('cover', coverInput)" />
+    @if (cover().url) {
+      <img class="cover" [src]="cover().url" alt="" />
+    }
+  </section>
+
+  <!-- ---------- Additional info ---------- -->
+  <section class="card">
+    <h2 class="card-title">
+      Additional info
+      <span class="card-note">The eye: shown on the public profile, or kept private</span>
+    </h2>
+    <div class="extras">
+      @for (x of extras; track x.key) {
+        <label class="extra">
+          <span class="label">{{ x.label }}</span>
+          <span class="extra-row">
+            <input
+              class="input"
+              [type]="x.type"
+              [value]="form()[x.key]"
+              (input)="set(x.key, $any($event.target).value)"
+            />
+            <button
+              type="button"
+              class="eye"
+              [class.is-on]="form().show[x.key]"
+              [attr.aria-pressed]="form().show[x.key]"
+              [attr.aria-label]="(form().show[x.key] ? 'Shown' : 'Hidden') + ' on the public profile'"
+              [title]="form().show[x.key] ? 'Shown on the public profile' : 'Private'"
+              (click)="toggleShow(x.key)"
+            >
+              <span class="eye-shape" aria-hidden="true"></span>
+            </button>
+          </span>
+        </label>
+      }
+    </div>
+  </section>
+
+  <!-- ---------- About ---------- -->
+  <section class="card">
+    <h2 class="card-title">About</h2>
+    <textarea
+      class="textarea"
+      rows="6"
+      maxlength="3000"
+      placeholder="Share something about the writer"
+      [value]="form().about"
+      (input)="set('about', $any($event.target).value)"
+    ></textarea>
+  </section>
+
+  <!-- ---------- Profile link ---------- -->
+  <section class="card">
+    <h2 class="card-title">Profile link</h2>
+    <p class="hint">The address of this writer’s profile on your site.</p>
+    <span class="slug-field">
+      <span class="slug-prefix">{{ site }}/blog/writers/</span>
+      <input class="input" type="text" [value]="form().urlSlug" (input)="setSlug($any($event.target).value)" />
+    </span>
+  </section>
+}

@@ -14,6 +14,10 @@
 //                                                  as drafts (add --dry-run / --overwrite as above)
 //   node scripts/import-wix-blog.js --categories  the Wix categories' descriptions, pictures and
 //                                                  order into Blog → Categories (matched by name)
+//   node scripts/import-wix-blog.js --writers     each Wix post's real writer: their profiles into
+//                                                  Blog → Writers, and the author set on every
+//                                                  imported post (needs the key's Read Members
+//                                                  permission)
 //
 // Needs (scripts/.env-wix, or the same names as environment variables):
 //   WIX_API_KEY   Wix API key with Wix Blog read permission
@@ -31,6 +35,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const OVERWRITE = process.argv.includes('--overwrite');
 const DRAFTS = process.argv.includes('--drafts');
 const CATEGORIES = process.argv.includes('--categories');
+const WRITERS = process.argv.includes('--writers');
 
 // Settings for every imported post
 const AUTHOR = 'AI Law Editorial Team';
@@ -345,6 +350,106 @@ if (CATEGORIES) {
     console.log(`  ${found ? 'updated' : 'added'}: ${name}${path ? ' + picture' : ''}`);
   }
   console.log(`\nDone: ${n} categories${DRY_RUN ? ' ready (dry run, nothing saved)' : ' saved'}.`);
+  process.exit(0);
+}
+
+// ---------- Writers (--writers) ----------
+
+if (WRITERS) {
+  const { colAt, now } = await import('../shared/app.js');
+
+  // Every Wix post and draft: which member wrote it
+  console.log('Reading who wrote each Wix post…');
+  const writerOf = {}; // Wix post/draft id → member id
+  for (const kind of ['posts', 'draft-posts']) {
+    for (let offset = 0; ; offset += 100) {
+      const page = await wix(`/blog/v3/${kind}?paging.limit=100&paging.offset=${offset}`);
+      const items = (kind === 'posts' ? page.posts : page.draftPosts) || [];
+      for (const p of items) if (p.memberId) writerOf[p.id] = p.memberId;
+      if (items.length < 100) break;
+    }
+  }
+  const memberIds = [...new Set(Object.values(writerOf))];
+  console.log(`  ${Object.keys(writerOf).length} posts, ${memberIds.length} writers`);
+
+  // Each writer's Wix profile
+  const people = {};
+  for (const id of memberIds) {
+    try {
+      const { member } = await wix(`/members/v1/members/${id}?fieldsets=FULL`);
+      const profile = member?.profile || {};
+      const contact = member?.contact || {};
+      const name =
+        String(profile.nickname || [contact.firstName, contact.lastName].filter(Boolean).join(' ')).trim() || 'Writer';
+      people[id] = {
+        name,
+        title: profile.title || '',
+        photo: profile.photo?.url || '',
+        cover: profile.cover?.url || '',
+        firstName: contact.firstName || '',
+        lastName: contact.lastName || '',
+        phone: (contact.phones || [])[0] || '',
+      };
+      console.log(`  writer: ${name}`);
+    } catch (e) {
+      console.warn(`  couldn't read writer ${id} (${e.message.slice(0, 80)}) — their posts keep their author`);
+    }
+  }
+
+  // Their profiles in Blog → Writers (matched by name)
+  const mine = colAt('BlogWriters');
+  const existing = (await mine.get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const usedSlugs = new Set(existing.map((w) => w.slug));
+  for (const person of Object.values(people)) {
+    const found = existing.find((w) => String(w.name || '').toLowerCase() === person.name.toLowerCase());
+    const ref = found ? mine.doc(found.id) : mine.doc();
+    let slug = found?.slug || slugify(latin(person.name)) || 'writer';
+    if (!found) {
+      const base = slug;
+      for (let n = 2; usedSlugs.has(slug); n++) slug = `${base}-${n}`;
+      usedSlugs.add(slug);
+    }
+    const record = {
+      name: person.name,
+      slug,
+      title: found?.title || person.title,
+      firstName: found?.firstName || person.firstName,
+      lastName: found?.lastName || person.lastName,
+      phone: found?.phone || person.phone,
+      updatedAt: now(),
+      ...(found
+        ? {}
+        : {
+            role: 'writer',
+            email: '',
+            about: '',
+            show: { firstName: false, lastName: false, phone: false, email: false },
+            photo: '',
+            photoUrl: '',
+            cover: '',
+            coverUrl: '',
+            createdAt: now(),
+          }),
+    };
+    for (const kind of ['photo', 'cover']) {
+      if (person[kind] && !found?.[kind]) {
+        const path = await copyPicture(person[kind], `Company/Website/BlogWriters/${ref.id}/${kind}-${Date.now().toString(36)}`);
+        if (path && !DRY_RUN) Object.assign(record, { [kind]: path, [kind + 'Url']: await publicUrl(path) });
+      }
+    }
+    if (!DRY_RUN) await ref.set(record, { merge: true });
+  }
+
+  // Each imported post gets its writer's name
+  const posts = await colAt('Blog').select('wixId', 'author').get();
+  let fixed = 0;
+  for (const d of posts.docs) {
+    const person = people[writerOf[d.data().wixId]];
+    if (!person || d.data().author === person.name) continue;
+    if (!DRY_RUN) await d.ref.update({ author: person.name, updatedAt: now() });
+    fixed++;
+  }
+  console.log(`\nDone: ${Object.keys(people).length} writers, ${fixed} posts ${DRY_RUN ? 'would get' : 'got'} their writer.`);
   process.exit(0);
 }
 

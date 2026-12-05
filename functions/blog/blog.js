@@ -15,6 +15,8 @@
 // Categories (categories.js): website blog:categories; admin
 //                   blog:categories:list, :save, :delete, :order
 // Tags (tags.js): admin blog:tags:list, :save, :delete
+// Writers (writers.js): website blog:writers; admin blog:writers:list,
+//                   blog:writer:get, blog:writers:save, :remove
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
 // featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
 // lists don't look it up every time), status draft/scheduled/published/
@@ -50,6 +52,7 @@ import {
   reportComment,
   saveCommentSettings,
 } from './comments.js';
+import { adminWriter, adminWriters, publicWriters, removeWriter, saveWriter } from './writers.js';
 import { adminTags, deleteTags, saveTag } from './tags.js';
 import { adminCategories, deleteCategories, orderCategories, publicCategories, saveCategory } from './categories.js';
 import { docs } from '../shared/records.js';
@@ -397,6 +400,7 @@ export default {
       'blog:view': { public: true, run: (_, data) => countView(data) },
       // Comments: anyone reads them; a client login writes and reports
       'blog:categories': { public: true, run: () => publicCategories() },
+      'blog:writers': { public: true, run: () => publicWriters() },
       'blog:comments': { public: true, run: (_, data) => postComments(data, isLive) },
       'blog:comment': (caller, data) => addComment(caller, data, isLive),
       'blog:comment:report': (caller, data) => reportComment(caller, data),
@@ -411,6 +415,10 @@ export default {
       'blog:comments:list': () => adminComments(),
       'blog:categories:list': () => adminCategories(),
       'blog:tags:list': () => adminTags(),
+      'blog:writers:list': () => adminWriters(),
+      'blog:writer:get': (caller, data) => adminWriter(data),
+      'blog:writers:save': (caller, data) => saveWriter(data),
+      'blog:writers:remove': (caller, data) => removeWriter(data),
       'blog:tags:save': (caller, data) => saveTag(data),
       'blog:tags:delete': (caller, data) => deleteTags(data),
       'blog:categories:save': (caller, data) => saveCategory(data),

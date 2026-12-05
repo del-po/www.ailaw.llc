@@ -443,8 +443,19 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/profile-page/admin-profile/blog/tags/tags').then((m) => m.AdminBlogTagsPage),
       },
+      {
+        path: 'blog/writers',
+        loadComponent: () =>
+          import('./pages/profile-page/admin-profile/blog/writers/writers').then((m) => m.AdminBlogWritersPage),
+      },
+      // One writer's profile; "new" adds a writer
+      {
+        path: 'blog/writers/:id',
+        loadComponent: () =>
+          import('./pages/profile-page/admin-profile/blog/writers/writer').then((m) => m.AdminBlogWriterPage),
+      },
       // Built one by one; until then each opens a placeholder
-      ...['writers', 'analytics'].map((section) => ({
+      ...['analytics'].map((section) => ({
         path: 'blog/' + section,
         data: { section },
         loadComponent: () =>

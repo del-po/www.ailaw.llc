@@ -140,6 +140,58 @@ export interface BlogTagRow {
   updatedAt: string;
 }
 
+// Blog → Writers: one writer in the list (posts: Trash not counted)
+export type WriterRole = 'owner' | 'writer' | 'guest';
+
+export interface BlogWriterRow {
+  id: string;
+  name: string;
+  slug: string;
+  title: string;
+  role: WriterRole;
+  photo: string;
+  posts: number;
+}
+
+// Which extra details the public profile shows
+export interface WriterShow {
+  firstName: boolean;
+  lastName: boolean;
+  phone: boolean;
+  email: boolean;
+}
+
+// A writer's whole profile (blog:writer:get)
+export interface BlogWriter extends BlogWriterRow {
+  cover: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  show: WriterShow;
+  about: string;
+  updatedAt: string;
+}
+
+// Create (no id) or edit; photo / cover: new pictures
+export interface BlogWriterInput {
+  id?: string;
+  name: string;
+  urlSlug: string;
+  title: string;
+  role: WriterRole;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  show: WriterShow;
+  about: string;
+  photo?: Upload;
+  cover?: Upload;
+  removePhoto?: boolean;
+  removeCover?: boolean;
+}
+
 // View report: totals and the last 30 days' views
 export interface BlogPostReport {
   slug: string;

@@ -1,0 +1,121 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Blog</p>
+    <h1 class="p-title">Writers</h1>
+    <p class="p-lead">Add and manage blog writers and edit their public profiles.</p>
+  </div>
+  <div class="p-actions">
+    <a class="btn btn--yellow" routerLink="/admin/blog/writers/new">+ Add writer</a>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<section class="card">
+  <p class="card-title">All writers</p>
+
+  @if (writers() === null) {
+    <p class="empty">Loading writers…</p>
+  } @else if (!writers()!.length) {
+    <p class="empty">No writers yet.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table writer-table">
+        <thead>
+          <tr>
+            <th colspan="2">Name</th>
+            <th>Role</th>
+            <th>Post count</th>
+            <th class="end-cell"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (w of writers(); track w.id) {
+            <tr (click)="edit(w)">
+              <td class="photo-cell">
+                <span class="photo">
+                  @if (w.photo) {
+                    <img [src]="w.photo" alt="" loading="lazy" />
+                  } @else {
+                    <span aria-hidden="true">{{ initial(w.name) }}</span>
+                  }
+                </span>
+              </td>
+              <td class="name-cell">
+                <strong>{{ w.name }}</strong>
+                @if (w.title) {
+                  <span class="title">{{ w.title }}</span>
+                }
+              </td>
+              <td>
+                <span class="pill" [class.pill--yellow]="w.role === 'owner'">{{ roleNames[w.role] }}</span>
+              </td>
+              <td class="count">{{ w.posts }} {{ w.posts === 1 ? 'post' : 'posts' }}</td>
+              <td class="end-cell" (click)="$event.stopPropagation()">
+                <div class="row-actions">
+                  <button type="button" class="btn btn--small" (click)="edit(w)">Edit</button>
+                  <div class="menu-wrap">
+                    <button
+                      type="button"
+                      class="dots"
+                      aria-label="More actions"
+                      [attr.aria-expanded]="menuFor() === w.id"
+                      (click)="toggleMenu(w.id, $event)"
+                    >
+                      <app-icon name="dots" />
+                    </button>
+                    @if (menuFor() === w.id) {
+                      <div class="menu" role="menu" (click)="$event.stopPropagation()">
+                        <button type="button" role="menuitem" (click)="edit(w)">Edit</button>
+                        <button type="button" role="menuitem" class="danger" (click)="askRemove(w)">Remove</button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<!-- ---------- Remove: who gets their posts ---------- -->
+@if (removing(); as w) {
+  <div class="overlay" (click)="removing.set(null)">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="remove-title" (click)="$event.stopPropagation()">
+      <h2 class="dialog-title" id="remove-title">Remove {{ w.name }}?</h2>
+      @if (w.posts) {
+        @if (others().length) {
+          <p>Their {{ w.posts }} {{ w.posts === 1 ? 'post moves' : 'posts move' }} to another writer:</p>
+          <select class="select" aria-label="Move their posts to" [value]="moveTo()" (change)="moveTo.set($any($event.target).value)">
+            @for (o of others(); track o.id) {
+              <option [value]="o.id">{{ o.name }}</option>
+            }
+          </select>
+        } @else {
+          <p class="error">Add another writer first: their {{ w.posts }} post(s) need someone to go to.</p>
+        }
+      } @else {
+        <p>They have no posts. Their profile and pictures are deleted.</p>
+      }
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="removing.set(null)">Cancel</button>
+        <button
+          type="button"
+          class="btn btn--danger"
+          [disabled]="busy() || (w.posts > 0 && !moveTo())"
+          (click)="confirmRemove()"
+        >
+          {{ busy() ? 'Removing…' : 'Remove' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

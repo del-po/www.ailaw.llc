@@ -10,6 +10,9 @@ import {
   BlogCategoryRow,
   BlogCommentRow,
   BlogTagRow,
+  BlogWriter,
+  BlogWriterInput,
+  BlogWriterRow,
   BlogPostReport,
   CommentMove,
   BlogPostRow,
@@ -538,6 +541,26 @@ export class AdminService {
   // Taken off their posts too
   deleteTags(ids: string[]): Promise<PostMoveResult> {
     return this.call('blog:tags:delete', { ids });
+  }
+
+  // ---------- Blog → Writers ----------
+
+  blogWriters(): Promise<{ writers: BlogWriterRow[] }> {
+    return this.call('blog:writers:list');
+  }
+
+  blogWriter(id: string): Promise<BlogWriter> {
+    return this.call('blog:writer:get', { id });
+  }
+
+  // Renaming a writer renames them on their posts
+  saveWriter(writer: BlogWriterInput): Promise<{ id: string; renamed: number }> {
+    return this.call('blog:writers:save', writer);
+  }
+
+  // moveTo: the writer their posts go to (needed when they have posts)
+  removeWriter(id: string, moveTo = ''): Promise<{ removed: string; moved: number }> {
+    return this.call('blog:writers:remove', { id, moveTo });
   }
 
   // ---------- Blog → Comments ----------
