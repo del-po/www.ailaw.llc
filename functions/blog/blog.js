@@ -446,7 +446,7 @@ export default {
   chat: {
     getPosts: { says: 'The published blog articles' },
     getPost: { says: 'One published article in full', fields: { slug: "the article's id" }, need: ['slug'] },
-    'blog:preview': { says: 'How a text in Markdown will look on the site', fields: { body: 'the text' }, need: ['body'] },
+    // The admin chat's blog tools are blog/chat-tools.js
   },
   sides: ['client', 'admin'],
   actions: {

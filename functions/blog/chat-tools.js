@@ -11,7 +11,8 @@
 //   Categories, Tags, Writers   list; create and edit (attached pictures as
 //              a category's image or a writer's photo / cover); delete,
 //              order, remove (a writer's posts go to another writer)
-// Reading answers straight away. Every change is proposed as a card and
+// The chat gets them as 7 tools (blogChatTools, at the end). Reading
+// answers straight away. Every change is proposed as a card and
 // runs, on Confirm, the same admin action as its button
 // (chat/chat-actions.js). Pictures and Word-file images are uploaded to
 // Storage (Company/Website/BlogMedia) when the card is made.
@@ -782,4 +783,163 @@ function tbilisi(iso) {
   return Number.isNaN(t) ? '' : new Date(t + 4 * 3600 * 1000).toISOString().slice(0, 16);
 }
 
-export const blogChatTools = { ...postTools, ...commentTools, ...listTools };
+// ---------- What the chat sees: 7 tools ----------
+// The AI (OpenAI or Gemini) takes at most 128 tools in one request and the admin chat has many
+// sections, so the blog's abilities above come as a few tools with a
+// choice (what / to / do) instead of one tool each.
+
+const inner = { ...postTools, ...commentTools, ...listTools };
+const runInner = (name, ctx, args) => inner[name].run(ctx, args);
+
+export const blogChatTools = {
+  blog_find: tool(
+    'Reads the blog. what: posts (list; filter by status all/published/scheduled/draft/trashed, query, writer, category), ' +
+      'post (one in full, by slug or exact title), report (a post’s views per day), comments (filter by tab ' +
+      'all/published/pending/reported/trashed, post, query), categories, tags (query), writers, writer (one profile, by name).',
+    {
+      what: { type: 'string', enum: ['posts', 'post', 'report', 'comments', 'categories', 'tags', 'writers', 'writer'] },
+      slug: str('for post / report: the post’s slug or exact title'),
+      name: str('for writer: the writer’s name'),
+      status: { type: 'string', enum: ['all', 'published', 'scheduled', 'draft', 'trashed'] },
+      tab: { type: 'string', enum: ['all', 'published', 'pending', 'reported', 'trashed'] },
+      query: str('words to look for'),
+      writer: str('posts by this writer'),
+      category: str('posts in this category'),
+      post: str('comments on this post (slug or title)'),
+      limit: { type: 'number', description: 'at most this many (default 30)' },
+    },
+    ['what'],
+    async (ctx, a) => {
+      const map = {
+        posts: 'blog_posts',
+        post: 'blog_post',
+        report: 'blog_post_report',
+        comments: 'blog_comments',
+        categories: 'blog_categories',
+        tags: 'blog_tags',
+        writers: 'blog_writers',
+        writer: 'blog_writer',
+      };
+      if (!map[a.what]) return { error: 'UNKNOWN_WHAT' };
+      return runInner(map[a.what], ctx, a);
+    },
+  ),
+
+  blog_save: inner.blog_save,
+
+  blog_move: tool(
+    'Proposes changing posts: to published (now), scheduled (publishAt in the future), draft (revert to draft / off the ' +
+      'site), trashed (move to trash; can be restored), restore (out of trash), delete_forever (only posts in trash; ' +
+      'with their pictures and comments), pin or unpin (top of the blog). Several posts at once is fine.' +
+      CHANGE,
+    {
+      slugs: list('the posts’ slugs or exact titles'),
+      to: { type: 'string', enum: ['published', 'scheduled', 'draft', 'trashed', 'restore', 'delete_forever', 'pin', 'unpin'] },
+      publishAt: str('for scheduled: yyyy-MM-ddTHH:mm, Tbilisi time'),
+    },
+    ['slugs', 'to'],
+    async (ctx, a) => {
+      if (a.to === 'delete_forever') return runInner('blog_delete_forever', ctx, a);
+      if (a.to === 'pin' || a.to === 'unpin') {
+        const slugs = asList(a.slugs);
+        if (slugs.length !== 1) return { error: 'PIN_ONE_POST_AT_A_TIME' };
+        return runInner('blog_pin', ctx, { slug: slugs[0], pinned: a.to === 'pin' });
+      }
+      return runInner('blog_move', ctx, a);
+    },
+  ),
+
+  blog_comments_change: tool(
+    'Proposes a change to comments: to approve (pending ones), keep (reported ones; clears the reports), trash, ' +
+      'restore, delete_forever (only ones in trash, with their replies), reply (one comment id and text; shows on ' +
+      'the site as AI Law), approval_on / approval_off (whether new comments wait for approval; no ids).' +
+      CHANGE,
+    {
+      to: {
+        type: 'string',
+        enum: ['approve', 'keep', 'trash', 'restore', 'delete_forever', 'reply', 'approval_on', 'approval_off'],
+      },
+      ids: list('comment ids (blog_find what=comments)'),
+      text: str('for reply: the reply'),
+    },
+    ['to'],
+    async (ctx, a) => {
+      if (a.to === 'approval_on' || a.to === 'approval_off') return runInner('blog_comment_approval', ctx, { on: a.to === 'approval_on' });
+      if (a.to === 'reply') {
+        const ids = asList(a.ids);
+        if (ids.length !== 1 || !a.text) return { error: 'REPLY_NEEDS_ONE_ID_AND_TEXT' };
+        return runInner('blog_comment_reply', ctx, { id: ids[0], text: a.text });
+      }
+      if (a.to === 'delete_forever') return runInner('blog_comments_delete_forever', ctx, a);
+      return runInner('blog_comments_change', ctx, a);
+    },
+  ),
+
+  blog_category_change: tool(
+    'Proposes a change to categories. do: save (create, or change the one named in `category`; renaming renames it on ' +
+      'its posts; imageFile: an attached picture), delete (names; their posts stay without a category), order (names ' +
+      'top to bottom).' +
+      CHANGE,
+    {
+      do: { type: 'string', enum: ['save', 'delete', 'order'] },
+      category: str('save: the existing category to change, or empty for a new one'),
+      name: str('save: its name'),
+      description: str(''),
+      urlSlug: str('its address, e.g. legal-scholarship'),
+      imageFile: str('an attached picture'),
+      removeImage: bool(''),
+      names: list('delete / order: category names'),
+    },
+    ['do'],
+    async (ctx, a) => {
+      if (a.do === 'delete') return runInner('blog_categories_delete', ctx, a);
+      if (a.do === 'order') return runInner('blog_categories_order', ctx, a);
+      return runInner('blog_category_save', ctx, a);
+    },
+  ),
+
+  blog_tag_change: tool(
+    'Proposes a change to tags. do: save (create, or rename the one named in `tag`; its posts follow), delete (names; ' +
+      'taken off their posts).' +
+      CHANGE,
+    {
+      do: { type: 'string', enum: ['save', 'delete'] },
+      tag: str('save: the existing tag to rename, or empty for a new one'),
+      name: str('save: its name'),
+      urlSlug: str(''),
+      names: list('delete: tag names'),
+    },
+    ['do'],
+    async (ctx, a) => (a.do === 'delete' ? runInner('blog_tags_delete', ctx, a) : runInner('blog_tag_save', ctx, a)),
+  ),
+
+  blog_writer_change: tool(
+    'Proposes a change to writers. do: save (add, or change the one named in `writer`; renaming renames them on their ' +
+      'posts; photoFile / coverFile: attached pictures; show: which of firstName, lastName, phone, email the public ' +
+      'profile shows), remove (`writer`; their posts go to `moveTo`).' +
+      CHANGE,
+    {
+      do: { type: 'string', enum: ['save', 'remove'] },
+      writer: str('the existing writer to change or remove, or empty for a new one'),
+      name: str('save: their name'),
+      title: str('e.g. Professor at Tbilisi State University'),
+      role: { type: 'string', enum: ['owner', 'writer', 'guest'] },
+      firstName: str(''),
+      lastName: str(''),
+      phone: str(''),
+      email: str(''),
+      show: list('firstName, lastName, phone, email: shown on the public profile'),
+      about: str(''),
+      urlSlug: str('their profile’s address'),
+      photoFile: str('an attached picture'),
+      coverFile: str('an attached picture'),
+      moveTo: str('remove: the writer who gets their posts'),
+    },
+    ['do'],
+    async (ctx, a) => {
+      if (a.do === 'remove') return runInner('blog_writer_remove', ctx, { name: a.writer || a.name, moveTo: a.moveTo });
+      const { do: _do, ...rest } = a;
+      return runInner('blog_writer_save', ctx, rest);
+    },
+  ),
+};

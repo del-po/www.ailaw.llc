@@ -93,8 +93,16 @@ export function toolsOf(plugins, ctx) {
   // Labelled functions next to them, and the basic abilities every chat has
   // (chat/chat.js: read a file, make a PDF); a hand-written tool of the same
   // name wins
-  return { ...basicTools, ...chatTools(plugins, ctx), ...tools };
+  const all = { ...basicTools, ...chatTools(plugins, ctx), ...tools };
+  // The AI (OpenAI or Gemini) refuses a request with more than 128 tools (the chat then says
+  // "unavailable"): this shows in the logs before that happens
+  const count = Object.keys(all).length;
+  if (count > MAX_TOOLS) console.error(`${side} chat has ${count} tools; the AI accepts at most ${MAX_TOOLS}`);
+  else if (count > MAX_TOOLS - 10) console.warn(`${side} chat has ${count} tools (the AI accepts at most ${MAX_TOOLS})`);
+  return all;
 }
+
+const MAX_TOOLS = 128;
 
 // ---------- Every labelled function as a chat tool ----------
 // A plugin labels its functions for the chat in `chat`, keyed by action:
