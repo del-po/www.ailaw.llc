@@ -1,0 +1,258 @@
+@use 'mixins' as *;
+
+// ==========================================================
+// Comments under a blog post, in the blog's look (its colours come from
+// the post page: --text, --text-muted, --card-bg, --card-border)
+// ==========================================================
+
+:host {
+  display: block;
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 32px;
+  border-top: 1px solid var(--card-border);
+}
+
+.comments-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+
+  &::before {
+    content: '';
+    width: 10px;
+    height: 0.9em;
+    background: rgb(var(--yellow));
+    transform: skewX(-18deg);
+  }
+}
+
+.count {
+  padding: 0 8px;
+  background: rgb(var(--yellow));
+  color: rgb(var(--black));
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.hint {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+// ---------- Writing ----------
+
+.write {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.write--reply {
+  margin: 10px 0 0 44px;
+}
+
+.field {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 0;
+  background: var(--card-bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+
+  &:focus {
+    outline: none;
+    border-color: rgb(var(--yellow));
+    box-shadow: inset 3px 0 0 rgb(var(--yellow));
+  }
+}
+
+.write-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.write--reply .write-foot {
+  justify-content: flex-end;
+}
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 20px;
+  border: 1px solid rgb(var(--yellow));
+  background: rgb(var(--yellow));
+  color: rgb(var(--black));
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  @include shape-slant(8px);
+  transition: opacity var(--ease);
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.login {
+  margin: 0;
+}
+
+.text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-btn--muted {
+  color: var(--text-muted);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+}
+
+.message {
+  padding: 10px 14px;
+  border-left: 4px solid rgb(var(--yellow));
+  background: var(--card-bg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.message--error {
+  border-left-color: #c0392b;
+  color: #c0392b;
+}
+
+// ---------- The conversation ----------
+
+.threads,
+.replies {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.threads {
+  gap: 18px;
+}
+
+.replies {
+  gap: 10px;
+  margin: 10px 0 0 44px;
+  padding-left: 14px;
+  border-left: 1px solid var(--card-border);
+}
+
+.comment {
+  padding: 14px 16px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  scroll-margin-top: 120px;
+
+  &:target {
+    border-color: rgb(var(--yellow));
+    box-shadow: inset 4px 0 0 rgb(var(--yellow));
+  }
+}
+
+.comment--admin {
+  border-left: 4px solid rgb(var(--yellow));
+}
+
+.comment--pending {
+  opacity: 0.7;
+  border-style: dashed;
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(var(--black));
+  color: rgb(var(--yellow));
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+
+  .comment--admin & {
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+.badge {
+  padding: 0 6px;
+  background: rgb(var(--yellow));
+  color: rgb(var(--black));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.badge--wait {
+  border: 1px dashed currentColor;
+  background: none;
+  color: var(--text-muted);
+}
+
+.comment-text {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}

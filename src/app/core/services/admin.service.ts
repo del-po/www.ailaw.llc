@@ -6,7 +6,9 @@ import {
   AdminPost,
   AdminPostRow,
   AdminServiceInput,
+  BlogCommentRow,
   BlogPostReport,
+  CommentMove,
   BlogPostRow,
   PostMove,
   PostMoveResult,
@@ -495,6 +497,30 @@ export class AdminService {
   // Delete for good: posts in Trash only
   purgePosts(slugs: string[]): Promise<PostMoveResult> {
     return this.call('blog:purge', { slugs });
+  }
+
+  // ---------- Blog → Comments ----------
+
+  blogComments(): Promise<{ comments: BlogCommentRow[]; approveComments: boolean }> {
+    return this.call('blog:comments:list');
+  }
+
+  moveComments(ids: string[], to: CommentMove): Promise<PostMoveResult> {
+    return this.call('blog:comments:move', { ids, to });
+  }
+
+  // Delete for good: comments in Trash only, with their replies
+  purgeComments(ids: string[]): Promise<PostMoveResult> {
+    return this.call('blog:comments:purge', { ids });
+  }
+
+  // Answers on the website as AI Law
+  replyToComment(id: string, text: string): Promise<{ id: string }> {
+    return this.call('blog:comments:reply', { id, text });
+  }
+
+  saveCommentSettings(approveComments: boolean): Promise<{ approveComments: boolean }> {
+    return this.call('blog:comments:settings', { approveComments });
   }
 
   postReport(slug: string): Promise<BlogPostReport> {

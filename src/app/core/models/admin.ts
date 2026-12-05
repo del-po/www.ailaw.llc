@@ -87,6 +87,29 @@ export interface PostMoveResult {
   skipped: string[];
 }
 
+// Blog → Comments: one comment or reply (blog:comments:list)
+export type CommentStatus = 'published' | 'pending' | 'trashed';
+
+export interface BlogCommentRow {
+  id: string;
+  slug: string;
+  postTitle: string;
+  postAuthor: string;
+  postImage: string;
+  parentId: string; // '' for a comment, its comment's id for a reply
+  authorName: string;
+  byAdmin: boolean;
+  text: string;
+  status: CommentStatus;
+  reports: number;
+  replies: number;
+  createdAt: string;
+  trashedAt: string;
+}
+
+// Approve (published), Move to trash, Restore, Keep (clear its reports)
+export type CommentMove = 'published' | 'trashed' | 'restore' | 'keep';
+
 // View report: totals and the last 30 days' views
 export interface BlogPostReport {
   slug: string;

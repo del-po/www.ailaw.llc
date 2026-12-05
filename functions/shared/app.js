@@ -20,7 +20,7 @@ export const db = getFirestore('ailaw');
 // place that says where it is. colAt('Staff') is the providers list,
 // docAt('Settings/chat') the chat's settings.
 //   Company/People    Admins, Providers (lawyers; later notaries, translators)
-//   Company/Website   Blog, Content (site texts), Chats (visitors' chats)
+//   Company/Website   Blog, BlogComments, Content (site texts), Chats (visitors' chats)
 //   Company/AI        Plugins, Usage (AI costs), Settings (instructions,
 //                     models), Mistakes (answers marked wrong), ChatActions
 //   Company/Settings  General (company details, platform, rules, categories)
@@ -34,6 +34,7 @@ const HOME = {
   Admins: 'Company/People/Admins',
   Staff: 'Company/People/Providers',
   Blog: 'Company/Website/Blog',
+  BlogComments: 'Company/Website/BlogComments',
   Content: 'Company/Website/Content',
   VisitorChats: 'Company/Website/Chats',
   Plugins: 'Company/AI/Plugins',

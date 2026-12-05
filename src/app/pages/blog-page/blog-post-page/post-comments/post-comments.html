@@ -1,0 +1,111 @@
+<section class="comments" aria-labelledby="comments-title">
+  <h2 class="comments-title" id="comments-title">
+    Comments
+    @if (comments()?.length) {
+      <span class="count">{{ comments()!.length }}</span>
+    }
+  </h2>
+
+  <!-- ---------- Write a comment ---------- -->
+  @if (auth.signedIn()) {
+    <div class="write">
+      <textarea
+        class="field"
+        rows="3"
+        maxlength="2000"
+        placeholder="Write a comment…"
+        aria-label="Write a comment"
+        [value]="text()"
+        (input)="text.set($any($event.target).value)"
+      ></textarea>
+      <div class="write-foot">
+        <span class="hint">{{ text().length }}/2000</span>
+        <button type="button" class="send" [disabled]="busy() || !text().trim()" (click)="post()">
+          {{ busy() ? 'Posting…' : 'Post comment' }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <p class="login">
+      <a class="send" routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">Log in to comment</a>
+    </p>
+  }
+
+  @if (error()) {
+    <p class="message message--error">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message">{{ notice() }}</p>
+  }
+
+  <!-- ---------- The conversation ---------- -->
+  @if (comments() === null) {
+    <p class="hint">Loading comments…</p>
+  } @else if (!threads().length) {
+    <p class="hint">No comments yet. Be the first.</p>
+  } @else {
+    <ul class="threads">
+      @for (t of threads(); track t.comment.id) {
+        <li class="thread">
+          <ng-container *ngTemplateOutlet="one; context: { $implicit: t.comment, top: true }" />
+          @if (t.replies.length) {
+            <ul class="replies">
+              @for (r of t.replies; track r.id) {
+                <li><ng-container *ngTemplateOutlet="one; context: { $implicit: r, top: false }" /></li>
+              }
+            </ul>
+          }
+          @if (replyTo() === t.comment.id) {
+            <div class="write write--reply">
+              <textarea
+                class="field"
+                rows="2"
+                maxlength="2000"
+                [placeholder]="'Reply to ' + (t.comment.byAdmin ? 'AI Law' : t.comment.authorName) + '…'"
+                aria-label="Write a reply"
+                [value]="replyText()"
+                (input)="replyText.set($any($event.target).value)"
+              ></textarea>
+              <div class="write-foot">
+                <button type="button" class="text-btn" (click)="openReply(t.comment.id)">Cancel</button>
+                <button type="button" class="send" [disabled]="busy() || !replyText().trim()" (click)="postReply(t.comment.id)">
+                  {{ busy() ? 'Posting…' : 'Reply' }}
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<!-- One comment or reply -->
+<ng-template #one let-c let-top="top">
+  <article class="comment" [id]="'comment-' + c.id" [class.comment--admin]="c.byAdmin" [class.comment--pending]="c.pending">
+    <header class="comment-head">
+      <span class="avatar" aria-hidden="true">{{ c.byAdmin ? 'AI' : initial(c.authorName) }}</span>
+      <strong>{{ c.byAdmin ? 'AI Law' : c.authorName }}</strong>
+      @if (c.byAdmin) {
+        <span class="badge">Author</span>
+      }
+      <time class="hint" [attr.datetime]="c.createdAt">{{ c.createdAt | date: 'MMM d, y' }}</time>
+      @if (c.pending) {
+        <span class="badge badge--wait">Waiting for approval</span>
+      }
+    </header>
+    <p class="comment-text">{{ c.text }}</p>
+    @if (auth.signedIn() && !c.pending) {
+      <footer class="comment-actions">
+        <button type="button" class="text-btn" (click)="openReply(top ? c.id : c.parentId)">Reply</button>
+        @if (!c.byAdmin) {
+          @if (reported().has(c.id)) {
+            <span class="hint">Reported</span>
+          } @else {
+            <button type="button" class="text-btn text-btn--muted" (click)="report(c.id)">Report</button>
+          }
+        }
+      </footer>
+    }
+  </article>
+</ng-template>

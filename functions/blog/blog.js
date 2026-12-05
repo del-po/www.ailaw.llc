@@ -9,6 +9,9 @@
 //                   blog:move (publish, schedule, to drafts, trash,
 //                   restore — one post or many), blog:pin, blog:purge
 //                   (delete for good, from Trash only), blog:report:get
+// Comments (comments.js): website blog:comments, blog:comment,
+//                   blog:comment:report; admin blog:comments:list, :move,
+//                   :purge, :reply, :settings
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
 // featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
 // lists don't look it up every time), status draft/scheduled/published/
@@ -34,6 +37,16 @@ import {
 } from '../shared/app.js';
 import { blogFolder, join, publicUrl, removeFolder, savePicture } from '../shared/files.js';
 import { toHtml } from '../shared/markdown.js';
+import {
+  addComment,
+  adminComments,
+  moveComments,
+  postComments,
+  purgeComments,
+  replyAsAdmin,
+  reportComment,
+  saveCommentSettings,
+} from './comments.js';
 import { docs } from '../shared/records.js';
 
 // What the editor can save; 'trashed' is set only by Move to trash
@@ -315,6 +328,9 @@ async function purge(data) {
       continue;
     }
     await removeFolder(blogFolder(slug)).catch(() => undefined);
+    // Its comments go with it
+    const notes = await colAt('BlogComments').where('slug', '==', slug).get();
+    await Promise.all(notes.docs.map((d) => d.ref.delete()));
     await db.recursiveDelete(ref);
     done.push(slug);
   }
@@ -374,6 +390,10 @@ export default {
       getPosts: { public: true, run: () => posts() },
       getPost: { public: true, run: (_, data) => post(data.slug) },
       'blog:view': { public: true, run: (_, data) => countView(data) },
+      // Comments: anyone reads them; a client login writes and reports
+      'blog:comments': { public: true, run: (_, data) => postComments(data, isLive) },
+      'blog:comment': (caller, data) => addComment(caller, data, isLive),
+      'blog:comment:report': (caller, data) => reportComment(caller, data),
     },
     admin: {
       'blog:list': () => adminList(),
@@ -382,6 +402,11 @@ export default {
       'blog:cover': (caller, data) => saveCover(data),
       'blog:preview': (caller, data) => ({ html: toHtml(String(data.body || '').slice(0, 200000)) }),
       'blog:posts:list': () => adminPosts(),
+      'blog:comments:list': () => adminComments(),
+      'blog:comments:move': (caller, data) => moveComments(data),
+      'blog:comments:purge': (caller, data) => purgeComments(data),
+      'blog:comments:reply': (caller, data) => replyAsAdmin(caller, data),
+      'blog:comments:settings': (caller, data) => saveCommentSettings(data),
       'blog:move': (caller, data) => changeStatus(data),
       'blog:pin': (caller, data) => pin(data),
       'blog:purge': (caller, data) => purge(data),

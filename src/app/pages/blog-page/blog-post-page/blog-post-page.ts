@@ -9,12 +9,13 @@ import { Header } from '../../../shared/components/header/header';
 import { Footer } from '../../../shared/components/footer/footer';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
+import { PostComments } from './post-comments/post-comments';
 
 const SITE_URL = 'https://ailaw.llc';
 
 @Component({
   selector: 'app-blog-post-page',
-  imports: [RouterLink, DatePipe, Header, Footer, Icon, SteppedFrame],
+  imports: [RouterLink, DatePipe, Header, Footer, Icon, SteppedFrame, PostComments],
   templateUrl: './blog-post-page.html',
   styleUrl: './blog-post-page.scss',
 })

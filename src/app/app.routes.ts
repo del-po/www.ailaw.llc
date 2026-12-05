@@ -424,8 +424,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/profile-page/admin-profile/blog/posts/posts').then((m) => m.AdminBlogPostsPage),
       },
+      {
+        path: 'blog/comments',
+        loadComponent: () =>
+          import('./pages/profile-page/admin-profile/blog/comments/comments').then(
+            (m) => m.AdminBlogCommentsPage,
+          ),
+      },
       // Built one by one; until then each opens a placeholder
-      ...['comments', 'categories', 'tags', 'writers', 'analytics'].map((section) => ({
+      ...['categories', 'tags', 'writers', 'analytics'].map((section) => ({
         path: 'blog/' + section,
         data: { section },
         loadComponent: () =>

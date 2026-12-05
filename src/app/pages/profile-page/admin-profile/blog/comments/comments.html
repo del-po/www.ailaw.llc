@@ -1,0 +1,233 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Blog</p>
+    <h1 class="p-title">Comments</h1>
+    <p class="p-lead">Comments and replies left on your blog posts.</p>
+  </div>
+  <label class="switch">
+    <input type="checkbox" [checked]="approveFirst()" (change)="setApproveFirst($any($event.target).checked)" />
+    <span class="switch-track" aria-hidden="true"></span>
+    Approve new comments before they appear
+  </label>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<!-- ---------- The four tabs, or what to do with the ticked comments ---------- -->
+<div class="top-bar">
+  @if (picked().length) {
+    <div class="bulk" role="toolbar" aria-label="Actions for the selected comments">
+      <span class="bulk-count">{{ picked().length }} selected</span>
+      @for (action of bulk(); track action.run) {
+        <button type="button" class="tab" [class.tab--danger]="action.danger" [disabled]="busy()" (click)="runBulk(action)">
+          {{ action.label }}
+        </button>
+      }
+      <button type="button" class="link" [disabled]="busy()" (click)="pickAll(false)">Clear selection</button>
+    </div>
+  } @else {
+    <nav class="status-tabs" aria-label="Comments by status">
+      @for (t of tabs; track t.key) {
+        <button
+          type="button"
+          class="status-tab"
+          [class.is-on]="tab() === t.key"
+          [attr.aria-current]="tab() === t.key ? 'page' : null"
+          (click)="openTab(t.key)"
+        >
+          {{ t.label }}
+          <span class="status-count" [class.is-alert]="(t.key === 'pending' || t.key === 'reported') && counts()[t.key]">
+            {{ counts()[t.key] }}
+          </span>
+        </button>
+      }
+    </nav>
+  }
+</div>
+
+<section class="card">
+  <div class="tools">
+    <label class="check check--all">
+      <input
+        type="checkbox"
+        aria-label="Select all"
+        [checked]="allPicked()"
+        [indeterminate]="picked().length > 0 && !allPicked()"
+        [disabled]="!matching().length"
+        (change)="pickAll($any($event.target).checked)"
+      />
+      All
+    </label>
+    <input
+      class="input search"
+      type="search"
+      placeholder="Search comments, names, posts…"
+      aria-label="Search comments"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+    />
+    <span class="card-note">{{ matching().length }} {{ matching().length === 1 ? 'comment' : 'comments' }}</span>
+  </div>
+
+  @if (comments() === null) {
+    <p class="empty">Loading comments…</p>
+  } @else if (!matching().length) {
+    <p class="empty">
+      {{
+        query()
+          ? 'No comments match.'
+          : tab() === 'pending'
+            ? 'Nothing waiting for approval.'
+            : tab() === 'reported'
+              ? 'No reported comments.'
+              : tab() === 'trashed'
+                ? 'Trash is empty.'
+                : 'No comments yet.'
+      }}
+    </p>
+  } @else {
+    <ul class="list">
+      @for (c of visible(); track c.id) {
+        <li class="item" [class.is-picked]="selected().has(c.id)">
+          <input
+            class="item-pick"
+            type="checkbox"
+            [attr.aria-label]="'Select comment by ' + c.authorName"
+            [checked]="selected().has(c.id)"
+            (change)="pick(c.id, $any($event.target).checked)"
+          />
+          <div class="item-body">
+            <p class="item-post">
+              Post: {{ c.postTitle }}
+              @if (c.parentId) {
+                <span class="flag">Reply</span>
+              }
+              @if (c.reports) {
+                <span class="flag flag--alert">Reported {{ c.reports }}×</span>
+              }
+            </p>
+            <p class="item-author">
+              <span class="avatar" [class.avatar--admin]="c.byAdmin" aria-hidden="true">{{ initial(c.authorName) }}</span>
+              {{ c.authorName }}
+              @if (c.byAdmin) {
+                <span class="flag flag--admin">AI Law</span>
+              }
+            </p>
+            <p class="item-text">{{ c.text }}</p>
+          </div>
+          <span class="item-date">{{ tab() === 'trashed' ? 'Deleted ' + ago(c.trashedAt) : ago(c.createdAt) }}</span>
+          <div class="item-actions">
+            @if (tab() === 'trashed') {
+              <button type="button" class="btn btn--ghost btn--small" [disabled]="busy()" (click)="run('restore', [c.id])">Restore</button>
+              <button type="button" class="btn btn--danger btn--small" [disabled]="busy()" (click)="run('purge', [c.id])">Delete</button>
+            } @else {
+              <button type="button" class="btn btn--small" (click)="openView(c)">View</button>
+              <div class="menu-wrap">
+                <button
+                  type="button"
+                  class="dots"
+                  aria-label="More actions"
+                  [attr.aria-expanded]="menuFor() === c.id"
+                  (click)="toggleMenu(c.id, $event)"
+                >
+                  <app-icon name="dots" />
+                </button>
+                @if (menuFor() === c.id) {
+                  <div class="menu" role="menu" (click)="$event.stopPropagation()">
+                    @if (tab() === 'pending') {
+                      <button type="button" role="menuitem" (click)="run('approve', [c.id])">Approve</button>
+                    } @else {
+                      <button type="button" role="menuitem" (click)="viewLive(c)">View live</button>
+                    }
+                    @if (tab() === 'reported') {
+                      <button type="button" role="menuitem" (click)="run('keep', [c.id])">Keep comment</button>
+                    }
+                    <hr />
+                    <button type="button" role="menuitem" class="danger" (click)="run('trash', [c.id])">Delete comment</button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (matching().length > visible().length) {
+      <div class="more">
+        <button type="button" class="btn btn--ghost" (click)="shownCount.set(shownCount() + 50)">
+          Show more ({{ matching().length - visible().length }} left)
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- ---------- View: the conversation and a reply box ---------- -->
+@if (thread(); as t) {
+  <div class="overlay" (click)="closeView()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="view-title" (click)="$event.stopPropagation()">
+      <header class="dialog-head">
+        <h2 class="dialog-title" id="view-title">Comment</h2>
+        <button type="button" class="close" aria-label="Close" (click)="closeView()"><app-icon name="close" /></button>
+      </header>
+
+      <div class="dialog-post">
+        <span class="thumb">
+          @if (t.top.postImage) {
+            <img [src]="t.top.postImage" alt="" />
+          }
+        </span>
+        <span>
+          <strong>{{ t.top.postTitle }}</strong>
+          @if (t.top.postAuthor) {
+            <span class="hint">Posted by {{ t.top.postAuthor }}</span>
+          }
+        </span>
+      </div>
+
+      <div class="thread">
+        @for (m of t.items; track m.id) {
+          <div class="bubble" [class.bubble--reply]="m.parentId" [class.is-opened]="m.id === t.opened.id" [class.bubble--admin]="m.byAdmin">
+            <p class="bubble-head">
+              <span class="avatar" [class.avatar--admin]="m.byAdmin" aria-hidden="true">{{ initial(m.authorName) }}</span>
+              <strong>{{ m.byAdmin ? 'AI Law' : m.authorName }}</strong>
+              <span class="hint">· {{ ago(m.createdAt) }}</span>
+              @if (m.status !== 'published') {
+                <span class="flag">{{ m.status === 'pending' ? 'Pending' : 'In trash' }}</span>
+              }
+            </p>
+            <p class="bubble-text">{{ m.text }}</p>
+          </div>
+        }
+      </div>
+
+      @if (t.top.status !== 'trashed') {
+        <div class="reply">
+          <textarea
+            class="textarea"
+            rows="3"
+            maxlength="2000"
+            placeholder="Write a reply… (shows on the site as AI Law)"
+            aria-label="Reply"
+            [value]="replyText()"
+            (input)="replyText.set($any($event.target).value)"
+          ></textarea>
+          <div class="reply-foot">
+            @if (t.top.status === 'pending') {
+              <span class="hint">Replying approves this comment.</span>
+            }
+            <button type="button" class="btn btn--yellow" [disabled]="busy() || !replyText().trim()" (click)="sendReply()">
+              {{ busy() ? 'Sending…' : 'Reply' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
