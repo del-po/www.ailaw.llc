@@ -6,6 +6,8 @@ import {
   AdminPost,
   AdminPostRow,
   AdminServiceInput,
+  BlogCategoryInput,
+  BlogCategoryRow,
   BlogCommentRow,
   BlogPostReport,
   CommentMove,
@@ -497,6 +499,28 @@ export class AdminService {
   // Delete for good: posts in Trash only
   purgePosts(slugs: string[]): Promise<PostMoveResult> {
     return this.call('blog:purge', { slugs });
+  }
+
+  // ---------- Blog → Categories ----------
+
+  // total: every post outside Trash (the All posts row)
+  blogCategories(): Promise<{ categories: BlogCategoryRow[]; total: number }> {
+    return this.call('blog:categories:list');
+  }
+
+  // Renaming one renames it on its posts (renamed: how many)
+  saveCategory(category: BlogCategoryInput): Promise<{ id: string; renamed: number }> {
+    return this.call('blog:categories:save', category);
+  }
+
+  // Their posts stay, without a category
+  deleteCategories(ids: string[]): Promise<PostMoveResult> {
+    return this.call('blog:categories:delete', { ids });
+  }
+
+  // ids top to bottom
+  orderCategories(ids: string[]): Promise<{ ordered: number }> {
+    return this.call('blog:categories:order', { ids });
   }
 
   // ---------- Blog → Comments ----------

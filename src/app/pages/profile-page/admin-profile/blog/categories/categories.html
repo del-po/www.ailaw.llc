@@ -1,0 +1,247 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Blog</p>
+    <h1 class="p-title">
+      Categories
+      @if (categories()?.length) {
+        <span class="title-count">{{ categories()!.length }}</span>
+      }
+    </h1>
+    <p class="p-lead">Group posts by topic to help readers and search engines find your content.</p>
+  </div>
+  <div class="p-actions">
+    <button type="button" class="btn btn--yellow" (click)="openNew()">+ Create category</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<section class="card">
+  <div class="tools">
+    @if (picked().length) {
+      <div class="bulk" role="toolbar" aria-label="Actions for the selected categories">
+        <span class="bulk-count">{{ picked().length }} selected</span>
+        <button type="button" class="tab tab--danger" [disabled]="busy()" (click)="removePicked()">
+          Delete
+        </button>
+        <button type="button" class="link" [disabled]="busy()" (click)="pickAll(false)">Clear selection</button>
+      </div>
+    } @else {
+      <span class="card-note">Drag a category by its handle to change the order on the blog.</span>
+    }
+    <input
+      class="input search"
+      type="search"
+      placeholder="Search…"
+      aria-label="Search categories"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </div>
+
+  @if (categories() === null) {
+    <p class="empty">Loading categories…</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table cats">
+        <thead>
+          <tr>
+            <th class="handle-cell"><span class="visually-hidden">Order</span></th>
+            <th class="pick-cell">
+              <input
+                type="checkbox"
+                aria-label="Select all"
+                [checked]="allPicked()"
+                [indeterminate]="picked().length > 0 && !allPicked()"
+                [disabled]="!matching().length"
+                (change)="pickAll($any($event.target).checked)"
+              />
+            </th>
+            <th colspan="2">Category name</th>
+            <th>URL slug</th>
+            <th>Posts</th>
+            <th class="end-cell"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Every post: not a category of its own, can't be edited -->
+          @if (!query().trim()) {
+            <tr class="all-row">
+              <td></td>
+              <td class="pick-cell"><span class="lock" title="Always there" aria-hidden="true"></span></td>
+              <td colspan="2"><strong>All posts</strong></td>
+              <td></td>
+              <td class="count">{{ total() }} posts</td>
+              <td></td>
+            </tr>
+          }
+          @for (c of matching(); track c.id) {
+            <tr
+              [class.is-picked]="selected().has(c.id)"
+              [class.is-dragging]="dragging() === c.id"
+              (dragover)="dragOver(c.id, $event)"
+              (drop)="$event.preventDefault()"
+              (click)="openEdit(c)"
+            >
+              <td class="handle-cell" (click)="$event.stopPropagation()">
+                @if (canDrag()) {
+                  <span
+                    class="handle"
+                    draggable="true"
+                    title="Drag to reorder"
+                    aria-hidden="true"
+                    (dragstart)="dragStart(c.id, $event)"
+                    (dragend)="dragEnd()"
+                  ></span>
+                }
+              </td>
+              <td class="pick-cell" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + c.name"
+                  [checked]="selected().has(c.id)"
+                  (change)="pick(c.id, $any($event.target).checked)"
+                />
+              </td>
+              <td class="thumb-cell">
+                <span class="thumb">
+                  @if (c.image) {
+                    <img [src]="c.image" alt="" loading="lazy" />
+                  }
+                </span>
+              </td>
+              <td class="name-cell"><strong>{{ c.name }}</strong></td>
+              <td class="slug-cell" [title]="'/' + c.slug">/{{ c.slug }}</td>
+              <td class="count">{{ c.posts }} {{ c.posts === 1 ? 'post' : 'posts' }}</td>
+              <td class="end-cell" (click)="$event.stopPropagation()">
+                <div class="row-actions">
+                  <button type="button" class="btn btn--small" (click)="openEdit(c)">Edit</button>
+                  <div class="menu-wrap">
+                    <button
+                      type="button"
+                      class="dots"
+                      aria-label="More actions"
+                      [attr.aria-expanded]="menuFor() === c.id"
+                      (click)="toggleMenu(c.id, $event)"
+                    >
+                      <app-icon name="dots" />
+                    </button>
+                    @if (menuFor() === c.id) {
+                      <div class="menu" role="menu" (click)="$event.stopPropagation()">
+                        @if (canDrag()) {
+                          <button type="button" role="menuitem" (click)="move(c.id, -1)">Move up</button>
+                          <button type="button" role="menuitem" (click)="move(c.id, 1)">Move down</button>
+                          <hr />
+                        }
+                        <button type="button" role="menuitem" class="danger" (click)="remove([c.id])">Delete</button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr class="all-row">
+              <td colspan="7"><p class="empty">{{ query() ? 'No categories match.' : 'No categories yet.' }}</p></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<!-- ---------- Create / Edit window ---------- -->
+@if (draft(); as d) {
+  <div class="overlay" (click)="closeForm()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cat-title" (click)="$event.stopPropagation()">
+      <header class="dialog-head">
+        <h2 class="dialog-title" id="cat-title">{{ d.id ? d.name || 'Edit category' : 'New category' }}</h2>
+        <button type="button" class="close" aria-label="Close" (click)="closeForm()"><app-icon name="close" /></button>
+      </header>
+
+      <div class="form">
+        <div class="fields">
+          <label>
+            <span class="label-row">
+              <span class="label">Category name</span>
+              <span class="hint">{{ maxName - d.name.length }}</span>
+            </span>
+            <input
+              class="input"
+              type="text"
+              placeholder="e.g. Politics, Legal Scholarship"
+              [attr.maxlength]="maxName"
+              [value]="d.name"
+              (input)="setName($any($event.target).value)"
+            />
+          </label>
+
+          <label>
+            <span class="label-row">
+              <span class="label">Description</span>
+              <span class="hint">{{ maxText - d.description.length }}</span>
+            </span>
+            <textarea
+              class="textarea"
+              rows="5"
+              placeholder="A note about the category, or examples of what it includes."
+              [attr.maxlength]="maxText"
+              [value]="d.description"
+              (input)="setDescription($any($event.target).value)"
+            ></textarea>
+          </label>
+
+          <label>
+            <span class="label">URL slug</span>
+            <span class="slug-field">
+              <span class="slug-prefix">/blog/categories/</span>
+              <input
+                class="input"
+                type="text"
+                placeholder="politics"
+                [value]="d.urlSlug"
+                (input)="setSlug($any($event.target).value)"
+              />
+            </span>
+          </label>
+        </div>
+
+        <div class="picture">
+          <span class="label">Category image</span>
+          <label class="drop" [class.has-image]="d.image">
+            @if (d.image) {
+              <img [src]="d.image" alt="" />
+            } @else {
+              <span class="drop-plus" aria-hidden="true">+</span>
+              <span class="hint">JPG, PNG or WebP · up to 5 MB</span>
+            }
+            <input #file type="file" accept="image/jpeg,image/png,image/webp" (change)="pickImage(file)" />
+          </label>
+          @if (d.image) {
+            <div class="picture-actions">
+              <button type="button" class="link" (click)="file.click()">Change</button>
+              <button type="button" class="link" (click)="removeImage()">Remove</button>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (formError()) {
+        <p class="error">{{ formError() }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="closeForm()">Cancel</button>
+        <button type="button" class="btn btn--yellow" [disabled]="busy() || !d.name.trim()" (click)="save()">
+          {{ busy() ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

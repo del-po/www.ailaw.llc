@@ -12,6 +12,8 @@
 //   node scripts/import-wix-blog.js --overwrite   also replace posts already imported
 //   node scripts/import-wix-blog.js --drafts      the unpublished Wix drafts instead, saved
 //                                                  as drafts (add --dry-run / --overwrite as above)
+//   node scripts/import-wix-blog.js --categories  the Wix categories' descriptions, pictures and
+//                                                  order into Blog → Categories (matched by name)
 //
 // Needs (scripts/.env-wix, or the same names as environment variables):
 //   WIX_API_KEY   Wix API key with Wix Blog read permission
@@ -28,6 +30,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DRY_RUN = process.argv.includes('--dry-run');
 const OVERWRITE = process.argv.includes('--overwrite');
 const DRAFTS = process.argv.includes('--drafts');
+const CATEGORIES = process.argv.includes('--categories');
 
 // Settings for every imported post
 const AUTHOR = 'AI Law Editorial Team';
@@ -304,6 +307,45 @@ async function makeSlug(post) {
     used.add(slug);
     return { slug, exists: snap.exists };
   }
+}
+
+// ---------- Categories (--categories) ----------
+
+if (CATEGORIES) {
+  const { colAt, now } = await import('../shared/app.js');
+  console.log('Reading the Wix categories…');
+  const wixCats = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await wix(`/blog/v3/categories?paging.limit=100&paging.offset=${offset}`);
+    wixCats.push(...(page.categories || []));
+    if ((page.categories || []).length < 100) break;
+  }
+  const mine = colAt('BlogCategories');
+  const existing = (await mine.get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  let n = 0;
+  for (const [i, c] of wixCats.entries()) {
+    const name = String(c.label || c.title || '').trim();
+    if (!name) continue;
+    const found = existing.find((x) => String(x.name || '').toLowerCase() === name.toLowerCase());
+    const ref = found ? mine.doc(found.id) : mine.doc();
+    const cover = c.coverMedia?.image || c.coverImage || c.coverMedia?.wixMedia?.image;
+    const path = cover ? await copyPicture(wixImageUrl(cover), `Company/Website/BlogCategories/${ref.id}/image-${Date.now().toString(36)}`) : '';
+    const record = {
+      name,
+      slug: slugify(latin(decode(c.slug || name))).slice(0, 80) || 'category-' + (i + 1),
+      description: String(c.description || '').slice(0, 500),
+      order: Number(c.displayPosition ?? i) + 1,
+      updatedAt: now(),
+      ...(found ? {} : { createdAt: now() }),
+      ...(path && !DRY_RUN ? { image: path, imageUrl: await publicUrl(path) } : found ? {} : { image: '', imageUrl: '' }),
+    };
+    if (DRY_RUN) console.log('  ready:', name, path ? '(+ picture)' : '');
+    else await ref.set(record, { merge: true });
+    n++;
+    console.log(`  ${found ? 'updated' : 'added'}: ${name}${path ? ' + picture' : ''}`);
+  }
+  console.log(`\nDone: ${n} categories${DRY_RUN ? ' ready (dry run, nothing saved)' : ' saved'}.`);
+  process.exit(0);
 }
 
 // ---------- Import ----------

@@ -110,6 +110,27 @@ export interface BlogCommentRow {
 // Approve (published), Move to trash, Restore, Keep (clear its reports)
 export type CommentMove = 'published' | 'trashed' | 'restore' | 'keep';
 
+// Blog → Categories: one category and how many posts it has (Trash not counted)
+export interface BlogCategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  image: string; // picture link or ''
+  posts: number;
+  updatedAt: string;
+}
+
+// Create (no id) or edit; image: a new picture, removeImage: take it off
+export interface BlogCategoryInput {
+  id?: string;
+  name: string;
+  description: string;
+  urlSlug: string;
+  image?: Upload;
+  removeImage?: boolean;
+}
+
 // View report: totals and the last 30 days' views
 export interface BlogPostReport {
   slug: string;

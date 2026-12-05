@@ -12,6 +12,8 @@
 // Comments (comments.js): website blog:comments, blog:comment,
 //                   blog:comment:report; admin blog:comments:list, :move,
 //                   :purge, :reply, :settings
+// Categories (categories.js): website blog:categories; admin
+//                   blog:categories:list, :save, :delete, :order
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
 // featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
 // lists don't look it up every time), status draft/scheduled/published/
@@ -47,6 +49,7 @@ import {
   reportComment,
   saveCommentSettings,
 } from './comments.js';
+import { adminCategories, deleteCategories, orderCategories, publicCategories, saveCategory } from './categories.js';
 import { docs } from '../shared/records.js';
 
 // What the editor can save; 'trashed' is set only by Move to trash
@@ -391,6 +394,7 @@ export default {
       getPost: { public: true, run: (_, data) => post(data.slug) },
       'blog:view': { public: true, run: (_, data) => countView(data) },
       // Comments: anyone reads them; a client login writes and reports
+      'blog:categories': { public: true, run: () => publicCategories() },
       'blog:comments': { public: true, run: (_, data) => postComments(data, isLive) },
       'blog:comment': (caller, data) => addComment(caller, data, isLive),
       'blog:comment:report': (caller, data) => reportComment(caller, data),
@@ -403,6 +407,10 @@ export default {
       'blog:preview': (caller, data) => ({ html: toHtml(String(data.body || '').slice(0, 200000)) }),
       'blog:posts:list': () => adminPosts(),
       'blog:comments:list': () => adminComments(),
+      'blog:categories:list': () => adminCategories(),
+      'blog:categories:save': (caller, data) => saveCategory(data),
+      'blog:categories:delete': (caller, data) => deleteCategories(data),
+      'blog:categories:order': (caller, data) => orderCategories(data),
       'blog:comments:move': (caller, data) => moveComments(data),
       'blog:comments:purge': (caller, data) => purgeComments(data),
       'blog:comments:reply': (caller, data) => replyAsAdmin(caller, data),
