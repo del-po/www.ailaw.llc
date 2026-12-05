@@ -759,8 +759,7 @@ async function purgeClient(data) {
   if (r.folder && !String(r.folder).startsWith('drive:')) await removeFolder(r.folder);
 
   // Their 1% declarations record with its months
-  const declarations = await db
-    .collection('ServiceTools/SmallBusinessDeclarations/Clients')
+  const declarations = await colAt('ServiceTools/SmallBusinessDeclarations/Clients')
     .where('clientId', '==', r.id)
     .get();
   for (const d of declarations.docs) await db.recursiveDelete(d.ref);

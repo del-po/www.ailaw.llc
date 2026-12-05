@@ -204,8 +204,7 @@ const words = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
 async function auditLog(data = {}) {
   const p = period(data);
   const limit = Math.min(Math.max(Number(data.limit) || 200, 1), 500);
-  const snap = await db
-    .collection('AuditLog')
+  const snap = await colAt('AuditLog')
     .where('time', '>=', p.from)
     .where('time', '<=', p.to)
     .orderBy('time', 'desc')
@@ -227,8 +226,7 @@ async function auditLog(data = {}) {
 async function errorLog(data = {}) {
   const p = period(data);
   const limit = Math.min(Math.max(Number(data.limit) || 200, 1), 500);
-  const snap = await db
-    .collection('Logs')
+  const snap = await colAt('Logs')
     .where('time', '>=', p.from)
     .where('time', '<=', p.to)
     .orderBy('time', 'desc')

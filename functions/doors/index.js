@@ -203,7 +203,7 @@ export const auctionClock = onSchedule(
 // the client's orders whose steps wait for it tick (core/events.js)
 export const declarationsMonthChanged = onDocumentWritten(
   {
-    document: 'ServiceTools/SmallBusinessDeclarations/Clients/{key}/Months/{month}',
+    document: 'Services/declarations/Tools/SmallBusinessDeclarations/Clients/{key}/Months/{month}',
     database: 'ailaw',
     region: 'europe-west1',
     secrets: Object.values(SECRETS),
