@@ -42,8 +42,8 @@
           </figure>
         }
 
-        <!-- Content is HTML built and escaped by the Blog API -->
-        <div class="content" [innerHTML]="article.content"></div>
+        <!-- Content is HTML cleaned by the Blog API (shared/rich-html.js) -->
+        <div class="content" [innerHTML]="content()"></div>
 
         <footer class="foot">
           @if (article.tags.length) {

@@ -1,6 +1,6 @@
 import { Component, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
-import { Meta, Title } from '@angular/platform-browser';
+import { DomSanitizer, Meta, SafeHtml, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -24,6 +24,7 @@ export class BlogPostPage {
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly slug = toSignal(this.route.paramMap.pipe(map((p) => p.get('slug') ?? '')), {
@@ -34,6 +35,13 @@ export class BlogPostPage {
     params: () => this.slug(),
     stream: ({ params }) => this.blog.getPost(params),
   });
+
+  // The article's HTML is cleaned by the Blog API (shared/rich-html.js), which
+  // keeps only what the post editor makes, colours, alignment and video
+  // players included — Angular's own filter would drop those
+  protected readonly content = computed<SafeHtml>(() =>
+    this.sanitizer.bypassSecurityTrustHtml(this.post.value()?.content ?? ''),
+  );
 
   // ---------- Sharing ----------
 

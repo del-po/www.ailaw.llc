@@ -226,6 +226,8 @@ export interface AdminPost {
   cover: string; // picture link or ''
   publishedAt: string;
   updatedAt: string;
+  // 'html' from the editor; older posts 'markdown' (body comes as HTML either way)
+  format?: 'html' | 'markdown';
 }
 
 // ---------- Dashboard (admin:dashboard) ----------

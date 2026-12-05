@@ -17,6 +17,7 @@ import {
   CommentMove,
   BlogPostRow,
   PostMove,
+  PostStatus,
   PostMoveResult,
   AdminServiceRow,
   AiMistake,
@@ -465,9 +466,10 @@ export class AdminService {
   }
 
   // publishAt: for a scheduled post, "yyyy-MM-ddTHH:mm" in Tbilisi time
+  // format 'html': the editor's body; coverPath: a cover it uploaded
   savePost(
-    post: Partial<AdminPost> & { tags: string; publishAt?: string },
-  ): Promise<{ slug: string }> {
+    post: Partial<AdminPost> & { tags: string; publishAt?: string; coverPath?: string; removeCover?: boolean },
+  ): Promise<{ slug: string; status: PostStatus }> {
     return this.call('blog:save', post);
   }
 
@@ -476,8 +478,8 @@ export class AdminService {
   }
 
   // The body as the site will show it
-  previewPost(body: string): Promise<{ html: string }> {
-    return this.call('blog:preview', { body });
+  previewPost(body: string, format: 'html' | 'markdown' = 'markdown'): Promise<{ html: string }> {
+    return this.call('blog:preview', { body, format });
   }
 
   deletePost(slug: string): Promise<unknown> {

@@ -168,6 +168,56 @@
       border: 1px solid var(--card-border);
       vertical-align: top;
     }
+
+    // From the post editor: pictures, videos, YouTube players, quotes, code
+    img,
+    video {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    div[data-youtube-video] iframe,
+    iframe {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border: 0;
+    }
+
+    blockquote {
+      padding: 4px 0 4px 18px;
+      border-left: 4px solid rgb(var(--yellow));
+      font-style: italic;
+    }
+
+    code {
+      padding: 1px 5px;
+      background: var(--card-bg);
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+    }
+
+    pre {
+      padding: 14px 16px;
+      overflow-x: auto;
+      background: rgb(var(--black));
+      color: #f4f4f2;
+
+      code {
+        padding: 0;
+        background: none;
+        color: inherit;
+      }
+    }
+
+    mark {
+      padding: 0 2px;
+      color: inherit;
+    }
   }
 }
 

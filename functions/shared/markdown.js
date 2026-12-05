@@ -3,7 +3,7 @@
 // Raw HTML is shown as text; "#" headings become <h2> (the page owns <h1>)
 // and get an id from their text, so a page can link to its sections;
 // links go to http(s) (a new tab), mailto:/tel:, or a page of this site
-// ("/terms"); anything else stays plain text; pictures are left out.
+// ("/terms"); anything else stays plain text; pictures only from https.
 // ==========================================================
 
 import { Marked } from 'marked';
@@ -37,7 +37,11 @@ const marked = new Marked({
       }
       return text;
     },
-    image: ({ text }) => escapeHtml(text),
+    // Pictures from https addresses (e.g. the blog's own, in Storage)
+    image: ({ href, text }) =>
+      /^https:\/\//i.test(String(href || ''))
+        ? `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" loading="lazy" />`
+        : escapeHtml(text),
   },
 });
 

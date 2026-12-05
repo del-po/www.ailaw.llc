@@ -413,11 +413,11 @@ export const routes: Routes = [
       ...recordRoutes('lawyers'),
       // ---------- Blog: its sidebar submenu, one folder per item ----------
       { path: 'blog', redirectTo: 'blog/posts', pathMatch: 'full' },
-      // The writing editor: ?post=<slug> opens a post, ?new=1 a new one
+      // The post editor: ?post=<slug> opens a post, ?new=1 starts one
       {
         path: 'blog/write',
         loadComponent: () =>
-          import('./pages/profile-page/admin-profile/blog/blog').then((m) => m.AdminBlogPage),
+          import('./pages/profile-page/admin-profile/blog/editor/editor').then((m) => m.AdminBlogEditorPage),
       },
       {
         path: 'blog/posts',

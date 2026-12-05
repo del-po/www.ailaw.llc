@@ -1,0 +1,838 @@
+@use 'mixins' as *;
+@use 'admin-panel' as *;
+
+@include panel-page;
+
+// ==========================================================
+// The post editor: top bar, rail, side panel (Add / Settings), and the
+// sheet (toolbar, title, text). The text styles (.prose) are the editor's
+// own markup, so they reach inside it with ::ng-deep.
+// ==========================================================
+
+:host {
+  gap: 16px;
+}
+
+.hidden {
+  display: none;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.btn--small {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+// ---------- Top bar ----------
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-gap {
+  flex: 1;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-muted);
+  }
+}
+
+.back-arrow {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  transform: scaleX(-1);
+}
+
+.status {
+  padding: 0 8px;
+  border: 1px solid var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+
+.status--published {
+  border-color: rgb(var(--yellow));
+  background: rgb(var(--yellow));
+}
+
+.status--scheduled {
+  border-style: dashed;
+}
+
+.unsaved {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.history {
+  display: flex;
+  gap: 2px;
+}
+
+.publish {
+  position: relative;
+  display: flex;
+  gap: 1px;
+}
+
+.publish-caret {
+  padding: 0 12px;
+}
+
+.caret {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px 0;
+  border: 1px solid rgb(var(--black));
+  border-top: 3px solid rgb(var(--yellow));
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
+
+  button {
+    padding: 9px 16px;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(var(--yellow) / 0.25);
+    }
+
+    &.danger {
+      color: #c0392b;
+    }
+  }
+
+  hr {
+    margin: 6px 12px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+// ---------- Workspace: rail, panel, sheet ----------
+
+.workspace {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+
+  &.has-panel {
+    grid-template-columns: 72px 320px minmax(0, 1fr);
+  }
+
+  @include below(tablet-wide) {
+    &.has-panel {
+      grid-template-columns: 72px minmax(0, 1fr);
+
+      .sheet {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
+
+.rail {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: 1px solid transparent;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+
+  app-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  &:hover {
+    border-color: var(--card-border);
+  }
+
+  &.is-on {
+    border-color: rgb(var(--black));
+    background: rgb(var(--yellow));
+  }
+}
+
+.panel {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--card-border);
+  border-top: 4px solid rgb(var(--yellow));
+  background: #fff;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 800;
+  }
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background: rgb(var(--yellow));
+  }
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+
+  button {
+    position: relative;
+    flex: 1;
+    padding: 10px 6px 12px;
+    border: 0;
+    background: none;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+
+    &.is-on {
+      color: var(--text);
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 3px;
+        background: rgb(var(--yellow));
+      }
+    }
+  }
+
+  .count {
+    margin-left: 4px;
+    padding: 0 5px;
+    background: rgb(var(--black) / 0.08);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.plain {
+  font-size: 14px;
+}
+
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 2px dashed var(--card-border);
+  background: #fafaf8;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgb(var(--yellow));
+  }
+
+  &.has-image {
+    border-style: solid;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+}
+
+.plus {
+  font-family: var(--font-display);
+  font-size: 36px;
+  color: var(--text-muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+
+  input {
+    width: 15px;
+    height: 15px;
+    accent-color: rgb(var(--black));
+  }
+}
+
+.tag-add {
+  display: flex;
+  gap: 6px;
+}
+
+.tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.add-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.add-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 6px;
+  border: 1px solid var(--card-border);
+  background: #fff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgb(var(--black));
+    background: rgb(var(--yellow) / 0.3);
+  }
+}
+
+.add-mark {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.panel > .hint {
+  padding: 0 16px 16px;
+}
+
+// ---------- The sheet ----------
+
+.sheet {
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  background: #fff;
+
+  &.is-loading .page {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--line);
+}
+
+.tool-select {
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover,
+  &:focus {
+    border-color: var(--card-border);
+    outline: none;
+  }
+}
+
+.tool-select--size {
+  width: 64px;
+}
+
+.tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: none;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--card-border);
+  }
+
+  &.is-on {
+    border-color: rgb(var(--black));
+    background: rgb(var(--yellow));
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+}
+
+.tool--b {
+  font-weight: 900;
+}
+
+.tool--i {
+  font-style: italic;
+  font-family: Georgia, serif;
+}
+
+.tool--u {
+  text-decoration: underline;
+}
+
+.tool--s {
+  text-decoration: line-through;
+}
+
+.tool--mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+// Colour pickers: the letter shows the colour; the picker sits on top, invisible
+.tool--color {
+  span {
+    font-weight: 800;
+    line-height: 1;
+    border-bottom: 3px solid currentColor;
+  }
+
+  .hl {
+    padding: 0 3px;
+    border-bottom: 0;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.uploads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fafaf8;
+}
+
+.upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 40px;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.bar {
+  height: 6px;
+  background: rgb(var(--black) / 0.08);
+
+  span {
+    display: block;
+    height: 100%;
+    background: rgb(var(--yellow));
+    transition: width 0.2s;
+  }
+}
+
+.page {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 36px 24px 80px;
+}
+
+.title {
+  width: 100%;
+  min-height: 1.2em;
+  margin-bottom: 18px;
+  padding: 0;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  background: none;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--text);
+
+  &::placeholder {
+    color: rgb(var(--black) / 0.3);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.loading {
+  padding: 0 24px 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+// ---------- The text (the editor's own markup, and the preview) ----------
+
+:host ::ng-deep .prose {
+  min-height: 50vh;
+  font-size: 18px;
+  line-height: 1.7;
+  color: var(--text);
+  outline: none;
+  overflow-wrap: anywhere;
+
+  > * + * {
+    margin-top: 0.9em;
+  }
+
+  h2 {
+    margin-top: 1.4em;
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  h3 {
+    margin-top: 1.3em;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  h4 {
+    margin-top: 1.2em;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--yellow));
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  blockquote {
+    padding: 4px 0 4px 18px;
+    border-left: 4px solid rgb(var(--yellow));
+    font-style: italic;
+  }
+
+  code {
+    padding: 1px 5px;
+    background: rgb(var(--black) / 0.06);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+
+  pre {
+    padding: 14px 16px;
+    overflow-x: auto;
+    background: rgb(var(--black));
+    color: #f4f4f2;
+
+    code {
+      padding: 0;
+      background: none;
+      color: inherit;
+    }
+  }
+
+  ul,
+  ol {
+    padding-left: 1.4em;
+  }
+
+  li + li {
+    margin-top: 0.3em;
+  }
+
+  hr {
+    margin: 2em 0;
+    border: 0;
+    border-top: 2px solid rgb(var(--black));
+  }
+
+  img,
+  video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  // A picture, video or player picked in the editor
+  img.ProseMirror-selectednode,
+  video.ProseMirror-selectednode,
+  div[data-youtube-video].ProseMirror-selectednode {
+    outline: 3px solid rgb(var(--yellow));
+  }
+
+  div[data-youtube-video] iframe {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  mark {
+    padding: 0 2px;
+    color: inherit;
+  }
+
+  // The empty editor's hint
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: rgb(var(--black) / 0.35);
+    pointer-events: none;
+  }
+}
+
+// ---------- Dialogs ----------
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 24px;
+  border-top: 4px solid rgb(var(--yellow));
+  background: #fff;
+  color: rgb(var(--black));
+}
+
+.dialog--preview {
+  width: min(860px, 100%);
+  padding: 0;
+
+  .panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+.dialog-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+
+.preview-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.preview-deck {
+  font-size: 18px;
+  color: var(--text-muted);
+}
+
+.preview-cover {
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+}

@@ -1,12 +1,25 @@
 rules_version = '2';
 
 // Storage: clients' documents, lawyers' files, agreements. Nothing is read
-// or written from the browser; downloads go through the doors. Public
-// pictures (blog covers) use download-token links, which these rules allow.
+// or written from the browser, except the blog editor's uploads (below);
+// downloads go through the doors. Public pictures (blog covers, a post's
+// pictures and videos) use download-token links, which these rules allow.
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {
       allow read, write: if false;
+    }
+
+    // The blog editor: an admin login (the admins tenant) uploads a post's
+    // pictures and videos here (and reads one back for its link); the
+    // website shows them by their links
+    match /Company/Website/BlogMedia/{file} {
+      allow get: if request.auth != null
+        && request.auth.token.firebase.tenant == 'admins-bv5lq';
+      allow create: if request.auth != null
+        && request.auth.token.firebase.tenant == 'admins-bv5lq'
+        && request.resource.size < 300 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|video/.*');
     }
   }
 }

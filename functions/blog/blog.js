@@ -18,7 +18,9 @@
 // Writers (writers.js): website blog:writers; admin blog:writers:list,
 //                   blog:writer:get, blog:writers:save, :remove
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
-// featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
+// featured, pinned, format ('html' from the editor; older posts, e.g. from
+// the Wix import, 'markdown' until they are saved in the editor), cover (a
+// Storage path) + coverUrl (its link, kept so
 // lists don't look it up every time), status draft/scheduled/published/
 // trashed, publishedAt; a trashed post keeps its status before
 // (statusBefore) and when it was trashed (trashedAt). A scheduled post
@@ -29,6 +31,7 @@
 import {
   ApiError,
   FieldValue,
+  bucket,
   cleanText,
   db,
   formatDate,
@@ -42,6 +45,7 @@ import {
 } from '../shared/app.js';
 import { blogFolder, join, publicUrl, removeFolder, savePicture } from '../shared/files.js';
 import { toHtml } from '../shared/markdown.js';
+import { cleanHtml, textOf } from '../shared/rich-html.js';
 import {
   addComment,
   adminComments,
@@ -54,7 +58,7 @@ import {
 } from './comments.js';
 import { adminWriter, adminWriters, publicWriters, removeWriter, saveWriter } from './writers.js';
 import { adminTags, deleteTags, saveTag } from './tags.js';
-import { adminCategories, deleteCategories, orderCategories, publicCategories, saveCategory } from './categories.js';
+import { adminCategories, deleteCategories, orderCategories, publicCategories, saveCategory, slugOf } from './categories.js';
 import { docs } from '../shared/records.js';
 
 // What the editor can save; 'trashed' is set only by Move to trash
@@ -82,8 +86,26 @@ async function inBatches(items, job, size = 25) {
   return out;
 }
 
+// A post's body as safe HTML: the editor's HTML, or older Markdown
+const bodyHtml = (p) => (p.format === 'html' ? cleanHtml(p.body) : toHtml(String(p.body || '')));
+
+// Pictures and videos the editor uploaded (Storage: BlogMedia), from a body
+const MEDIA = 'Company/Website/BlogMedia/';
+function mediaIn(body) {
+  const found = new Set();
+  for (const m of String(body || '').matchAll(/\/o\/(Company%2FWebsite%2FBlogMedia%2F[^?"'\s)]+)/g)) {
+    try {
+      const path = decodeURIComponent(m[1]);
+      if (path.startsWith(MEDIA) && !path.includes('..')) found.add(path);
+    } catch {
+      // A broken address: nothing to remove
+    }
+  }
+  return [...found];
+}
+
 async function toPost(p, withContent) {
-  const text = String(p.body || '');
+  const text = p.format === 'html' ? textOf(p.body) : String(p.body || '').replace(/[#*_>`[\]()-]/g, ' ');
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const post = {
     slug: p.id,
@@ -96,9 +118,9 @@ async function toPost(p, withContent) {
     featured: p.featured === true,
     tags: p.tags || [],
     readTimeMinutes: Math.max(1, Math.ceil(words / 210)),
-    searchText: text.replace(/[#*_>`[\]()-]/g, ' ').replace(/\s+/g, ' ').slice(0, 5000),
+    searchText: text.replace(/\s+/g, ' ').slice(0, 5000),
   };
-  if (withContent) post.content = toHtml(text);
+  if (withContent) post.content = bodyHtml(p);
   return post;
 }
 
@@ -143,37 +165,63 @@ async function adminList() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+// A post keeps its address (slug) once it exists; a new one gets one from
+// its title (Georgian in Latin letters), with -2, -3… when it's taken
 async function save(data) {
-  const slug = slugify(data.slug || data.title);
-  if (!slug) throw new ApiError('INVALID_SLUG');
+  let slug = slugify(data.slug || '');
+  if (!slug) {
+    const base = slugOf(data.title) || 'post';
+    slug = base;
+    for (let i = 2; (await docAt('Blog/' + slug).get()).exists; i++) slug = `${base}-${i}`;
+  }
   const ref = docAt('Blog/' + slug);
-  const old = (await ref.get()).data() || {};
-  const status = STATUSES.includes(data.status) ? data.status : 'draft';
+  const snap = await ref.get();
+  // Editing a post that's no longer there (deleted for good meanwhile)
+  if (data.slug && !snap.exists) throw new ApiError('NOT_FOUND');
+  const old = snap.data() || {};
+  // Publish date of a published post: today or earlier, Tbilisi time
+  let publishedDate = null;
+  if (status0(data) === 'published' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(data.publishAt || ''))) {
+    const d = new Date(data.publishAt + ':00+04:00');
+    if (d <= new Date()) publishedDate = d;
+  }
+  const status = status0(data);
   // A scheduled post needs its time: "2026-12-05T09:00", Tbilisi time
   let scheduledAt = null;
   if (status === 'scheduled') {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(data.publishAt || ''))) throw new ApiError('PUBLISH_TIME_REQUIRED');
     scheduledAt = new Date(data.publishAt + ':00+04:00');
+    if (scheduledAt <= new Date()) throw new ApiError('Pick a time in the future.');
   }
   const record = {
     slug,
     title: cleanText(data.title, 200),
     deck: cleanText(data.deck, 500),
-    body: String(data.body || '').slice(0, 200000),
+    // The editor sends HTML (format 'html'); it is cleaned before it is kept
+    body: data.format === 'html' ? cleanHtml(String(data.body || '').slice(0, 400000)) : String(data.body || '').slice(0, 200000),
+    format: data.format === 'html' ? 'html' : 'markdown',
     author: cleanText(data.author || 'AI Law Editorial Team', 120),
-    category: cleanText(data.category || 'Insights', 80),
+    category: cleanText(data.category || '', 80),
     tags: (Array.isArray(data.tags) ? data.tags : String(data.tags || '').split(','))
       .map((t) => String(t).trim())
       .filter(Boolean),
     featured: data.featured === true,
-    cover: old.cover || '',
+    // A new cover the editor uploaded (BlogMedia), or none
+    cover:
+      typeof data.coverPath === 'string' && data.coverPath.startsWith(MEDIA) && !data.coverPath.includes('..')
+        ? data.coverPath
+        : data.removeCover
+          ? ''
+          : old.cover || '',
     status,
     publishedAt:
       status === 'scheduled'
         ? scheduledAt
         : status === 'published'
-          ? (old.status !== 'scheduled' && old.publishedAt) || now()
-          : old.publishedAt || null,
+          ? publishedDate || (old.status !== 'scheduled' && old.publishedAt) || now()
+          : old.status === 'scheduled'
+            ? null
+            : old.publishedAt || null,
     createdAt: old.createdAt || now(),
     updatedAt: now(),
   };
@@ -181,6 +229,8 @@ async function save(data) {
   await ref.set(record, { merge: true });
   return { slug, status };
 }
+
+const status0 = (data) => (STATUSES.includes(data.status) ? data.status : 'draft');
 
 // Everything the editor needs for one post
 async function adminGet(slug) {
@@ -191,7 +241,9 @@ async function adminGet(slug) {
     slug: snap.id,
     title: p.title || '',
     deck: p.deck || '',
-    body: p.body || '',
+    // Always HTML for the editor: older Markdown posts are turned into it
+    body: bodyHtml(p),
+    format: p.format === 'html' ? 'html' : 'markdown',
     author: p.author || '',
     category: p.category || '',
     tags: (p.tags || []).join(', '),
@@ -336,6 +388,10 @@ async function purge(data) {
       continue;
     }
     await removeFolder(blogFolder(slug)).catch(() => undefined);
+    // The pictures and videos added in the editor
+    const media = mediaIn(snap.data().body);
+    if (String(snap.data().cover || '').startsWith(MEDIA)) media.push(snap.data().cover);
+    await Promise.all(media.map((path) => bucket().file(path).delete().catch(() => undefined)));
     // Its comments go with it
     const notes = await colAt('BlogComments').where('slug', '==', slug).get();
     await Promise.all(notes.docs.map((d) => d.ref.delete()));
@@ -410,7 +466,9 @@ export default {
       'blog:get': (caller, data) => adminGet(data.slug),
       'blog:save': (caller, data) => save(data),
       'blog:cover': (caller, data) => saveCover(data),
-      'blog:preview': (caller, data) => ({ html: toHtml(String(data.body || '').slice(0, 200000)) }),
+      'blog:preview': (caller, data) => ({
+        html: bodyHtml({ format: data.format === 'html' ? 'html' : 'markdown', body: String(data.body || '').slice(0, 400000) }),
+      }),
       'blog:posts:list': () => adminPosts(),
       'blog:comments:list': () => adminComments(),
       'blog:categories:list': () => adminCategories(),

@@ -1,0 +1,350 @@
+<!-- ---------- Top bar ---------- -->
+<header class="topbar">
+  <button type="button" class="back" (click)="back()">
+    <span class="back-arrow" aria-hidden="true"><app-icon name="arrow-right" /></span>
+    Back
+  </button>
+  <span class="status" [class]="'status status--' + status()">{{ slug() ? statusLabel() : 'New post' }}</span>
+  @if (dirty()) {
+    <span class="unsaved">Unsaved changes</span>
+  }
+
+  <span class="topbar-gap"></span>
+
+  <div class="history">
+    <button type="button" class="tool" aria-label="Undo" title="Undo" [disabled]="!canUndo()" (click)="run('undo')">↶</button>
+    <button type="button" class="tool" aria-label="Redo" title="Redo" [disabled]="!canRedo()" (click)="run('redo')">↷</button>
+  </div>
+  <button type="button" class="btn btn--ghost" (click)="openPreview()">Preview</button>
+  <button type="button" class="btn btn--ghost" [disabled]="busy() || loading()" (click)="saveDraft()">
+    {{ status() === 'draft' || !slug() ? 'Save draft' : 'Save' }}
+  </button>
+
+  <div class="publish">
+    <button type="button" class="btn btn--yellow" [disabled]="busy() || loading()" (click)="publishNow()">
+      {{ busy() ? 'Saving…' : status() === 'published' ? 'Update' : 'Publish' }}
+    </button>
+    <button
+      type="button"
+      class="btn btn--yellow publish-caret"
+      aria-label="More publishing options"
+      [attr.aria-expanded]="publishMenu()"
+      [disabled]="busy() || loading()"
+      (click)="togglePublishMenu($event)"
+    >
+      <span class="caret" aria-hidden="true"></span>
+    </button>
+    @if (publishMenu()) {
+      <div class="menu" role="menu" (click)="$event.stopPropagation()">
+        @if (status() !== 'published') {
+          <button type="button" role="menuitem" (click)="publishNow()">Publish now</button>
+        }
+        <button type="button" role="menuitem" (click)="openSchedule()">
+          {{ status() === 'scheduled' ? 'Reschedule…' : status() === 'published' ? 'Schedule again…' : 'Schedule…' }}
+        </button>
+        @if (status() === 'published' || status() === 'scheduled') {
+          <hr />
+          <button type="button" role="menuitem" class="danger" (click)="revertToDraft()">Revert to draft</button>
+        }
+      </div>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }} <button type="button" class="link" (click)="error.set(null)">Dismiss</button></p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<div class="workspace" [class.has-panel]="panel()">
+  <!-- ---------- Rail ---------- -->
+  <nav class="rail" aria-label="Editor tools">
+    <button type="button" class="rail-btn" [class.is-on]="panel() === 'add'" (click)="panel.set(panel() === 'add' ? null : 'add')">
+      <app-icon name="plus" />
+      <span>Add</span>
+    </button>
+    <button
+      type="button"
+      class="rail-btn"
+      [class.is-on]="panel() === 'settings'"
+      (click)="panel.set(panel() === 'settings' ? null : 'settings')"
+    >
+      <app-icon name="settings" />
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <!-- ---------- Add panel ---------- -->
+  @if (panel() === 'add') {
+    <aside class="panel" aria-label="Add to the post">
+      <header class="panel-head">
+        <h2>Add</h2>
+        <button type="button" class="close" aria-label="Close" (click)="panel.set(null)"><app-icon name="close" /></button>
+      </header>
+      <div class="add-grid">
+        <button type="button" class="add-item" (click)="imageInput.click()"><span class="add-mark">▣</span>Picture</button>
+        <button type="button" class="add-item" (click)="videoInput.click()"><span class="add-mark">▶</span>Video</button>
+        <button type="button" class="add-item" (click)="youtube()"><span class="add-mark">◉</span>YouTube</button>
+        <button type="button" class="add-item" (click)="run('divider')"><span class="add-mark">—</span>Divider</button>
+        <button type="button" class="add-item" (click)="run('quote')"><span class="add-mark">❝</span>Quote</button>
+        <button type="button" class="add-item" (click)="run('codeBlock')"><span class="add-mark">&lt;/&gt;</span>Code block</button>
+      </div>
+      <p class="hint">Pictures and videos go where the cursor is. You can also drop or paste them into the text.</p>
+    </aside>
+  }
+
+  <!-- ---------- Settings panel ---------- -->
+  @if (panel() === 'settings') {
+    <aside class="panel" aria-label="Post settings">
+      <header class="panel-head">
+        <h2>Post settings</h2>
+        <button type="button" class="close" aria-label="Close" (click)="panel.set(null)"><app-icon name="close" /></button>
+      </header>
+      <nav class="panel-tabs">
+        <button type="button" [class.is-on]="tab() === 'general'" (click)="tab.set('general')">General</button>
+        <button type="button" [class.is-on]="tab() === 'categories'" (click)="tab.set('categories')">
+          Categories <span class="count">{{ category() ? 1 : 0 }}</span>
+        </button>
+        <button type="button" [class.is-on]="tab() === 'tags'" (click)="tab.set('tags')">
+          Tags <span class="count">{{ tags().length }}</span>
+        </button>
+      </nav>
+
+      @switch (tab()) {
+        @case ('general') {
+          <div class="panel-body">
+            <div class="setting">
+              <span class="label">Cover image</span>
+              <label class="cover" [class.has-image]="cover()">
+                @if (cover()) {
+                  <img [src]="cover()" alt="" />
+                } @else {
+                  <span class="plus" aria-hidden="true">+</span>
+                }
+                <input #coverInput type="file" accept="image/jpeg,image/png,image/webp" (change)="pickCover(coverInput)" />
+              </label>
+              @if (cover()) {
+                <button type="button" class="link" (click)="dropCover()">Remove cover</button>
+              }
+            </div>
+
+            <div class="setting">
+              <span class="label">Publish date · Tbilisi time</span>
+              @if (status() === 'published') {
+                <input
+                  class="input"
+                  type="datetime-local"
+                  [value]="publishTime()"
+                  (change)="change(publishTime, $any($event.target).value)"
+                />
+                <span class="hint">Shown on the post. Saved with Save or Update.</span>
+              } @else if (status() === 'scheduled') {
+                <span class="plain">{{ format(publishedAt()) }}</span>
+                <button type="button" class="link" (click)="openSchedule()">Reschedule</button>
+              } @else {
+                <span class="plain">Publishes when you click Publish</span>
+              }
+            </div>
+
+            <label class="setting">
+              <span class="label">Writer</span>
+              <select class="select" [value]="author()" (change)="change(author, $any($event.target).value)">
+                @if (author() && !authorListed()) {
+                  <option [value]="author()">{{ author() }}</option>
+                }
+                @for (w of writers(); track w.id) {
+                  <option [value]="w.name" [selected]="w.name === author()">{{ w.name }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="setting">
+              <span class="label-row">
+                <span class="label">Excerpt</span>
+                <span class="hint">{{ excerpt().length }}/{{ maxExcerpt }}</span>
+              </span>
+              <textarea
+                class="textarea"
+                rows="4"
+                [attr.maxlength]="maxExcerpt"
+                placeholder="A short summary shown in the blog list and in search results."
+                [value]="excerpt()"
+                (input)="change(excerpt, $any($event.target).value)"
+              ></textarea>
+            </label>
+
+            <label class="check">
+              <input type="checkbox" [checked]="featured()" (change)="change(featured, $any($event.target).checked)" />
+              Featured post
+            </label>
+          </div>
+        }
+        @case ('categories') {
+          <div class="panel-body">
+            <label class="check">
+              <input type="radio" name="category" [checked]="!category()" (change)="change(category, '')" />
+              No category
+            </label>
+            @for (c of categories(); track c.id) {
+              <label class="check">
+                <input type="radio" name="category" [checked]="category() === c.name" (change)="change(category, c.name)" />
+                {{ c.name }}
+              </label>
+            } @empty {
+              <p class="hint">No categories yet. Create them in Blog → Categories.</p>
+            }
+          </div>
+        }
+        @case ('tags') {
+          <div class="panel-body">
+            <span class="tag-add">
+              <input
+                class="input"
+                type="search"
+                placeholder="Find or add a tag…"
+                aria-label="Find or add a tag"
+                [value]="tagQuery()"
+                (input)="tagQuery.set($any($event.target).value)"
+                (keydown.enter)="addTag()"
+              />
+              @if (canAddTag()) {
+                <button type="button" class="btn btn--small" (click)="addTag()">Add</button>
+              }
+            </span>
+            <div class="tag-list">
+              @for (t of tagChoices(); track t) {
+                <label class="check">
+                  <input type="checkbox" [checked]="tags().includes(t)" (change)="toggleTag(t, $any($event.target).checked)" />
+                  {{ t }}
+                </label>
+              } @empty {
+                <p class="hint">{{ tagQuery() ? 'Press Enter to add it.' : 'No tags yet.' }}</p>
+              }
+            </div>
+          </div>
+        }
+      }
+    </aside>
+  }
+
+  <!-- ---------- The sheet: toolbar, title, text ---------- -->
+  <section class="sheet" [class.is-loading]="loading()">
+    <div class="toolbar" role="toolbar" aria-label="Formatting">
+      <select class="tool-select" aria-label="Text style" [value]="currentStyle()" (change)="setStyle($any($event.target).value)">
+        @for (s of styles; track s.key) {
+          <option [value]="s.key" [selected]="currentStyle() === s.key">{{ s.label }}</option>
+        }
+      </select>
+      <select class="tool-select tool-select--size" aria-label="Text size" (change)="setSize($any($event.target).value)">
+        <option value="" [selected]="!currentSize()">Size</option>
+        @for (s of sizes; track s) {
+          <option [value]="s" [selected]="currentSize() === s">{{ s.replace('px', '') }}</option>
+        }
+      </select>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="tool tool--b" title="Bold" aria-label="Bold" [class.is-on]="is('bold')" (click)="run('bold')">B</button>
+      <button type="button" class="tool tool--i" title="Italic" aria-label="Italic" [class.is-on]="is('italic')" (click)="run('italic')">I</button>
+      <button type="button" class="tool tool--u" title="Underline" aria-label="Underline" [class.is-on]="is('underline')" (click)="run('underline')">U</button>
+      <button type="button" class="tool tool--s" title="Strikethrough" aria-label="Strikethrough" [class.is-on]="is('strike')" (click)="run('strike')">S</button>
+      <label class="tool tool--color" title="Text colour">
+        <span aria-hidden="true" [style.border-bottom-color]="currentColor('textStyle')">A</span>
+        <input type="color" aria-label="Text colour" [value]="currentColor('textStyle')" (input)="setColor($any($event.target).value)" />
+      </label>
+      <label class="tool tool--color" title="Highlight" [class.is-on]="is('highlight')">
+        <span aria-hidden="true" class="hl" [style.background]="currentColor('highlight')">A</span>
+        <input type="color" aria-label="Highlight colour" [value]="currentColor('highlight')" (input)="setHighlight($any($event.target).value)" />
+      </label>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="tool" title="Link" aria-label="Link" [class.is-on]="is('link')" (click)="link()">🔗︎</button>
+      <button type="button" class="tool" title="Quote" aria-label="Quote" [class.is-on]="is('blockquote')" (click)="run('quote')">❝</button>
+      <button type="button" class="tool tool--mono" title="Code" aria-label="Code" [class.is-on]="is('code')" (click)="run('code')">&lt;/&gt;</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="tool" title="Numbered list" aria-label="Numbered list" [class.is-on]="is('orderedList')" (click)="run('numbers')">1.</button>
+      <button type="button" class="tool" title="Bulleted list" aria-label="Bulleted list" [class.is-on]="is('bulletList')" (click)="run('bullets')">•</button>
+      <button type="button" class="tool" title="Indent (in a list)" aria-label="Indent" (click)="run('indent')">⇥</button>
+      <button type="button" class="tool" title="Outdent (in a list)" aria-label="Outdent" (click)="run('outdent')">⇤</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="tool" title="Align left" aria-label="Align left" [class.is-on]="is('paragraph', { textAlign: 'left' })" (click)="align('left')">⯇</button>
+      <button type="button" class="tool" title="Centre" aria-label="Centre" [class.is-on]="is('paragraph', { textAlign: 'center' })" (click)="align('center')">≡</button>
+      <button type="button" class="tool" title="Align right" aria-label="Align right" [class.is-on]="is('paragraph', { textAlign: 'right' })" (click)="align('right')">⯈</button>
+      <button type="button" class="tool" title="Justify" aria-label="Justify" [class.is-on]="is('paragraph', { textAlign: 'justify' })" (click)="align('justify')">☰</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="tool" title="Picture" aria-label="Add a picture" (click)="imageInput.click()">▣</button>
+      <button type="button" class="tool" title="Video" aria-label="Add a video" (click)="videoInput.click()">▶</button>
+      <button type="button" class="tool" title="Clear formatting" aria-label="Clear formatting" (click)="run('clear')">⌫</button>
+    </div>
+
+    @if (uploads().length) {
+      <div class="uploads" aria-live="polite">
+        @for (u of uploads(); track $index) {
+          <div class="upload">
+            <span>{{ u.name }}</span>
+            <span class="bar"><span [style.width.%]="u.share * 100"></span></span>
+            <span class="hint">{{ (u.share * 100).toFixed(0) }}%</span>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="page">
+      <textarea
+        class="title"
+        rows="1"
+        placeholder="Add title"
+        aria-label="Title"
+        maxlength="200"
+        [value]="title()"
+        (input)="change(title, $any($event.target).value)"
+      ></textarea>
+      <div #content class="content"></div>
+    </div>
+    @if (loading()) {
+      <p class="loading">Loading the post…</p>
+    }
+  </section>
+</div>
+
+<input #imageInput class="hidden" type="file" accept="image/*" multiple (change)="pickFiles(imageInput)" />
+<input #videoInput class="hidden" type="file" accept="video/*" (change)="pickFiles(videoInput)" />
+
+<!-- ---------- Schedule ---------- -->
+@if (scheduling()) {
+  <div class="overlay" (click)="scheduling.set(false)">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-title" (click)="$event.stopPropagation()">
+      <h2 class="dialog-title" id="schedule-title">Schedule post</h2>
+      <label>
+        <span class="label">Publish at · Tbilisi time</span>
+        <input #when class="input" type="datetime-local" [value]="scheduleTime()" />
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="scheduling.set(false)">Cancel</button>
+        <button type="button" class="btn btn--yellow" (click)="confirmSchedule(when.value)">Schedule</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ---------- Preview ---------- -->
+@if (preview() !== null) {
+  <div class="overlay" (click)="preview.set(null)">
+    <div class="dialog dialog--preview" role="dialog" aria-modal="true" aria-label="Preview" (click)="$event.stopPropagation()">
+      <header class="panel-head">
+        <span class="label">Preview</span>
+        <button type="button" class="close" aria-label="Close" (click)="preview.set(null)"><app-icon name="close" /></button>
+      </header>
+      <article class="preview">
+        <h1 class="preview-title">{{ title() || 'Untitled' }}</h1>
+        @if (excerpt()) {
+          <p class="preview-deck">{{ excerpt() }}</p>
+        }
+        <p class="hint">{{ author() }}</p>
+        @if (cover()) {
+          <img class="preview-cover" [src]="cover()" alt="" />
+        }
+        <div class="prose" [innerHTML]="preview()"></div>
+      </article>
+    </div>
+  </div>
+}
