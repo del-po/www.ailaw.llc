@@ -1,0 +1,1 @@
+import{c as L}from"./chunk-CP4kCecx.js";L(`firebase`,`13.4.0`,`app`);
