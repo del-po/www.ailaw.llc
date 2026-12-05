@@ -29,7 +29,7 @@ const KA = {
   ო: 'o', პ: 'p', ჟ: 'zh', რ: 'r', ს: 's', ტ: 't', უ: 'u', ფ: 'p', ქ: 'k', ღ: 'gh', ყ: 'q', შ: 'sh',
   ჩ: 'ch', ც: 'ts', ძ: 'dz', წ: 'ts', ჭ: 'ch', ხ: 'kh', ჯ: 'j', ჰ: 'h',
 };
-const slugOf = (text) => slugify([...String(text)].map((c) => KA[c] ?? c).join('')).slice(0, 80);
+export const slugOf = (text) => slugify([...String(text)].map((c) => KA[c] ?? c).join('')).slice(0, 80);
 
 // Posts per category name, Trash not counted
 async function postCounts() {

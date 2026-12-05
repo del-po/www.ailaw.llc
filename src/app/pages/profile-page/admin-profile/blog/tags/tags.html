@@ -1,0 +1,165 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Blog</p>
+    <h1 class="p-title">
+      Tags
+      @if (tags()?.length) {
+        <span class="title-count">{{ tags()!.length }}</span>
+      }
+    </h1>
+    <p class="p-lead">Create and manage tags to help readers discover related content in your blog.</p>
+  </div>
+  <div class="p-actions">
+    <button type="button" class="btn btn--yellow" (click)="openNew()">+ Create tag</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<section class="card">
+  <div class="tools">
+    @if (picked().length) {
+      <div class="bulk" role="toolbar" aria-label="Actions for the selected tags">
+        <span class="bulk-count">{{ picked().length }} selected</span>
+        <button type="button" class="tab tab--danger" [disabled]="busy()" (click)="removePicked()">Delete</button>
+        <button type="button" class="link" [disabled]="busy()" (click)="pickAll(false)">Clear selection</button>
+      </div>
+    } @else {
+      <span></span>
+    }
+    <input
+      class="input search"
+      type="search"
+      placeholder="Search…"
+      aria-label="Search tags"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+    />
+  </div>
+
+  @if (tags() === null) {
+    <p class="empty">Loading tags…</p>
+  } @else if (!matching().length) {
+    <p class="empty">{{ query() ? 'No tags match.' : 'No tags yet.' }}</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table tag-table">
+        <thead>
+          <tr>
+            <th class="pick-cell">
+              <input
+                type="checkbox"
+                aria-label="Select all"
+                [checked]="allPicked()"
+                [indeterminate]="picked().length > 0 && !allPicked()"
+                (change)="pickAll($any($event.target).checked)"
+              />
+            </th>
+            <th>Tag name</th>
+            <th>URL slug</th>
+            <th>Posts</th>
+            <th class="end-cell"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of visible(); track t.id) {
+            <tr [class.is-picked]="selected().has(t.id)" (click)="openEdit(t)">
+              <td class="pick-cell" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + t.name"
+                  [checked]="selected().has(t.id)"
+                  (change)="pick(t.id, $any($event.target).checked)"
+                />
+              </td>
+              <td class="name-cell"><strong>{{ t.name }}</strong></td>
+              <td class="slug-cell" [title]="'/' + t.slug">/{{ t.slug }}</td>
+              <td class="count">{{ t.posts }} {{ t.posts === 1 ? 'post' : 'posts' }}</td>
+              <td class="end-cell" (click)="$event.stopPropagation()">
+                <div class="row-actions">
+                  <button type="button" class="btn btn--small" (click)="openEdit(t)">Edit</button>
+                  <div class="menu-wrap">
+                    <button
+                      type="button"
+                      class="dots"
+                      aria-label="More actions"
+                      [attr.aria-expanded]="menuFor() === t.id"
+                      (click)="toggleMenu(t.id, $event)"
+                    >
+                      <app-icon name="dots" />
+                    </button>
+                    @if (menuFor() === t.id) {
+                      <div class="menu" role="menu" (click)="$event.stopPropagation()">
+                        <button type="button" role="menuitem" class="danger" (click)="remove([t.id])">Delete</button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (matching().length > visible().length) {
+      <div class="more">
+        <button type="button" class="btn btn--ghost" (click)="shownCount.set(shownCount() + 100)">
+          Show more ({{ matching().length - visible().length }} left)
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- ---------- Create / Edit window ---------- -->
+@if (draft(); as d) {
+  <div class="overlay" (click)="draft.set(null)">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="tag-title" (click)="$event.stopPropagation()">
+      <header class="dialog-head">
+        <h2 class="dialog-title" id="tag-title">{{ d.id ? 'Edit tag' : 'New tag' }}</h2>
+        <button type="button" class="close" aria-label="Close" (click)="draft.set(null)"><app-icon name="close" /></button>
+      </header>
+
+      <label class="field">
+        <span class="label-row">
+          <span class="label">Tag name</span>
+          <span class="hint">{{ maxName - d.name.length }}</span>
+        </span>
+        <input
+          class="input"
+          type="text"
+          placeholder="e.g. Constitution"
+          [attr.maxlength]="maxName"
+          [value]="d.name"
+          (input)="setName($any($event.target).value)"
+          (keydown.enter)="save()"
+        />
+      </label>
+
+      <label class="field">
+        <span class="label">URL slug</span>
+        <span class="slug-field">
+          <span class="slug-prefix">/blog/tags/</span>
+          <input class="input" type="text" [value]="d.urlSlug" (input)="setSlug($any($event.target).value)" />
+        </span>
+      </label>
+
+      @if (formError()) {
+        <p class="error">{{ formError() }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="draft.set(null)">Cancel</button>
+        <button type="button" class="btn btn--yellow" [disabled]="busy() || !d.name.trim()" (click)="save()">
+          {{ busy() ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

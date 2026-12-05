@@ -131,6 +131,15 @@ export interface BlogCategoryInput {
   removeImage?: boolean;
 }
 
+// Blog → Tags: one tag and how many posts have it (Trash not counted)
+export interface BlogTagRow {
+  id: string;
+  name: string;
+  slug: string;
+  posts: number;
+  updatedAt: string;
+}
+
 // View report: totals and the last 30 days' views
 export interface BlogPostReport {
   slug: string;

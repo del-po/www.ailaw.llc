@@ -14,6 +14,7 @@
 //                   :purge, :reply, :settings
 // Categories (categories.js): website blog:categories; admin
 //                   blog:categories:list, :save, :delete, :order
+// Tags (tags.js): admin blog:tags:list, :save, :delete
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
 // featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
 // lists don't look it up every time), status draft/scheduled/published/
@@ -49,6 +50,7 @@ import {
   reportComment,
   saveCommentSettings,
 } from './comments.js';
+import { adminTags, deleteTags, saveTag } from './tags.js';
 import { adminCategories, deleteCategories, orderCategories, publicCategories, saveCategory } from './categories.js';
 import { docs } from '../shared/records.js';
 
@@ -408,6 +410,9 @@ export default {
       'blog:posts:list': () => adminPosts(),
       'blog:comments:list': () => adminComments(),
       'blog:categories:list': () => adminCategories(),
+      'blog:tags:list': () => adminTags(),
+      'blog:tags:save': (caller, data) => saveTag(data),
+      'blog:tags:delete': (caller, data) => deleteTags(data),
       'blog:categories:save': (caller, data) => saveCategory(data),
       'blog:categories:delete': (caller, data) => deleteCategories(data),
       'blog:categories:order': (caller, data) => orderCategories(data),

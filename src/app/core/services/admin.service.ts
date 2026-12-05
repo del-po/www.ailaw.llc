@@ -9,6 +9,7 @@ import {
   BlogCategoryInput,
   BlogCategoryRow,
   BlogCommentRow,
+  BlogTagRow,
   BlogPostReport,
   CommentMove,
   BlogPostRow,
@@ -521,6 +522,22 @@ export class AdminService {
   // ids top to bottom
   orderCategories(ids: string[]): Promise<{ ordered: number }> {
     return this.call('blog:categories:order', { ids });
+  }
+
+  // ---------- Blog → Tags ----------
+
+  blogTags(): Promise<{ tags: BlogTagRow[] }> {
+    return this.call('blog:tags:list');
+  }
+
+  // Create (no id) or edit; renaming one renames it on its posts
+  saveTag(tag: { id?: string; name: string; urlSlug: string }): Promise<{ id: string; renamed: number }> {
+    return this.call('blog:tags:save', tag);
+  }
+
+  // Taken off their posts too
+  deleteTags(ids: string[]): Promise<PostMoveResult> {
+    return this.call('blog:tags:delete', { ids });
   }
 
   // ---------- Blog → Comments ----------
