@@ -9,7 +9,7 @@
 // (their picture) is refused.
 // ==========================================================
 
-import { ApiError, iso, colAt } from '../shared/app.js';
+import { ApiError, formatDate, iso, colAt } from '../shared/app.js';
 import { folderTime, join, listFolder, readFile } from '../shared/files.js';
 import { clientByUid, docs, orderByNumber } from '../shared/records.js';
 import { addPart } from '../chat/chat.js';
@@ -52,11 +52,25 @@ async function getFolder(caller, data) {
 
   // Order folders get their order's number and statuses
   const orders = {};
-  docs(await colAt('Orders').where('userId', '==', caller.uid).get()).forEach((o) => {
+  const mine = docs(await colAt('Orders').where('userId', '==', caller.uid).get());
+  mine.forEach((o) => {
     if (o.folder) orders[o.folder] = { orderNumber: o.orderNumber, orderStatus: o.orderStatus, paymentStatus: o.paymentStatus };
   });
 
   const folders = [];
+  // Storage keeps each order in Orders/<number>; the client sees them at the
+  // top of their documents, as before, named "<date> - <service>"
+  if (!parts.length) {
+    for (const o of mine) {
+      if (!String(o.folder || '').startsWith('Orders/')) continue;
+      folders.push({
+        folderId: o.folder,
+        name: `${formatDate(o.createdAt, 'yyyy-MM-dd')} - ${o.serviceName || o.orderNumber}`,
+        updatedAt: iso(o.updatedAt || o.createdAt),
+        order: orders[o.folder],
+      });
+    }
+  }
   for (const f of content.folders) {
     if (HIDDEN.has(f.name)) continue;
     folders.push({
