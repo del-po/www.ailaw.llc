@@ -12,6 +12,7 @@ import { ApiError } from '../shared/app.js';
 import { proposeAction } from './chat-actions.js';
 import accounts from '../accounts/clients.js';
 import blog from '../blog/blog.js';
+import { blogChatTools } from '../blog/chat-tools.js';
 import catalogue from '../services/catalogue.js';
 import lawyerVerification from '../accounts/lawyer-verification.js';
 import ordering from '../checkout/checkout.js';
@@ -562,88 +563,11 @@ const serviceTools = {
 };
 
 // ---------- Blog ----------
-
-const blogTools = {
-  blog_list: tool('Blog articles: slug, title, category, status (draft/published), featured, dates.', {}, [], async (ctx) =>
-    ask(ctx, 'blog:list'),
-  ),
-  blog_get: tool(
-    'One article in full (Markdown body).',
-    { slug: str('') },
-    ['slug'],
-    async (ctx, a) => ask(ctx, 'blog:get', { slug: a.slug }),
-  ),
-  blog_save: tool(
-    'Proposes writing or changing an article: for an existing one give its slug and only the fields that change; a ' +
-      'new one needs title and body (Markdown). Fields: title, deck, body, category, tags (comma-separated), ' +
-      'featured, status (draft or published).' +
-      CHANGE,
-    {
-      slug: str('existing article, or empty for a new one'),
-      title: str(''),
-      deck: str('one-line summary'),
-      body: str('Markdown'),
-      category: str(''),
-      tags: str('comma-separated'),
-      featured: { type: 'boolean' },
-      status: { type: 'string', enum: ['draft', 'scheduled', 'published'] },
-      publishAt: str('for scheduled: yyyy-MM-ddTHH:mm, Tbilisi time'),
-    },
-    [],
-    async (ctx, a) => {
-      // A change keeps everything that isn't given
-      let old = null;
-      if (a.slug) {
-        try {
-          old = await ask(ctx, 'blog:get', { slug: a.slug });
-        } catch {
-          old = null;
-        }
-      }
-      const post = { ...(old || {}), ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) };
-      if (!post.title || !post.body) return { error: 'TITLE_AND_BODY_REQUIRED' };
-      const changed = Object.keys(a).filter((k) => k !== 'slug');
-      return proposeAction(ctx, {
-        action: 'blog:save',
-        data: {
-          slug: old?.slug || a.slug || '',
-          title: post.title,
-          deck: post.deck || '',
-          body: post.body,
-          author: post.author || '',
-          category: post.category || '',
-          tags: post.tags || '',
-          featured: post.featured === true,
-          status: ['scheduled', 'published'].includes(post.status) ? post.status : 'draft',
-          publishAt: post.publishAt || '',
-        },
-        title: old ? `Change the article "${post.title}"` : `New article "${post.title}"`,
-        lines: [
-          old ? `Changes: ${changed.join(', ') || 'none'}` : `${post.body.split(/\s+/).length} words`,
-          `Status: ${
-            post.status === 'published'
-              ? 'published (on the site)'
-              : post.status === 'scheduled'
-                ? 'scheduled for ' + (post.publishAt || '?')
-                : 'draft'
-          }`,
-        ],
-      });
-    },
-  ),
-  blog_delete: tool(
-    'Proposes deleting an article.' + CHANGE,
-    { slug: str('') },
-    ['slug'],
-    async (ctx, a) => {
-      const p = await ask(ctx, 'blog:get', { slug: a.slug });
-      return proposeAction(ctx, { action: 'blog:delete', data: { slug: p.slug }, title: `Delete the article "${p.title}"`, lines: ["This can't be undone."], danger: true });
-    },
-  ),
-};
+// The blog's own tools (posts, comments, categories, tags, writers) live
+// with the blog: blog/chat-tools.js
 
 export default {
   id: 'admin-assistant',
   sides: ['admin'],
-  tools: { ...orderTools, ...reviewTools, ...clientTools, ...lawyerTools, ...serviceTools, ...blogTools },
+  tools: { ...orderTools, ...reviewTools, ...clientTools, ...lawyerTools, ...serviceTools, ...blogChatTools },
 };

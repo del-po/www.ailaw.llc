@@ -23,6 +23,10 @@ const MAX_TEXT = 500;
 
 const categories = () => colAt('BlogCategories');
 
+// A picture uploaded for the blog (Storage: BlogMedia) — e.g. by the admin chat
+export const isMediaPath = (path) =>
+  typeof path === 'string' && path.startsWith('Company/Website/BlogMedia/') && !path.includes('..');
+
 // Georgian → Latin, so every category gets a usable address
 const KA = {
   ა: 'a', ბ: 'b', გ: 'g', დ: 'd', ე: 'e', ვ: 'v', ზ: 'z', თ: 't', ი: 'i', კ: 'k', ლ: 'l', მ: 'm', ნ: 'n',
@@ -122,6 +126,9 @@ export async function saveCategory(data) {
   if (data.image) {
     const path = await savePicture(`${ROOT}/${ref.id}/image`, data.image);
     Object.assign(record, { image: path, imageUrl: await publicUrl(path) });
+  } else if (isMediaPath(data.imagePath)) {
+    // A picture already uploaded (the admin chat's attachments)
+    Object.assign(record, { image: data.imagePath, imageUrl: await publicUrl(data.imagePath) });
   } else if (data.removeImage) {
     Object.assign(record, { image: '', imageUrl: '' });
   }

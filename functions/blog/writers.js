@@ -18,7 +18,7 @@
 import { ApiError, cleanText, colAt, db, iso, now } from '../shared/app.js';
 import { publicUrl, removeFolder, savePicture } from '../shared/files.js';
 import { docs } from '../shared/records.js';
-import { slugOf } from './categories.js';
+import { isMediaPath, slugOf } from './categories.js';
 
 const ROOT = 'Company/Website/BlogWriters';
 const ROLES = ['owner', 'writer', 'guest'];
@@ -126,8 +126,8 @@ export async function adminWriter(data) {
   };
 }
 
-// Create (no id) or edit. Pictures: photo / cover (uploads, optional),
-// removePhoto / removeCover
+// Create (no id) or edit. Pictures: photo / cover (uploads, optional), or
+// photoPath / coverPath (already in BlogMedia), removePhoto / removeCover
 export async function saveWriter(data) {
   const name = cleanText(data.name, 80);
   if (!name) throw new ApiError('Give the writer a name.');
@@ -166,6 +166,9 @@ export async function saveWriter(data) {
     if (data[kind]) {
       const path = await savePicture(`${ROOT}/${ref.id}/${kind}`, data[kind]);
       Object.assign(record, { [kind]: path, [kind + 'Url']: await publicUrl(path) });
+    } else if (isMediaPath(data[kind + 'Path'])) {
+      // A picture already uploaded (the admin chat's attachments)
+      Object.assign(record, { [kind]: data[kind + 'Path'], [kind + 'Url']: await publicUrl(data[kind + 'Path']) });
     } else if (data['remove' + cap]) {
       Object.assign(record, { [kind]: '', [kind + 'Url']: '' });
     }
