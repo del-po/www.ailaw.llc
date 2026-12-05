@@ -37,7 +37,7 @@
 // ==========================================================
 
 import { ApiError, db, formatDate, log, now, parseJson, docAt } from '../shared/app.js';
-import { orderByNumber, orderSteps, serviceBySlug, setting } from '../shared/records.js';
+import { chatById, orderByNumber, orderSteps, serviceBySlug, setting } from '../shared/records.js';
 import { readFile } from '../shared/files.js';
 import { sendMail } from '../notifications/email.js';
 import { refreshProgress } from './progress.js';
@@ -327,8 +327,8 @@ registerCapabilities({
       (files.length ? '\n\nThe documents are in your account, under Documents.' : '');
 
     if (order.conversationId) {
-      const chat = docAt('Chat/' + order.conversationId);
-      if ((await chat.get()).exists) {
+      const chat = (await chatById(order.conversationId))?.ref;
+      if (chat) {
         await chat.collection('Messages').add({ role: 'assistant', text, parts: [], deleted: false, createdAt: now() });
         await chat.update({ updatedAt: now() });
       }

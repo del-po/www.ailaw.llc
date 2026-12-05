@@ -20,22 +20,31 @@ export const db = getFirestore('ailaw');
 // place that says where it is. colAt('Staff') is the providers list,
 // docAt('Settings/chat') the chat's settings.
 //   Company/People    Admins, Providers (lawyers; later notaries, translators)
-//   Company/Website   Blog, Content (site texts)
-//   Company/AI        Plugins, Usage (AI costs), Settings (instructions, models)
+//   Company/Website   Blog, Content (site texts), Chats (visitors' chats)
+//   Company/AI        Plugins, Usage (AI costs), Settings (instructions,
+//                     models), Mistakes (answers marked wrong), ChatActions
 //   Company/Settings  General (company details, platform, rules, categories)
-//   Company/Records   AuditLog, Logs, Usage (chat limits), Tickets (codes)
+//   Company/Records   AuditLog, Logs, Usage (chat limits), Tickets and
+//                     TelegramLinks (one-time codes)
+// Chats and notifications live with whoever they belong to: Clients/{id},
+// Company/People/Providers/{id} or Company/People/Admins/{uid}, each with
+// its own Chats and Notifications (chat/chat.js, notifications/).
 //   Services/declarations/Tools   the 1% declarations service's own settings
 const HOME = {
   Admins: 'Company/People/Admins',
   Staff: 'Company/People/Providers',
   Blog: 'Company/Website/Blog',
   Content: 'Company/Website/Content',
+  VisitorChats: 'Company/Website/Chats',
   Plugins: 'Company/AI/Plugins',
   AiUsage: 'Company/AI/Usage',
+  AiMistakes: 'Company/AI/Mistakes',
+  ChatActions: 'Company/AI/ChatActions',
   AuditLog: 'Company/Records/AuditLog',
   Logs: 'Company/Records/Logs',
   Usage: 'Company/Records/Usage',
   Tickets: 'Company/Records/Tickets',
+  TelegramLinks: 'Company/Records/TelegramLinks',
   ServiceTools: 'Services/declarations/Tools',
 };
 // Settings split by what they are about: the AI's, or the company's

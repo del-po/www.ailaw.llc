@@ -234,7 +234,7 @@ export async function notify(n, env) {
     createdAt: now(),
     channels: {},
   };
-  const ref = n.to && !n.only ? await colAt('Notifications').add(record) : null;
+  const ref = n.to && !n.only ? await colAt(notificationsOf(audience, n.to)).add(record) : null;
 
   try {
     const recipient = n.only ? null : n.to ? await recipientOf(audience, n.to) : null;
@@ -342,9 +342,14 @@ function toNotification(id, n) {
   };
 }
 
-// The newest first; one equality filter, so no extra index is needed
+// Each person's notifications live in their own record: a client's in
+// Clients/{id}, a lawyer's in their provider record, an admin's in theirs
+export const notificationsOf = (audience, recipientId) =>
+  `${COLLECTIONS[audience] || 'Clients'}/${cleanKey(recipientId)}/Notifications`;
+
+// The newest first
 export async function listFor(audience, recipientId, limit = 100) {
-  const snap = await colAt('Notifications').where('recipientKey', '==', `${audience}:${recipientId}`).get();
+  const snap = await colAt(notificationsOf(audience, recipientId)).get();
   const all = snap.docs
     .map((d) => toNotification(d.id, d.data()))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -353,8 +358,7 @@ export async function listFor(audience, recipientId, limit = 100) {
 
 // ids: the ones to mark as read; none = all of them
 export async function markRead(audience, recipientId, ids) {
-  const key = `${audience}:${recipientId}`;
-  const snap = await colAt('Notifications').where('recipientKey', '==', key).where('read', '==', false).get();
+  const snap = await colAt(notificationsOf(audience, recipientId)).where('read', '==', false).get();
   const wanted = Array.isArray(ids) && ids.length ? new Set(ids.map((id) => cleanKey(id))) : null;
   const batch = db.batch();
   snap.docs.filter((d) => !wanted || wanted.has(d.id)).forEach((d) => batch.update(d.ref, { read: true, readAt: now() }));

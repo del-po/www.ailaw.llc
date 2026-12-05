@@ -9,7 +9,7 @@
 // Reads that change rarely (settings, services) are kept for a minute.
 // ==========================================================
 
-import { ApiError, COMPANY, COMPANY_DEFAULTS, toDate, today, colAt, docAt } from './app.js';
+import { ApiError, COMPANY, COMPANY_DEFAULTS, db, toDate, today, colAt, docAt } from './app.js';
 
 const cache = new Map();
 
@@ -159,4 +159,14 @@ export async function requireOrder(orderNumber) {
   const order = await orderByNumber(orderNumber);
   if (!order) throw new ApiError('ORDER_NOT_FOUND');
   return order;
+}
+
+// ---------- Chats ----------
+
+// One conversation by its id, wherever it lives: { id, ref, ...data } or null
+export async function chatById(conversationId) {
+  if (!conversationId) return null;
+  const snap = await db.collectionGroup('Chats').where('conversationId', '==', String(conversationId)).limit(1).get();
+  const d = snap.docs[0];
+  return d ? { id: d.id, ref: d.ref, ...d.data() } : null;
 }

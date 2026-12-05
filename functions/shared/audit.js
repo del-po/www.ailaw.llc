@@ -17,7 +17,7 @@
 // ==========================================================
 
 import { log, now, colAt, docAt } from './app.js';
-import { clientByUid, orderById } from './records.js';
+import { chatById, clientByUid, orderById } from './records.js';
 
 const audit = () => colAt('AuditLog');
 
@@ -72,7 +72,7 @@ async function targetOf(action, data = {}) {
       return { kind: 'setting', id: data.pluginId || data.side || action.split(':')[1], ref: null };
     }
     if (action.startsWith('comms:') && data.conversationId) {
-      return { kind: 'conversation', id: data.conversationId, ref: docAt('Chat/' + data.conversationId) };
+      return { kind: 'conversation', id: data.conversationId, ref: (await chatById(data.conversationId))?.ref || null };
     }
     if (action.startsWith('content:') && data.key) {
       return { kind: 'content', id: data.key, ref: docAt('Content/' + data.key) };

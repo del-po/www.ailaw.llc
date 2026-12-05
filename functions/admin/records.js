@@ -766,7 +766,9 @@ async function purgeClient(data) {
 
   // What their login left: chats (with messages), daily usage, the login itself
   if (r.userId) {
-    const chats = await colAt('Chat').where('ownerId', '==', r.userId).get();
+    await db.recursiveDelete(colAt(`Clients/${r.id}/Chats`));
+    await db.recursiveDelete(colAt(`Clients/${r.id}/Notifications`));
+    const chats = await colAt('VisitorChats').where('ownerId', '==', r.userId).get();
     for (const c of chats.docs) await db.recursiveDelete(c.ref);
     const usage = await colAt('Usage').where('ownerId', '==', r.userId).get();
     for (const u of usage.docs) await u.ref.delete();

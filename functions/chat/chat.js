@@ -17,11 +17,11 @@
 // plugin's know-how and tools come along from then on.
 // ==========================================================
 
-import { ApiError, db, now, parseJson, today, toDate, colAt, docAt } from '../shared/app.js';
+import { ApiError, db, now, parseJson, today, toDate, colAt } from '../shared/app.js';
 import { streamTurn } from '../shared/ai.js';
 import { countQuestion } from '../doors/guard.js';
 import { buildPrompt, toolsOf } from '../doors/loader.js';
-import { chatSettings, serviceBySlug, setting } from '../shared/records.js';
+import { chatById, chatSettings, clientByUid, serviceBySlug, setting } from '../shared/records.js';
 
 const TITLE_LENGTH = 40;
 const MAX_QUESTION_LENGTH = 4000;
@@ -31,10 +31,27 @@ const UNFINISHED = 'Sorry, I could not finish that. Please try again.';
 
 const ms = (value) => toDate(value)?.getTime() || 0;
 
+// ---------- Where conversations live ----------
+// With whoever they belong to: a client's in Clients/{id}/Chats, a lawyer's
+// in their provider record, an admin's in their admin record, a visitor's
+// (or a login without a client record yet) in Company/Website/Chats. Each
+// conversation also keeps its id as conversationId, so it can be found by
+// id alone (chatById).
+
+export async function chatsHome(caller, side) {
+  if (side === 'admin' && caller.uid) return `Admins/${caller.uid}/Chats`;
+  if (side === 'lawyer' && caller.lawyerId) return `Staff/${caller.lawyerId}/Chats`;
+  if (caller.uid) {
+    const client = await clientByUid(caller.uid);
+    if (client) return `Clients/${client.id}/Chats`;
+  }
+  return 'VisitorChats';
+}
+
 // ---------- Conversations ----------
 
 export async function listConversations(caller, side) {
-  const snap = await colAt('Chat').where('ownerId', '==', caller.ownerId).get();
+  const snap = await colAt(await chatsHome(caller, side)).where('ownerId', '==', caller.ownerId).get();
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter((c) => !c.deleted && !c.scope && (c.side || 'client') === side)
@@ -44,7 +61,7 @@ export async function listConversations(caller, side) {
 
 export async function getConversation(caller, side, data) {
   const conversation = await ownConversation(caller, side, data.conversationId);
-  const messages = await conversationMessages(conversation.id);
+  const messages = await conversationMessages(conversation.ref);
   return {
     id: conversation.id,
     title: String(conversation.title),
@@ -57,28 +74,27 @@ export async function renameConversation(caller, side, data) {
   const conversation = await ownConversation(caller, side, data.conversationId);
   const title = String(data.title || '').trim().slice(0, 80);
   if (!title) throw new ApiError('INVALID_INPUT');
-  await docAt('Chat/' + conversation.id).update({ title });
+  await conversation.ref.update({ title });
   return { id: conversation.id, title };
 }
 
 export async function deleteConversation(caller, side, data) {
   const conversation = await ownConversation(caller, side, data.conversationId);
-  await docAt('Chat/' + conversation.id).update({ deleted: true });
+  await conversation.ref.update({ deleted: true });
   return { id: conversation.id };
 }
 
 async function ownConversation(caller, side, conversationId) {
   if (!conversationId || !/^[A-Za-z0-9_-]{1,64}$/.test(conversationId)) throw new ApiError('NOT_FOUND');
-  const snap = await docAt('Chat/' + conversationId).get();
-  const c = snap.exists ? { id: snap.id, ...snap.data() } : null;
+  const c = await chatById(conversationId);
   if (!c || c.deleted || c.ownerId !== caller.ownerId || (c.side || 'client') !== side) {
     throw new ApiError('NOT_FOUND');
   }
   return c;
 }
 
-async function conversationMessages(conversationId) {
-  const snap = await colAt(`Chat/${conversationId}/Messages`).orderBy('createdAt').get();
+async function conversationMessages(chatRef) {
+  const snap = await chatRef.collection('Messages').orderBy('createdAt').get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => !m.deleted);
 }
 
@@ -95,10 +111,10 @@ function toClientMessage(m) {
 
 // The thread of one scope (an assignment), or an empty one
 export async function scopedConversation(caller, side, key) {
-  const snap = await colAt('Chat').where('ownerId', '==', caller.ownerId).where('scope', '==', key).get();
-  const c = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => !x.deleted && x.side === side);
+  const snap = await colAt(await chatsHome(caller, side)).where('ownerId', '==', caller.ownerId).where('scope', '==', key).get();
+  const c = snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() })).find((x) => !x.deleted && x.side === side);
   if (!c) return { id: '', title: '', updatedAt: 0, messages: [] };
-  const messages = await conversationMessages(c.id);
+  const messages = await conversationMessages(c.ref);
   return { id: c.id, title: String(c.title), updatedAt: ms(c.updatedAt), messages: messages.map(toClientMessage) };
 }
 
@@ -124,10 +140,14 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
   let earlier = [];
   if (data.conversationId) {
     conversation = await ownConversation(caller, side, data.conversationId);
-    earlier = await conversationMessages(conversation.id);
+    earlier = await conversationMessages(conversation.ref);
   } else {
+    const home = colAt(await chatsHome(caller, side));
+    const id = home.doc().id;
     conversation = {
-      id: colAt('Chat').doc().id,
+      id,
+      ref: home.doc(id),
+      conversationId: id,
       ownerId: caller.ownerId,
       email: caller.email || '',
       side,
@@ -139,7 +159,7 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
       isNew: true,
     };
   }
-  const chatRef = docAt('Chat/' + conversation.id);
+  const chatRef = conversation.ref;
 
   // Editing an earlier question drops it and everything after it
   if (data.replaceFromMessageId) {
@@ -190,7 +210,7 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
   // Saved after the answer, so a failed first question leaves no empty chat behind
   const attention = unfinished ? { needsHuman: true, needsHumanReason: 'answer not finished' } : {};
   if (conversation.isNew) {
-    const { id, isNew, ...record } = conversation;
+    const { id, isNew, ref, ...record } = conversation;
     await chatRef.set({ ...record, activeService: ctx.activeService, ...attention });
   } else {
     await chatRef.update({ updatedAt: now(), activeService: ctx.activeService, ...attention });

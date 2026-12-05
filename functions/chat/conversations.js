@@ -13,9 +13,9 @@
 // Answers can be marked as AI mistakes from here (ai:flag, chat/ai-settings).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, iso, now, validEmail, colAt, docAt } from '../shared/app.js';
+import { ApiError, cleanKey, cleanText, db, iso, now, validEmail } from '../shared/app.js';
 import { proposeAction } from './chat-actions.js';
-import { clientByUid, docs } from '../shared/records.js';
+import { chatById, clientByUid, docs } from '../shared/records.js';
 import { mail } from '../orders/steps.js';
 
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,7 +37,7 @@ const summary = (c) => ({
 });
 
 async function list(data) {
-  let query = colAt('Chat').orderBy('updatedAt', 'desc');
+  let query = db.collectionGroup('Chats').orderBy('updatedAt', 'desc');
   if (DAY_TEXT.test(data.from || '')) query = query.where('updatedAt', '>=', new Date(data.from + 'T00:00:00+04:00'));
   if (DAY_TEXT.test(data.to || '')) query = query.where('updatedAt', '<=', new Date(data.to + 'T23:59:59.999+04:00'));
   const words = String(data.query || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -50,10 +50,9 @@ async function list(data) {
 }
 
 async function requireChat(conversationId) {
-  const id = cleanKey(conversationId, 'NOT_FOUND');
-  const snap = await docAt('Chat/' + id).get();
-  if (!snap.exists) throw new ApiError('NOT_FOUND');
-  return { id, ref: snap.ref, ...snap.data() };
+  const chat = await chatById(cleanKey(conversationId, 'NOT_FOUND'));
+  if (!chat) throw new ApiError('NOT_FOUND');
+  return chat;
 }
 
 async function get(data) {

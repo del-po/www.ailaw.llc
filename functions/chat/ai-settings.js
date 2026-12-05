@@ -26,7 +26,7 @@ import { ApiError, cleanKey, cleanText, iso, now, colAt, docAt } from '../shared
 import { streamTurn } from '../shared/ai.js';
 import { proposeAction } from './chat-actions.js';
 import { pluginRecords } from '../doors/loader.js';
-import { docs, forget, setting } from '../shared/records.js';
+import { chatById, docs, forget, setting } from '../shared/records.js';
 
 export const SIDES = ['client', 'lawyer', 'admin'];
 const PROVIDERS = ['gemini', 'openai'];
@@ -365,9 +365,9 @@ async function mistakes(data) {
 // The answer marked wrong, kept with the question before it
 async function flag(caller, data) {
   const conversationId = cleanKey(data.conversationId, 'NOT_FOUND');
-  const chat = (await docAt('Chat/' + conversationId).get()).data();
+  const chat = await chatById(conversationId);
   if (!chat) throw new ApiError('NOT_FOUND');
-  const messages = docs(await colAt(`Chat/${conversationId}/Messages`).orderBy('createdAt').get());
+  const messages = docs(await chat.ref.collection('Messages').orderBy('createdAt').get());
   const at = messages.findIndex((m) => m.id === String(data.messageId || ''));
   if (at < 0 || messages[at].role !== 'assistant') throw new ApiError('NOT_FOUND');
   const question = messages.slice(0, at).reverse().find((m) => m.role === 'user');
@@ -383,7 +383,7 @@ async function flag(caller, data) {
     by: caller.email || '',
     createdAt: now(),
   });
-  await docAt(`Chat/${conversationId}/Messages/${messages[at].id}`).update({ mistakeId: ref.id });
+  await chat.ref.collection('Messages').doc(messages[at].id).update({ mistakeId: ref.id });
   return { id: ref.id };
 }
 
