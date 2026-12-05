@@ -104,7 +104,7 @@ export interface AnalyticsResult {
 
 // ---------- Admins ----------
 
-// An admin (Admins collection, plugins/admins): never a client record
+// An admin (Admins collection, accounts/admins): never a client record
 export interface AdminAccount {
   adminId: string;
   uid: string;

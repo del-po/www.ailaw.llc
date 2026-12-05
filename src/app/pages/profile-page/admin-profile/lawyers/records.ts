@@ -8,7 +8,7 @@ import { AdminLawyerCard } from './lawyer-card';
 
 // One section's list (Services, Clients, Orders, Lawyers, Blog), the same
 // page for all five: the section comes from the route (data.kind). The
-// columns are set per section by the backend (plugins/records: KINDS);
+// columns are set per section by the backend (admin/records: KINDS);
 // search goes through every value.
 @Component({
   selector: 'app-admin-records-page',

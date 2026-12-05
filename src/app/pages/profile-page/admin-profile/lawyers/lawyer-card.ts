@@ -8,7 +8,7 @@ import { SteppedFrame } from '../../../../shared/kit/stepped-frame/stepped-frame
 // One lawyer as a card (Admin → Lawyers, and on top of a lawyer's page):
 // photo, name, contacts, licensed since, whether they can take an order
 // now (green light) and their rating. The values are the lawyer's record
-// as the records list gives it (plugins/records: openAssignments and
+// as the records list gives it (admin/records: openAssignments and
 // available are added there for the list).
 // ==========================================================
 

@@ -70,7 +70,7 @@ export class AdminRecordPage {
   protected readonly related = computed(() => this.detail()?.related ?? {});
 
   // A lawyer's card on top of their page: open work and availability worked
-  // out the same way as on the list (plugins/records: addWorkload)
+  // out the same way as on the list (admin/records: addWorkload)
   protected readonly lawyerCard = computed<LawyerCardData | null>(() => {
     const r = this.record();
     if (this.kind !== 'lawyers' || !r) return null;

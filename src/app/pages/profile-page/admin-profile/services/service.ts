@@ -23,7 +23,7 @@ const WHO = [
 ];
 
 // Who works on the service's orders (the service's `assignmentModel`,
-// core/assignment.js): each order on its own (auction → automatic →
+// orders/assignment/assignment.js): each order on its own (auction → automatic →
 // admin), or the whole ongoing service given to its lawyers (`lawyers`)
 const MODELS = [
   { value: 'order-based', label: 'Order-Based', hint: 'Each order: auction → automatic → admin' },
