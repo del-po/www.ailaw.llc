@@ -19,7 +19,8 @@
 
 import { ApiError, db, now, parseJson, today, toDate, colAt } from '../shared/app.js';
 import { streamTurn } from '../shared/ai.js';
-import { saveFile } from '../shared/files.js';
+import { buildPdf, readFile, saveFile } from '../shared/files.js';
+import { createRequire } from 'node:module';
 import { countQuestion } from '../doors/guard.js';
 import { buildPrompt, toolsOf } from '../doors/loader.js';
 import { chatById, chatSettings, clientByUid, serviceBySlug, setting } from '../shared/records.js';
@@ -145,6 +146,107 @@ const attachedLine = (parts) => {
   return names.length ? `\n\n[Attached files: ${names.join(', ')}]` : '';
 };
 
+// ---------- Basic abilities every chat has ----------
+// Reading a file attached in the chat, and making a PDF from text. A PDF
+// the chat makes is kept beside the conversation like an attached file, so
+// the next step can send it (message_send, a declaration, files_upload).
+
+const require = createRequire(import.meta.url);
+const MAX_READ = 40000;
+
+async function textOf(file, contentType, name) {
+  const type = String(contentType || '').toLowerCase();
+  if (type === 'application/pdf' || /\.pdf$/i.test(name)) {
+    const pdfParse = require('pdf-parse/lib/pdf-parse.js');
+    return (await pdfParse(file)).text;
+  }
+  if (type.includes('wordprocessingml') || /\.docx$/i.test(name)) {
+    const mammoth = require('mammoth');
+    return (await mammoth.extractRawText({ buffer: file })).value;
+  }
+  if (type.startsWith('text/') || /\.(txt|csv|md|json)$/i.test(name)) return file.toString('utf8');
+  return null;
+}
+
+// A PDF from plain text: "# " starts a heading, a blank line a new paragraph
+function pdfBlocks(title, text) {
+  const blocks = title ? [{ title }] : [];
+  for (const chunk of String(text || '').split(/\n\s*\n/)) {
+    const lines = chunk.trim();
+    if (!lines) continue;
+    if (lines.startsWith('# ')) {
+      const [head, ...rest] = lines.split('\n');
+      blocks.push({ heading: head.slice(2).trim() });
+      if (rest.length) blocks.push({ text: rest.join('\n') });
+    } else {
+      blocks.push({ text: lines });
+    }
+  }
+  return blocks;
+}
+
+export const basicTools = {
+  read_file: {
+    description:
+      'Reads a file attached in this chat (PDF, Word .docx or text) and returns its text, e.g. to check the amount in a declaration before sending it.',
+    parameters: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'the file name as attached' } },
+      required: ['name'],
+    },
+    run: async (ctx, args) => {
+      const files = [...(ctx.files || [])].reverse();
+      const f = files.find((x) => x.name === args.name) || files.find((x) => x.name.toLowerCase() === String(args.name || '').toLowerCase());
+      if (!f) return { error: 'FILE_NOT_ATTACHED', attached: (ctx.files || []).map((x) => x.name) };
+      const stored = await readFile(f.path);
+      if (!stored) return { error: 'FILE_NOT_FOUND' };
+      try {
+        const text = await textOf(stored.content, f.contentType, f.name);
+        if (text === null) return { error: 'CANNOT_READ_THIS_KIND', name: f.name, contentType: f.contentType };
+        const clean = text.replace(/\n{3,}/g, '\n\n').trim();
+        return { name: f.name, text: clean.slice(0, MAX_READ), ...(clean.length > MAX_READ ? { cut: true } : {}) };
+      } catch {
+        return { error: 'COULD_NOT_READ', name: f.name };
+      }
+    },
+  },
+  make_pdf: {
+    description:
+      'Makes a PDF from text you write (a letter, a summary, a draft) and keeps it in this chat, where the person can open it and ' +
+      'other tools can send it by its file name. In the text, "# " starts a heading and a blank line starts a new paragraph.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fileName: { type: 'string', description: 'the file name, without .pdf' },
+        title: { type: 'string', description: 'the title at the top, optional' },
+        text: { type: 'string' },
+      },
+      required: ['fileName', 'text'],
+    },
+    run: async (ctx, args) => {
+      if (!ctx.chatPath) return { error: 'NO_CONVERSATION' };
+      const name = String(args.fileName || 'Document').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120).replace(/\.pdf$/i, '') + '.pdf';
+      const content = await buildPdf(pdfBlocks(String(args.title || '').slice(0, 200), String(args.text || '').slice(0, 60000)));
+      const path = `${ctx.chatPath}/Files/made/${Date.now()}/${name}`;
+      await saveFile(path, content, 'application/pdf');
+      const part = { type: 'file', name, size: content.length, contentType: 'application/pdf', path };
+      ctx.files = [...(ctx.files || []), part];
+      addPart(ctx, part);
+      return { made: name, note: 'Shown in the chat for them to open; other tools can now use it by this name.' };
+    },
+  },
+};
+
+// A file of one's own conversation, to download: { name, mimeType, data }
+export async function conversationFile(caller, side, data) {
+  const c = await ownConversation(caller, side, data.conversationId);
+  const path = String(data.path || '');
+  if (!path.startsWith(c.ref.path + '/Files/') || path.includes('..')) throw new ApiError('NOT_FOUND');
+  const file = await readFile(path);
+  if (!file) throw new ApiError('NOT_FOUND');
+  return { name: path.split('/').pop(), mimeType: file.contentType, data: file.content.toString('base64') };
+}
+
 // ---------- Answer ----------
 
 // emit({ type, ... }) sends one event to the page:
@@ -219,6 +321,8 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
     conversationId: conversation.id,
     // The person's own words, for tools that keep them with what they save
     question,
+    // Where this conversation's files go (Storage mirrors the database)
+    chatPath: chatRef.path,
     // Every file attached in this conversation, newest last
     files: [...earlier, userMessage].flatMap((m) => (m.parts || []).filter((p) => p.type === 'file' && p.path)),
     parts: [],

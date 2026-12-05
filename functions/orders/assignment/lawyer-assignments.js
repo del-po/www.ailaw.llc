@@ -473,7 +473,10 @@ export default {
       changes: true,
     },
     'staff:declarations:deliver': {
-      says: "1% declarations: files a client's declaration for a month and sends it to them. The PDF is renamed to the standard name by itself. Without a file, the month's declaration is sent again",
+      says:
+        "1% declarations: files a client's declaration for a month and sends it to them. The PDF is renamed to the standard " +
+        'name by itself. Before proposing it, read the attached PDF (read_file) and check that its tax and month match; ' +
+        "say so if they don't. Without a file, the month's declaration is sent again",
       fields: {
         key: "the client's key (from staff_declarations)",
         month: 'the month as yyyy-MM',

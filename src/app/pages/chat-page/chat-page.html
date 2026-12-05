@@ -141,10 +141,22 @@
             >
               @for (part of message.parts; track $index) {
                 @if (part.type === 'file') {
-                  <div class="msg-file">
-                    <app-icon name="file" />
-                    <span>{{ part.name }}</span>
-                  </div>
+                  @if (part.path) {
+                    <button
+                      type="button"
+                      class="msg-file msg-file--download"
+                      [disabled]="downloading() === part.path"
+                      (click)="openFile(part.path, part.name)"
+                    >
+                      <app-icon name="file" />
+                      <span>{{ downloading() === part.path ? 'Opening…' : part.name }}</span>
+                    </button>
+                  } @else {
+                    <div class="msg-file">
+                      <app-icon name="file" />
+                      <span>{{ part.name }}</span>
+                    </div>
+                  }
                 }
                 @if (part.type === 'text' && part.text) {
                   @if (message.role === 'user') {

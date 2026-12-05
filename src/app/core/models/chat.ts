@@ -10,6 +10,8 @@ export interface FilePart {
   type: 'file';
   name: string;
   size: number;
+  // Where the chat keeps it; a kept file can be opened (chat:file)
+  path?: string;
 }
 
 export interface ServicePart {

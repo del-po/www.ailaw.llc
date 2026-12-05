@@ -27,6 +27,7 @@
 
 import { colAt } from '../shared/app.js';
 import { proposeAction } from '../chat/chat-actions.js';
+import { basicTools } from '../chat/chat.js';
 import { cached, docs, setting } from '../shared/records.js';
 import { registerCapabilities } from '../orders/steps.js';
 
@@ -89,23 +90,28 @@ export function toolsOf(plugins, ctx) {
       tools[name] = tool;
     });
   });
-  // Labelled functions next to them; a hand-written tool of the same name wins
-  return { ...chatTools(plugins, ctx), ...tools };
+  // Labelled functions next to them, and the basic abilities every chat has
+  // (chat/chat.js: read a file, make a PDF); a hand-written tool of the same
+  // name wins
+  return { ...basicTools, ...chatTools(plugins, ctx), ...tools };
 }
 
 // ---------- Every labelled function as a chat tool ----------
 // A plugin labels its functions for the chat in `chat`, keyed by action:
 //   says     what it does, in a line, for the AI
 //   fields   { name: 'what it is' }; the first word may give the kind:
-//            'number …', 'yes/no …', 'list …' (of words), 'object …' or
-//            'file …' (the name of a file attached in the chat)
+//            'number …', 'yes/no …', 'list …' (of words), 'object …',
+//            'file …' (the name of a file attached in the chat) or
+//            'files …' (several such names)
+//   perSide  instead of the above: { admin: {…}, lawyer: {…}, client: {…} }
+//            when the same function does different things per side
 //   need     the fields it can't do without
 //   changes  true when it changes or sends something: the chat then shows
 //            a Confirm card, and the function runs on Confirm through the
 //            door, exactly as its button would (same checks, audit log)
 // Functions that only read answer at once. Several changes can go on one
 // card together (do_together), e.g. two clients' declarations at once.
-const KINDS = { number: 'number', 'yes/no': 'boolean', list: 'array', object: 'object', file: 'file' };
+const KINDS = { number: 'number', 'yes/no': 'boolean', list: 'array', object: 'object', file: 'file', files: 'files' };
 const MAX_RESULT = 30000;
 
 function fieldSchema(text) {
@@ -115,21 +121,31 @@ function fieldSchema(text) {
   if (!kind || kind === 'file') {
     return { type: 'string', description: kind === 'file' ? description + ' (the name of a file attached in this chat)' : description };
   }
+  if (kind === 'files') return { type: 'array', items: { type: 'string' }, description: description + ' (files attached in this chat)' };
   if (kind === 'array') return { type: 'array', items: { type: 'string' }, description };
   return { type: kind, description };
 }
 
 const toolName = (action) => action.replace(/[^A-Za-z0-9_]/g, '_');
 
+// A file attached in this chat (the newest of that name), for a function
+function attached(ctx, name) {
+  const files = [...(ctx.files || [])].reverse();
+  const file = files.find((f) => f.name === name) || files.find((f) => f.name.toLowerCase() === String(name).toLowerCase());
+  if (!file) throw Object.assign(new Error('FILE_NOT_ATTACHED'), { code: 'FILE_NOT_ATTACHED' });
+  return { $chatFile: file.path, name: file.name, type: file.contentType };
+}
+
 // The tool's arguments → the function's data: attached files by name
 function toData(label, args, ctx) {
   const data = {};
   for (const [key, value] of Object.entries(args || {})) {
     if (value === undefined || value === null || value === '') continue;
-    if (String(label.fields?.[key] || '').startsWith('file ')) {
-      const file = (ctx.files || []).find((f) => f.name === value) || (ctx.files || []).find((f) => f.name.toLowerCase() === String(value).toLowerCase());
-      if (!file) throw Object.assign(new Error('FILE_NOT_ATTACHED'), { code: 'FILE_NOT_ATTACHED' });
-      data[key] = { $chatFile: file.path, name: file.name, type: file.contentType };
+    const kind = String(label.fields?.[key] || '').split(' ')[0];
+    if (kind === 'file') {
+      data[key] = attached(ctx, value);
+    } else if (kind === 'files') {
+      data[key] = (Array.isArray(value) ? value : [value]).map((v) => attached(ctx, v));
     } else {
       data[key] = value;
     }
@@ -138,8 +154,9 @@ function toData(label, args, ctx) {
 }
 
 // What the card lists: one line per field given
-const linesOf = (data) =>
-  Object.entries(data).map(([k, v]) => `${k}: ${v?.$chatFile ? v.name : typeof v === 'object' ? JSON.stringify(v) : v}`);
+const shown = (v) =>
+  v?.$chatFile ? v.name : Array.isArray(v) ? v.map(shown).join(', ') : typeof v === 'object' ? JSON.stringify(v) : v;
+const linesOf = (data) => Object.entries(data).map(([k, v]) => `${k}: ${shown(v)}`);
 
 export function chatTools(plugins, ctx) {
   const side = ctx.side;
@@ -148,7 +165,10 @@ export function chatTools(plugins, ctx) {
   const changing = {};
   for (const p of plugins) {
     if (!inPlay(p, ctx)) continue;
-    for (const [action, label] of Object.entries(p.chat || {})) {
+    for (const [action, given] of Object.entries(p.chat || {})) {
+      // One label for every side, or perSide: { admin: {…}, lawyer: {…} }
+      const label = given?.perSide ? given.perSide[side] : given;
+      if (!label) continue;
       const route = routes[action];
       if (!route || (label.sides && !label.sides.includes(side))) continue;
       if (!ctx.caller?.signedIn && !route.guest && !route.public) continue;

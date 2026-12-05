@@ -1,3 +1,4 @@
+import { saveDownload } from '../../core/services/save-download';
 import {
   Component,
   ElementRef,
@@ -136,6 +137,20 @@ export class ChatPage {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       // The chat stays as it is; the file is also on the Documents page
+    } finally {
+      this.downloading.set(null);
+    }
+  }
+
+  // A file kept in this conversation: attached, or a PDF the chat made
+  protected async openFile(path: string, name: string): Promise<void> {
+    const conversationId = this.chat.activeId();
+    if (!conversationId) return;
+    this.downloading.set(path);
+    try {
+      saveDownload(await this.chat.conversationFile(conversationId, path));
+    } catch {
+      // Nothing to do: the file stays listed in the chat
     } finally {
       this.downloading.set(null);
     }

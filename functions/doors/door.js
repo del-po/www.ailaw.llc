@@ -26,6 +26,7 @@ import {
   getConversation,
   listConversations,
   renameConversation,
+  conversationFile,
 } from '../chat/chat.js';
 
 export const SECRETS = {
@@ -147,6 +148,7 @@ function chatRoutes(side) {
     'chat:get': { guest: true, run: (caller, data) => getConversation(caller, side, data) },
     'chat:rename': { guest: true, run: (caller, data) => renameConversation(caller, side, data) },
     'chat:delete': { guest: true, run: (caller, data) => deleteConversation(caller, side, data) },
+    'chat:file': { guest: true, run: (caller, data) => conversationFile(caller, side, data) },
   };
 }
 

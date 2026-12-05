@@ -153,6 +153,11 @@ export class ChatService {
     await this.ask(question, [{ type: 'text', text: question }], messageId);
   }
 
+  // A file kept in one's own conversation (attached, or a PDF the chat made)
+  conversationFile(conversationId: string, path: string): Promise<{ name: string; mimeType: string; data: string }> {
+    return this.call('chat:file', { conversationId, path });
+  }
+
   // ---------- Proposed actions (cards with Confirm / Cancel) ----------
 
   confirmAction(actionId: string): Promise<ActionState> {
