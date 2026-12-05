@@ -22,7 +22,7 @@
 //   channels: { email: 'sent' | 'skipped' | 'failed', … } }
 // ==========================================================
 
-import { ApiError, cleanKey, db, iso, now, uuid } from './app.js';
+import { ApiError, cleanKey, db, iso, now, uuid, colAt, docAt } from './app.js';
 import { sendMail } from './send.js';
 import { setting, forget } from './records.js';
 import { getMe, sendDocument, sendMessage } from '../plugins/small-business-declarations/telegram-api.js';
@@ -124,7 +124,7 @@ export async function saveChannelSwitches(input, by = '') {
   for (const [key, c] of Object.entries(CHANNELS)) {
     if (!c.required && typeof input[key] === 'boolean') current[key] = input[key];
   }
-  await db.doc('Settings/communications').set({ values: current, updatedAt: now(), updatedBy: by }, { merge: true });
+  await docAt('Settings/communications').set({ values: current, updatedAt: now(), updatedBy: by }, { merge: true });
   forget('setting:communications');
   return channelList();
 }
@@ -149,9 +149,9 @@ async function serviceAllows(service) {
   if (!service) return null;
   let data;
   if (String(service).startsWith('plugin:')) {
-    const found = await db.collection('Services').where('plugin', '==', service.slice(7)).limit(1).get();
+    const found = await colAt('Services').where('plugin', '==', service.slice(7)).limit(1).get();
     data = found.docs[0]?.data();
-  } else data = (await db.doc('Services/' + service).get()).data();
+  } else data = (await docAt('Services/' + service).get()).data();
   const list = data?.channels;
   return Array.isArray(list) && list.length ? new Set(['email', ...list]) : null;
 }
@@ -164,7 +164,7 @@ export const contactsOf = (r) => ({
 });
 
 async function recipientOf(audience, recipientId) {
-  const snap = await db.doc(`${COLLECTIONS[audience]}/${recipientId}`).get();
+  const snap = await docAt(`${COLLECTIONS[audience]}/${recipientId}`).get();
   if (!snap.exists) return null;
   const r = snap.data();
   return {
@@ -234,7 +234,7 @@ export async function notify(n, env) {
     createdAt: now(),
     channels: {},
   };
-  const ref = n.to && !n.only ? await db.collection('Notifications').add(record) : null;
+  const ref = n.to && !n.only ? await colAt('Notifications').add(record) : null;
 
   try {
     const recipient = n.only ? null : n.to ? await recipientOf(audience, n.to) : null;
@@ -286,7 +286,7 @@ export async function telegramLink(audience, id, env) {
   const name = await botUsername(env);
   if (!name) throw new ApiError('NO_TELEGRAM_BOT');
   const code = uuid().replace(/-/g, '').slice(0, 24);
-  await db.doc('TelegramLinks/' + code).set({
+  await docAt('TelegramLinks/' + code).set({
     audience,
     id,
     createdAt: now(),
@@ -298,11 +298,11 @@ export async function telegramLink(audience, id, env) {
 // From the bot: "/start link_<code>". → the record's name, or '' when the
 // link is unknown or too old
 export async function linkTelegram(code, from, chatId) {
-  const ref = db.doc('TelegramLinks/' + cleanKey(code, 'LINK_NOT_FOUND'));
+  const ref = docAt('TelegramLinks/' + cleanKey(code, 'LINK_NOT_FOUND'));
   const link = (await ref.get()).data();
   await ref.delete();
   if (!link || +(link.expiresAt?.toDate?.() || 0) < Date.now()) return '';
-  const record = db.doc(`${COLLECTIONS[link.audience]}/${link.id}`);
+  const record = docAt(`${COLLECTIONS[link.audience]}/${link.id}`);
   const snap = await record.get();
   if (!snap.exists) return '';
   await record.update({
@@ -315,7 +315,7 @@ export async function linkTelegram(code, from, chatId) {
 
 export async function unlinkTelegram(audience, id) {
   if (!AUDIENCES.includes(audience) || !id) throw new ApiError('FORBIDDEN');
-  await db.doc(`${COLLECTIONS[audience]}/${id}`).update({ telegram: null, telegramChatId: '', updatedAt: now() });
+  await docAt(`${COLLECTIONS[audience]}/${id}`).update({ telegram: null, telegramChatId: '', updatedAt: now() });
 }
 
 // What a person sees about their own channels
@@ -344,7 +344,7 @@ function toNotification(id, n) {
 
 // The newest first; one equality filter, so no extra index is needed
 export async function listFor(audience, recipientId, limit = 100) {
-  const snap = await db.collection('Notifications').where('recipientKey', '==', `${audience}:${recipientId}`).get();
+  const snap = await colAt('Notifications').where('recipientKey', '==', `${audience}:${recipientId}`).get();
   const all = snap.docs
     .map((d) => toNotification(d.id, d.data()))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -354,7 +354,7 @@ export async function listFor(audience, recipientId, limit = 100) {
 // ids: the ones to mark as read; none = all of them
 export async function markRead(audience, recipientId, ids) {
   const key = `${audience}:${recipientId}`;
-  const snap = await db.collection('Notifications').where('recipientKey', '==', key).where('read', '==', false).get();
+  const snap = await colAt('Notifications').where('recipientKey', '==', key).where('read', '==', false).get();
   const wanted = Array.isArray(ids) && ids.length ? new Set(ids.map((id) => cleanKey(id))) : null;
   const batch = db.batch();
   snap.docs.filter((d) => !wanted || wanted.has(d.id)).forEach((d) => batch.update(d.ref, { read: true, readAt: now() }));

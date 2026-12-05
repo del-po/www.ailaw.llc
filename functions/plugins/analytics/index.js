@@ -18,7 +18,7 @@
 // Needs the "analytics" permission (core/guard.js).
 // ==========================================================
 
-import { ApiError, db, formatDate, toDate } from '../../core/app.js';
+import { ApiError, db, formatDate, toDate, colAt } from '../../core/app.js';
 import { requirePermission } from '../../core/guard.js';
 import { GoogleAuth } from 'google-auth-library';
 import { docs, setting } from '../../core/records.js';
@@ -121,14 +121,14 @@ async function inside(parent, name, as) {
 
 async function load(...names) {
   const loaders = {
-    orders: async () => docs(await db.collection('Orders').get()).filter((o) => o.archived !== true),
+    orders: async () => docs(await colAt('Orders').get()).filter((o) => o.archived !== true),
     items: () => inside('Orders', 'Items', 'orderNumber'),
     assignments: () => inside('Orders', 'Assignments', 'orderNumber'),
-    services: async () => docs(await db.collection('Services').get()),
+    services: async () => docs(await colAt('Services').get()),
     clients: async () =>
-      docs(await db.collection('Clients').get()).filter((c) => !['merged', 'deleted'].includes(c.status) && c.archived !== true && c.role !== 'admin'),
-    staff: async () => docs(await db.collection('Staff').get()).filter((s) => s.archived !== true),
-    blog: async () => docs(await db.collection('Blog').get()),
+      docs(await colAt('Clients').get()).filter((c) => !['merged', 'deleted'].includes(c.status) && c.archived !== true && c.role !== 'admin'),
+    staff: async () => docs(await colAt('Staff').get()).filter((s) => s.archived !== true),
+    blog: async () => docs(await colAt('Blog').get()),
     views: async () => (await inside('Blog', 'Views', 'slug')).map((v) => ({ ...v, day: v.id })),
     prices: () => inside('Services', 'PriceHistory', 'serviceId'),
   };

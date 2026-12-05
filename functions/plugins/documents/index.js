@@ -9,7 +9,7 @@
 // (their picture) is refused.
 // ==========================================================
 
-import { ApiError, db, iso } from '../../core/app.js';
+import { ApiError, iso, colAt } from '../../core/app.js';
 import { folderTime, join, listFolder, readFile } from '../../core/files.js';
 import { clientByUid, docs } from '../../core/records.js';
 import { addPart } from '../../core/chat.js';
@@ -43,7 +43,7 @@ async function getFolder(caller, data) {
 
   // Order folders get their order's number and statuses
   const orders = {};
-  docs(await db.collection('Orders').where('userId', '==', caller.uid).get()).forEach((o) => {
+  docs(await colAt('Orders').where('userId', '==', caller.uid).get()).forEach((o) => {
     if (o.folder) orders[o.folder] = { orderNumber: o.orderNumber, orderStatus: o.orderStatus, paymentStatus: o.paymentStatus };
   });
 

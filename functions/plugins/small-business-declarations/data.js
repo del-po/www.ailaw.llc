@@ -30,12 +30,12 @@
 // hand) in Clients/ID-…_Name/SmallBusinessDeclarations (delivery.js).
 // ==========================================================
 
-import { ApiError, cleanText, db, formatDate, newCode, now } from '../../core/app.js';
+import { ApiError, cleanText, db, formatDate, newCode, now, docAt } from '../../core/app.js';
 import { clientFolder, makeFolder, removeFolder } from '../../core/files.js';
 import { lawyerName, serviceLawyers } from '../../core/assignment.js';
 import { services } from '../../core/records.js';
 
-export const TOOL = db.doc('ServiceTools/SmallBusinessDeclarations');
+export const TOOL = docAt('ServiceTools/SmallBusinessDeclarations');
 export const FOLDER = 'SmallBusinessDeclarations';
 // Inside the enrolment order's folder
 export const ORDER_FOLDER = 'Declarations';
@@ -190,7 +190,7 @@ export async function cancelByClient(client) {
   const changes = { status: 'ended', endedAt: now(), endedBy: 'client', endsFrom: from, updatedAt: now() };
   await clientRef(client.id).update(changes);
   if (client.orderNumber) {
-    const ref = db.doc('Orders/' + client.orderNumber);
+    const ref = docAt('Orders/' + client.orderNumber);
     const order = (await ref.get()).data();
     if (order && !['completed', 'cancelled'].includes(order.orderStatus)) {
       await ref.update({ orderStatus: 'cancelled', cancelledAt: now(), cancelledBy: 'client', updatedAt: now() });
@@ -306,7 +306,7 @@ export async function verify(key) {
     clientId = await newCode('ID', 'Clients');
     const words = client.name.split(/\s+/);
     const folder = clientFolder(clientId, client.name);
-    await db.doc('Clients/' + clientId).set({
+    await docAt('Clients/' + clientId).set({
       clientId,
       type: 'verified',
       status: 'active',
@@ -350,7 +350,7 @@ async function newClientRecord(name, idNumber, email, note) {
   const clientId = await newCode('ID', 'Clients');
   const words = name.split(/\s+/);
   const folder = clientFolder(clientId, name);
-  await db.doc('Clients/' + clientId).set({
+  await docAt('Clients/' + clientId).set({
     clientId,
     type: 'verified',
     status: 'active',
@@ -391,7 +391,7 @@ export async function addClient(input) {
 
   let record;
   if (input.clientId) {
-    const snap = await db.doc('Clients/' + cleanText(input.clientId, 20)).get();
+    const snap = await docAt('Clients/' + cleanText(input.clientId, 20)).get();
     if (!snap.exists) throw new ApiError('CLIENT_NOT_FOUND');
     record = { id: snap.id, ...snap.data() };
     if (await findClient({ clientId: record.id })) throw new ApiError('ALREADY_ON_LIST');
@@ -441,7 +441,7 @@ export async function deleteClient(key, files) {
   for (const d of drafts.docs) await d.ref.delete();
   await clientRef(client.id).delete();
   if (files && client.clientId) {
-    const record = (await db.doc('Clients/' + client.clientId).get()).data();
+    const record = (await docAt('Clients/' + client.clientId).get()).data();
     if (record?.folder) await removeFolder(`${record.folder}/${FOLDER}`);
   }
   return { deleted: client.id, months: monthsSnap.size, files: !!files };

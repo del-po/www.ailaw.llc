@@ -7,7 +7,7 @@
 // failures, which the Admin Panel's AI Management turns into costs.
 // ==========================================================
 
-import { ApiError, FieldValue, db, log, today } from './app.js';
+import { ApiError, FieldValue, log, today, docAt } from './app.js';
 
 const PROVIDERS = {
   gemini: {
@@ -132,7 +132,7 @@ export async function streamTurn({ messages, tools, settings, keys, onText, side
 async function countUsage({ side, provider, model, promptTokens = 0, completionTokens = 0, failed = false }) {
   const id = `${today()}_${side}_${model}`.replace(/[^A-Za-z0-9_.-]/g, '-');
   try {
-    await db.doc('AiUsage/' + id).set(
+    await docAt('AiUsage/' + id).set(
       {
         date: today(),
         side,

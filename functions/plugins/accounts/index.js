@@ -30,7 +30,18 @@
 // ==========================================================
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { ApiError, cleanKey, cleanText, db, iso, log, newCode, now, titleCase } from '../../core/app.js';
+import {
+  ApiError,
+  cleanKey,
+  cleanText,
+  iso,
+  log,
+  newCode,
+  now,
+  titleCase,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { clientFolder, join, makeFolder, moveFolder, removeProfilePicture, saveProfilePicture } from '../../core/files.js';
 import { cleanReferral } from '../../core/orders.js';
 import { proposeAction } from '../../core/chat-actions.js';
@@ -152,7 +163,7 @@ async function syncProfile(caller, input) {
   }
   delete record.id;
   record.clientId = clientId;
-  await db.doc('Clients/' + clientId).set(record);
+  await docAt('Clients/' + clientId).set(record);
   // A changed login email (confirmed through Firebase's link) reaches the
   // services that send to it
   if (client && before && before !== record.email) await emailChanged(clientId, before, record.email);
@@ -162,7 +173,7 @@ async function syncProfile(caller, input) {
 // 1% declarations: their record there keeps the email declarations go to
 async function emailChanged(clientId, from, to) {
   try {
-    const snap = await db.collection('ServiceTools/SmallBusinessDeclarations/Clients').where('clientId', '==', clientId).get();
+    const snap = await colAt('ServiceTools/SmallBusinessDeclarations/Clients').where('clientId', '==', clientId).get();
     for (const d of snap.docs) {
       if (String(d.data().email || '').toLowerCase() === from) await d.ref.update({ email: to, updatedAt: now() });
     }
@@ -220,7 +231,7 @@ async function updateProfile(caller, input) {
       changes[key] = input[key];
     }
   }
-  await db.doc('Clients/' + client.id).update(changes);
+  await docAt('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
 
@@ -242,7 +253,7 @@ async function setPhoto(caller, data) {
   } else {
     throw new ApiError('INVALID_REQUEST');
   }
-  await db.doc('Clients/' + client.id).update(changes);
+  await docAt('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
 
@@ -258,7 +269,7 @@ async function prepareAccountDeletion(caller) {
 
   const secret = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + DELETE_TICKET_MINUTES * 60 * 1000);
-  await db.doc('Tickets/delete_' + caller.uid).set({ hash: sha256(secret), expiresAt, done: false });
+  await docAt('Tickets/delete_' + caller.uid).set({ hash: sha256(secret), expiresAt, done: false });
   return { userId: caller.uid, secret, expiresAt: expiresAt.toISOString() };
 }
 
@@ -269,7 +280,7 @@ async function finalizeAccountDeletion(_, data, env, body) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(ticket?.userId || '') || !/^[0-9a-f]{64}$/.test(ticket?.secret || '')) {
     throw new ApiError('INVALID_DELETION_TICKET');
   }
-  const ref = db.doc('Tickets/delete_' + ticket.userId);
+  const ref = docAt('Tickets/delete_' + ticket.userId);
   const stored = (await ref.get()).data();
   if (!stored) throw new ApiError('INVALID_DELETION_TICKET');
   if (Date.now() > stored.expiresAt.toDate().getTime()) {
@@ -285,7 +296,7 @@ async function finalizeAccountDeletion(_, data, env, body) {
   // account link and login details go
   const client = await clientByUid(ticket.userId);
   if (client) {
-    await db.doc('Clients/' + client.id).update({
+    await docAt('Clients/' + client.id).update({
       userId: '',
       type: client.type === 'verified' ? 'verified' : 'guest',
       status: 'deleted',
@@ -303,7 +314,7 @@ async function finalizeAccountDeletion(_, data, env, body) {
 // ---------- Admin ----------
 
 async function listUsers() {
-  const snap = await db.collection('Clients').where('userId', '>', '').get();
+  const snap = await colAt('Clients').where('userId', '>', '').get();
   return snap.docs.map((d) => toProfile({ id: d.id, ...d.data() }));
 }
 
@@ -315,12 +326,12 @@ async function setUserStatus(caller, data) {
   const client = await clientByUid(data.userId);
   if (!client) throw new ApiError('PROFILE_NOT_FOUND');
   if (client.role !== 'client') throw new ApiError('PRIVILEGED_ACCOUNT');
-  await db.doc('Clients/' + client.id).update({ status: data.status, updatedAt: now() });
+  await docAt('Clients/' + client.id).update({ status: data.status, updatedAt: now() });
   return toProfile({ ...client, status: data.status });
 }
 
 async function allClients() {
-  return docs(await db.collection('Clients').get())
+  return docs(await colAt('Clients').get())
     .filter((c) => c.status !== 'merged' && (c.status !== 'deleted' || c.type === 'verified'))
     .map(toProfile);
 }
@@ -342,7 +353,7 @@ async function verifyClient(caller, data) {
   if (!client.folder || client.folder.startsWith('drive:')) {
     changes.folder = await makeFolder(clientFolder(client.id, client.displayName));
   }
-  await db.doc('Clients/' + client.id).update(changes);
+  await docAt('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
 
@@ -351,7 +362,7 @@ async function unverifyClient(caller, data) {
   if (!client) throw new ApiError('CLIENT_NOT_FOUND');
   const changes = { type: client.userId ? 'user' : 'guest', updatedAt: now() };
   // The folder stays where it is (their documents stay legal records)
-  await db.doc('Clients/' + client.id).update(changes);
+  await docAt('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
 
@@ -361,7 +372,7 @@ async function setClientNotes(data) {
   const client = await clientById(cleanKey(data.clientId));
   if (!client) throw new ApiError('CLIENT_NOT_FOUND');
   const changes = { notes: cleanText(data.notes, 5000, 'INVALID_NOTES'), updatedAt: now() };
-  await db.doc('Clients/' + client.id).update(changes);
+  await docAt('Clients/' + client.id).update(changes);
   return toProfile({ ...client, ...changes });
 }
 
@@ -386,7 +397,7 @@ async function linkAccount(data) {
   const from = source.folder && !source.folder.startsWith('drive:') ? source.folder : '';
   if (from) await moveFolder(from, folder);
   const swap = (value) => (from ? rewritePaths(value, from, folder) : value);
-  const orders = await db.collection('Orders').where('clientId', '==', source.id).get();
+  const orders = await colAt('Orders').where('clientId', '==', source.id).get();
   for (const order of orders.docs) {
     await rewriteDoc(order.ref, swap);
     await order.ref.update({ clientId: target.id });
@@ -410,8 +421,8 @@ async function linkAccount(data) {
     updatedAt: now(),
   };
   // The login leaves the source first, so it never belongs to two records
-  await db.doc('Clients/' + source.id).update({ userId: '', status: 'merged', mergedInto: target.id, folder: '', updatedAt: now() });
-  await db.doc('Clients/' + target.id).update(changes);
+  await docAt('Clients/' + source.id).update({ userId: '', status: 'merged', mergedInto: target.id, folder: '', updatedAt: now() });
+  await docAt('Clients/' + target.id).update(changes);
   return toProfile({ ...target, ...changes });
 }
 

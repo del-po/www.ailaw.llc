@@ -9,7 +9,7 @@
 // "test" (tool settings) sends to AI Law's own Telegram / email instead.
 // ==========================================================
 
-import { ApiError, COMPANY, db, now } from '../../core/app.js';
+import { ApiError, COMPANY, now, docAt } from '../../core/app.js';
 import { clientFolder as folderOf, join, makeFolder, readFile, saveFile } from '../../core/files.js';
 import { notify, sentBy } from '../../core/communications.js';
 import { orderByNumber } from '../../core/records.js';
@@ -32,7 +32,7 @@ export async function clientFolder(client) {
     if (order?.folder && !order.folder.startsWith('drive:')) return makeFolder(join(order.folder, ORDER_FOLDER));
   }
   if (!client.clientId) return '';
-  const ref = db.doc('Clients/' + client.clientId);
+  const ref = docAt('Clients/' + client.clientId);
   const record = (await ref.get()).data();
   if (!record) return '';
   let folder = record.folder && !record.folder.startsWith('drive:') ? record.folder : '';

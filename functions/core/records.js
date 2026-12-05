@@ -9,7 +9,7 @@
 // Reads that change rarely (settings, services) are kept for a minute.
 // ==========================================================
 
-import { ApiError, COMPANY, COMPANY_DEFAULTS, db, toDate, today } from './app.js';
+import { ApiError, COMPANY, COMPANY_DEFAULTS, toDate, today, colAt, docAt } from './app.js';
 
 const cache = new Map();
 
@@ -32,7 +32,7 @@ export { all as docs, data as doc };
 // ---------- Settings ----------
 
 export async function setting(name) {
-  return cached('setting:' + name, 60, async () => data(await db.doc('Settings/' + name).get()) || {});
+  return cached('setting:' + name, 60, async () => data(await docAt('Settings/' + name).get()) || {});
 }
 
 // Settings → company over the defaults in core/app.js: empty values keep the default
@@ -59,19 +59,19 @@ export async function chatSettings() {
 
 export async function clientByUid(uid) {
   if (!uid) return null;
-  const snap = await db.collection('Clients').where('userId', '==', uid).limit(1).get();
+  const snap = await colAt('Clients').where('userId', '==', uid).limit(1).get();
   return snap.empty ? null : data(snap.docs[0]);
 }
 
 export async function clientById(clientId) {
-  return clientId ? data(await db.doc('Clients/' + clientId).get()) : null;
+  return clientId ? data(await docAt('Clients/' + clientId).get()) : null;
 }
 
 // A guest or verified client without an account, found by email
 export async function clientByEmail(email) {
   const wanted = String(email || '').trim().toLowerCase();
   if (!wanted) return null;
-  const snap = await db.collection('Clients').where('email', '==', wanted).get();
+  const snap = await colAt('Clients').where('email', '==', wanted).get();
   return all(snap)[0] || null;
 }
 
@@ -87,14 +87,14 @@ export function clientLevel(client) {
 // ---------- Lawyers ----------
 
 export async function lawyerById(lawyerId) {
-  return lawyerId ? data(await db.doc('Staff/' + lawyerId).get()) : null;
+  return lawyerId ? data(await docAt('Staff/' + lawyerId).get()) : null;
 }
 
 // ---------- Services ----------
 
 // Every service, kept for a minute; the price check uses the live record
 export async function services() {
-  return cached('services', 60, async () => all(await db.collection('Services').get()));
+  return cached('services', 60, async () => all(await colAt('Services').get()));
 }
 
 export async function serviceBySlug(slug) {
@@ -105,7 +105,7 @@ export async function serviceBySlug(slug) {
 // price trend in Analytics: written when a service is made and whenever its
 // price changes
 export async function recordPrice(serviceId, price, currency, caller) {
-  await db.collection(`Services/${serviceId}/PriceHistory`).add({
+  await colAt(`Services/${serviceId}/PriceHistory`).add({
     price: Number(price) || 0,
     currency: currency || 'GEL',
     at: new Date(),
@@ -131,12 +131,12 @@ export function priceOf(service) {
 // ---------- Orders ----------
 
 export async function orderByNumber(orderNumber) {
-  return orderNumber ? data(await db.doc('Orders/' + orderNumber).get()) : null;
+  return orderNumber ? data(await docAt('Orders/' + orderNumber).get()) : null;
 }
 
 // Orders also have a uuid (orderId), which the website uses in links
 export async function orderById(orderId) {
-  const snap = await db.collection('Orders').where('orderId', '==', String(orderId)).limit(1).get();
+  const snap = await colAt('Orders').where('orderId', '==', String(orderId)).limit(1).get();
   return snap.empty ? null : data(snap.docs[0]);
 }
 
@@ -144,7 +144,7 @@ export async function orderById(orderId) {
 // month (each step has cycle: 'yyyy-MM'): only the latest month's are
 // returned, unless allCycles.
 export async function orderSteps(orderNumber, { allCycles = false } = {}) {
-  const snap = await db.collection(`Orders/${orderNumber}/Steps`).orderBy('stepNo').get();
+  const snap = await colAt(`Orders/${orderNumber}/Steps`).orderBy('stepNo').get();
   const list = all(snap);
   if (allCycles) return list;
   const cycles = list.map((s) => s.cycle).filter(Boolean).sort();
@@ -152,7 +152,7 @@ export async function orderSteps(orderNumber, { allCycles = false } = {}) {
 }
 
 export async function orderItems(orderNumber) {
-  return all(await db.collection(`Orders/${orderNumber}/Items`).get());
+  return all(await colAt(`Orders/${orderNumber}/Items`).get());
 }
 
 export async function requireOrder(orderNumber) {

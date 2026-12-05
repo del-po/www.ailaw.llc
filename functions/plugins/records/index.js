@@ -36,7 +36,21 @@
 
 import { unenrol } from '../small-business-declarations/data.js';
 import { getAuth } from 'firebase-admin/auth';
-import { ApiError, FieldValue, cleanKey, cleanText, db, iso, newCode, now, slugify, toDate, validEmail } from '../../core/app.js';
+import {
+  ApiError,
+  FieldValue,
+  cleanKey,
+  cleanText,
+  db,
+  iso,
+  newCode,
+  now,
+  slugify,
+  toDate,
+  validEmail,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { lawyerFolder, makeFolder, registrationFolder, removeFolder, serviceFolder } from '../../core/files.js';
 import { requireSuperadmin } from '../../core/guard.js';
 import { docs, forget, recordPrice, setting } from '../../core/records.js';
@@ -389,7 +403,7 @@ const labelOf = (key) => {
 };
 
 async function allOf(kind) {
-  return docs(await db.collection(kindOf(kind).collection).get());
+  return docs(await colAt(kindOf(kind).collection).get());
 }
 
 // ---------- Reading ----------
@@ -439,7 +453,7 @@ async function leadLawyers() {
 }
 
 async function requireRecord(kind, id) {
-  const snap = await db.doc(`${kindOf(kind).collection}/${cleanKey(id, 'RECORD_NOT_FOUND')}`).get();
+  const snap = await docAt(`${kindOf(kind).collection}/${cleanKey(id, 'RECORD_NOT_FOUND')}`).get();
   if (!snap.exists) throw new ApiError('RECORD_NOT_FOUND');
   return { id: snap.id, ...snap.data() };
 }
@@ -447,16 +461,16 @@ async function requireRecord(kind, id) {
 // What belongs to a record, for its page
 async function related(kind, r) {
   if (kind === 'services') {
-    const orders = docs(await db.collection('Orders').where('serviceId', '==', r.id).get());
-    const history = docs(await db.collection(`Services/${r.id}/PriceHistory`).orderBy('at', 'desc').limit(50).get());
+    const orders = docs(await colAt('Orders').where('serviceId', '==', r.id).get());
+    const history = docs(await colAt(`Services/${r.id}/PriceHistory`).orderBy('at', 'desc').limit(50).get());
     return { orders: orders.map(orderLine), priceHistory: history.map((h) => ({ price: h.price, currency: h.currency || '', at: iso(h.at), by: h.by || '' })) };
   }
   if (kind === 'clients') {
-    const orders = docs(await db.collection('Orders').where('clientId', '==', r.id).get());
+    const orders = docs(await colAt('Orders').where('clientId', '==', r.id).get());
     return { orders: orders.map(orderLine), folder: r.folder || '' };
   }
   if (kind === 'orders') {
-    const sub = async (name) => docs(await db.collection(`Orders/${r.id}/${name}`).get()).map((d) => plain(d));
+    const sub = async (name) => docs(await colAt(`Orders/${r.id}/${name}`).get()).map((d) => plain(d));
     const [items, steps, assignments] = await Promise.all([sub('Items'), sub('Steps'), sub('Assignments')]);
     steps.sort((a, b) => Number(a.stepNo) - Number(b.stepNo));
     return { items, steps, assignments, folder: r.folder || '', internalFolder: r.internalFolder || '' };
@@ -514,7 +528,7 @@ async function update(caller, data) {
   const changes = await changesFor(kind, data.values, await allOf(kind));
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
   if (kind === 'services') await checkServiceLawyers(changes);
-  await db.doc(`${k.collection}/${r.id}`).update({ ...changes, updatedAt: now() });
+  await docAt(`${k.collection}/${r.id}`).update({ ...changes, updatedAt: now() });
   await afterChange(kind, r, changes, caller);
   return get({ kind, id: r.id });
 }
@@ -525,7 +539,7 @@ async function checkServiceLawyers(changes) {
   if (!('lawyers' in changes)) return;
   const ids = [...new Set(changes.lawyers)];
   for (const id of ids) {
-    const lawyer = (await db.doc('Staff/' + id).get()).data();
+    const lawyer = (await docAt('Staff/' + id).get()).data();
     if (!lawyer || !['approved', 'active'].includes(lawyer.status)) throw new ApiError('LAWYER_NOT_AVAILABLE');
   }
   changes.lawyers = ids;
@@ -549,7 +563,7 @@ async function clientLogin(email, name) {
   const auth = getAuth();
   try {
     const user = await auth.getUserByEmail(email);
-    const linked = await db.collection('Clients').where('userId', '==', user.uid).limit(1).get();
+    const linked = await colAt('Clients').where('userId', '==', user.uid).limit(1).get();
     if (!linked.empty) throw new ApiError('CLIENT_EXISTS');
     if (!user.emailVerified) await auth.updateUser(user.uid, { emailVerified: true });
     return user;
@@ -656,7 +670,7 @@ async function create(caller, data, env) {
     base = { lawyerId: id, status: 'applied', appliedAt: stamp, userId: '', folder };
   }
   if (!id) throw new ApiError('INVALID_NAME');
-  const ref = db.doc(`${k.collection}/${id}`);
+  const ref = docAt(`${k.collection}/${id}`);
   if ((await ref.get()).exists) throw new ApiError('ALREADY_EXISTS');
   await ref.set({ ...base, ...values, createdAt: stamp, updatedAt: stamp });
   if (kind === 'services') {
@@ -678,14 +692,14 @@ async function remove(caller, data) {
   const r = await requireRecord(kind, data.id);
   if (k.remove === 'hard') {
     if (kind === 'services') {
-      const used = await db.collection('Orders').where('serviceId', '==', r.id).limit(1).get();
+      const used = await colAt('Orders').where('serviceId', '==', r.id).limit(1).get();
       if (!used.empty) throw new ApiError('SERVICE_HAS_ORDERS');
     }
-    await db.recursiveDelete(db.doc(`${k.collection}/${r.id}`));
+    await db.recursiveDelete(docAt(`${k.collection}/${r.id}`));
     if (kind === 'services') forget('services');
     return { deleted: true };
   }
-  await db.doc(`${k.collection}/${r.id}`).update({ archived: true, archivedAt: now(), archivedBy: caller.email || '', updatedAt: now() });
+  await docAt(`${k.collection}/${r.id}`).update({ archived: true, archivedAt: now(), archivedBy: caller.email || '', updatedAt: now() });
   return { archived: true };
 }
 
@@ -707,7 +721,7 @@ async function purgeOrder(data) {
   await forgetAudit(r.id);
 
   // The record with Items, Steps, Assignments and anything else under it
-  await db.recursiveDelete(db.doc('Orders/' + r.id));
+  await db.recursiveDelete(docAt('Orders/' + r.id));
   return { deleted: true };
 }
 
@@ -730,7 +744,7 @@ async function purgeLawyer(data) {
   }
 
   await forgetAudit(r.id);
-  await db.recursiveDelete(db.doc('Staff/' + r.id));
+  await db.recursiveDelete(docAt('Staff/' + r.id));
   return { deleted: true };
 }
 
@@ -739,7 +753,7 @@ async function purgeClient(data) {
   const r = await requireRecord('clients', data.id);
 
   // Their orders, each erased the way a single order is
-  const orders = await db.collection('Orders').where('clientId', '==', r.id).get();
+  const orders = await colAt('Orders').where('clientId', '==', r.id).get();
   for (const o of orders.docs) await purgeOrder({ id: o.id });
 
   if (r.folder && !String(r.folder).startsWith('drive:')) await removeFolder(r.folder);
@@ -753,9 +767,9 @@ async function purgeClient(data) {
 
   // What their login left: chats (with messages), daily usage, the login itself
   if (r.userId) {
-    const chats = await db.collection('Chat').where('ownerId', '==', r.userId).get();
+    const chats = await colAt('Chat').where('ownerId', '==', r.userId).get();
     for (const c of chats.docs) await db.recursiveDelete(c.ref);
-    const usage = await db.collection('Usage').where('ownerId', '==', r.userId).get();
+    const usage = await colAt('Usage').where('ownerId', '==', r.userId).get();
     for (const u of usage.docs) await u.ref.delete();
     try {
       await getAuth().deleteUser(r.userId);
@@ -765,7 +779,7 @@ async function purgeClient(data) {
   }
 
   await forgetAudit(r.id);
-  await db.recursiveDelete(db.doc('Clients/' + r.id));
+  await db.recursiveDelete(docAt('Clients/' + r.id));
   return { deleted: true };
 }
 
@@ -779,7 +793,7 @@ async function purge(caller, data) {
 
 // Earlier audit entries about a record (its deletion is still recorded)
 async function forgetAudit(id) {
-  const audits = await db.collection('AuditLog').where('target.id', '==', id).get();
+  const audits = await colAt('AuditLog').where('target.id', '==', id).get();
   for (let i = 0; i < audits.docs.length; i += 400) {
     const batch = db.batch();
     audits.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
@@ -791,7 +805,7 @@ async function archiveService(caller, data) {
   if (data.kind !== 'services') throw new ApiError('INVALID_REQUEST');
   const r = await requireRecord('services', data.id);
   if (r.archived === true) return { archived: true };
-  await db.doc('Services/' + r.id).update({
+  await docAt('Services/' + r.id).update({
     archived: true,
     archivedAt: now(),
     archivedBy: caller.email || '',
@@ -817,7 +831,7 @@ async function restore(data) {
     changes.status = r.statusBeforeArchive || r.status || 'draft';
     changes.statusBeforeArchive = FieldValue.delete();
   }
-  await db.doc(`${kindOf(kind).collection}/${r.id}`).update(changes);
+  await docAt(`${kindOf(kind).collection}/${r.id}`).update(changes);
   if (kind === 'services') forget('services');
   return get({ kind, id: r.id });
 }

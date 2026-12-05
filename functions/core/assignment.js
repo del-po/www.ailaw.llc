@@ -29,7 +29,7 @@
 // A service without the field is order-based.
 // ==========================================================
 
-import { ApiError, FieldValue, cleanText, db, iso, now, uuid } from './app.js';
+import { ApiError, FieldValue, cleanText, iso, now, uuid, colAt, docAt } from './app.js';
 import { join, makeFolder } from './files.js';
 import { pluginRecords } from './loader.js';
 import { docs, lawyerById, serviceBySlug } from './records.js';
@@ -115,7 +115,7 @@ export async function assignLawyer(order, lawyer, options, env) {
   if (!lawyer || !['approved', 'active'].includes(lawyer.status)) throw new ApiError('LAWYER_NOT_AVAILABLE');
   const role = ROLES.includes(options.role) ? options.role : 'lead';
 
-  const existing = docs(await db.collection(`Orders/${order.orderNumber}/Assignments`).where('lawyerId', '==', lawyer.id).get());
+  const existing = docs(await colAt(`Orders/${order.orderNumber}/Assignments`).where('lawyerId', '==', lawyer.id).get());
   if (existing.some((a) => a.status !== 'cancelled')) throw new ApiError('ALREADY_ASSIGNED');
 
   const name = `${lawyer.firstName} ${lawyer.lastName}`.trim();
@@ -152,8 +152,8 @@ export async function assignLawyer(order, lawyer, options, env) {
     payout: { status: 'unpaid', paidAt: null, reference: '' },
     history: [{ at: now(), event: 'assigned', note: options.historyNote || '', by: options.by || '' }],
   };
-  await db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).set(record);
-  await db.doc('Orders/' + order.orderNumber).update({ internalFolder: internal, updatedAt: now() });
+  await docAt(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).set(record);
+  await docAt('Orders/' + order.orderNumber).update({ internalFolder: internal, updatedAt: now() });
 
   const link = `${env.origin}/assignments/${assignmentId}`;
   const due = record.dueAt ? record.dueAt.toISOString().slice(0, 10) : '';
@@ -189,13 +189,13 @@ export async function assignLawyer(order, lawyer, options, env) {
     },
     env,
   );
-  if (sent) await db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).update({ notifiedAt: now() });
+  if (sent) await docAt(`Orders/${order.orderNumber}/Assignments/${assignmentId}`).update({ notifiedAt: now() });
   return { assignmentId, ...record, assignedAt: iso(record.assignedAt), dueAt: iso(record.dueAt), history: undefined };
 }
 
 // Takes a lawyer off an order: the assignment is cancelled and they hear of it
 export async function cancelAssignment(order, assignmentId, env, by = '', why = '') {
-  const ref = db.doc(`Orders/${order.orderNumber}/Assignments/${assignmentId}`);
+  const ref = docAt(`Orders/${order.orderNumber}/Assignments/${assignmentId}`);
   const a = (await ref.get()).data();
   if (!a || a.status === 'cancelled') throw new ApiError('ASSIGNMENT_NOT_FOUND');
   await ref.update({ status: 'cancelled', cancelledAt: now() });
@@ -219,7 +219,7 @@ export async function cancelAssignment(order, assignmentId, env, by = '', why = 
 // The order is paid: a lawyer who won it with a promised time while it was
 // unpaid gets the deadline now (payment + their hours)
 export async function startPromisedClock(orderNumber, paidAt = now()) {
-  const snap = await db.collection(`Orders/${orderNumber}/Assignments`).get();
+  const snap = await colAt(`Orders/${orderNumber}/Assignments`).get();
   for (const d of snap.docs) {
     const a = d.data();
     if (a.status === 'cancelled' || a.dueAt || !(Number(a.promisedHours) > 0)) continue;

@@ -22,7 +22,7 @@
 
 import { progressSummary } from './progress.js';
 import { ensureClient } from '../plugins/accounts/index.js';
-import { ApiError, cleanText, db, formatDate, iso, log, now, uuid } from './app.js';
+import { ApiError, cleanText, db, formatDate, iso, log, now, uuid, docAt } from './app.js';
 import {
   LEVELS,
   chatSettings,
@@ -253,7 +253,7 @@ export async function createOrder(caller, items, extra = {}) {
   };
 
   const batch = db.batch();
-  const ref = db.doc('Orders/' + orderNumber);
+  const ref = docAt('Orders/' + orderNumber);
   batch.set(ref, order);
   lines.forEach((line, i) => batch.set(ref.collection('Items').doc(String(i + 1)), line));
   await batch.commit();

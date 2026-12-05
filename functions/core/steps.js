@@ -36,7 +36,7 @@
 // Plugins may add their own with registerCapabilities().
 // ==========================================================
 
-import { ApiError, db, formatDate, log, now, parseJson } from './app.js';
+import { ApiError, db, formatDate, log, now, parseJson, docAt } from './app.js';
 import { orderByNumber, orderSteps, serviceBySlug, setting } from './records.js';
 import { readFile } from './files.js';
 import { sendMail } from './send.js';
@@ -84,8 +84,8 @@ async function realign(orderNumber, steps) {
   const batch = db.batch();
   for (const s of steps) {
     const { id, ...data } = s;
-    batch.set(db.doc(`Orders/${orderNumber}/Steps/${month}-${pad(s.stepNo)}`), { ...data, cycle: month, updatedAt: now() });
-    batch.delete(db.doc(`Orders/${orderNumber}/Steps/${id}`));
+    batch.set(docAt(`Orders/${orderNumber}/Steps/${month}-${pad(s.stepNo)}`), { ...data, cycle: month, updatedAt: now() });
+    batch.delete(docAt(`Orders/${orderNumber}/Steps/${id}`));
   }
   await batch.commit();
   return orderSteps(orderNumber);
@@ -114,12 +114,12 @@ export async function startSteps(orderNumber, steps, env, cycle = '') {
     }));
   if (monthly) {
     if ((await orderSteps(orderNumber, { allCycles: true })).some((s) => s.cycle === month)) return;
-    if (order.cycle !== 'monthly') await db.doc('Orders/' + orderNumber).update({ cycle: 'monthly', workflow: template });
+    if (order.cycle !== 'monthly') await docAt('Orders/' + orderNumber).update({ cycle: 'monthly', workflow: template });
   }
   const batch = db.batch();
   template.forEach((s) => {
     const id = (month ? month + '-' : '') + pad(s.stepNo);
-    batch.set(db.doc(`Orders/${orderNumber}/Steps/${id}`), {
+    batch.set(docAt(`Orders/${orderNumber}/Steps/${id}`), {
       ...s,
       ...(month ? { cycle: month } : {}),
       status: 'waiting',
@@ -147,7 +147,7 @@ async function run(orderNumber, env) {
   let steps = await orderSteps(orderNumber);
   if (!steps.length) return;
   if (order.cycle === 'monthly') steps = await realign(orderNumber, steps);
-  const stepRef = (s) => db.doc(`Orders/${orderNumber}/Steps/${s.id}`);
+  const stepRef = (s) => docAt(`Orders/${orderNumber}/Steps/${s.id}`);
 
   for (const step of steps) {
     if (step.status === 'done' || step.status === 'skipped') continue;
@@ -192,7 +192,7 @@ async function run(orderNumber, env) {
     return;
   }
 
-  await db.doc('Orders/' + orderNumber).update({
+  await docAt('Orders/' + orderNumber).update({
     orderStatus: 'completed',
     completedAt: now(),
     updatedAt: now(),
@@ -239,7 +239,7 @@ export async function completeStep(orderNumber, stepNo, result, note, env) {
   const text = String(result || '').trim();
   if (step.config?.needsFile && !isUrl(text) && !isFile(text)) throw new ApiError('FILE_LINK_REQUIRED');
   const review = step.config?.needsApproval === true;
-  await db.doc(`Orders/${orderNumber}/Steps/${step.id}`).update({
+  await docAt(`Orders/${orderNumber}/Steps/${step.id}`).update({
     status: review ? 'review' : 'done',
     result: text,
     note: String(note || '').trim(),
@@ -255,7 +255,7 @@ export async function completeStep(orderNumber, stepNo, result, note, env) {
 export async function approveStep(orderNumber, stepNo, approved, note, env) {
   const step = (await orderSteps(orderNumber)).find((s) => s.stepNo === Number(stepNo));
   if (!step || step.status !== 'review') throw new ApiError('NOT_IN_REVIEW');
-  const ref = db.doc(`Orders/${orderNumber}/Steps/${step.id}`);
+  const ref = docAt(`Orders/${orderNumber}/Steps/${step.id}`);
   if (approved) {
     await ref.update({ status: 'done', approvedAt: now(), completedAt: now(), updatedAt: now() });
     await advance(orderNumber, env);
@@ -310,7 +310,7 @@ registerCapabilities({
     const value = Math.round(Number(details[config.base] || 0) * Number(config.rate) * 100) / 100;
     details[config.output] = value;
     order.details = details;
-    await db.doc('Orders/' + order.orderNumber).update({ details, updatedAt: now() });
+    await docAt('Orders/' + order.orderNumber).update({ details, updatedAt: now() });
     return `${config.output} = ${value}`;
   },
 
@@ -327,7 +327,7 @@ registerCapabilities({
       (files.length ? '\n\nThe documents are in your account, under Documents.' : '');
 
     if (order.conversationId) {
-      const chat = db.doc('Chat/' + order.conversationId);
+      const chat = docAt('Chat/' + order.conversationId);
       if ((await chat.get()).exists) {
         await chat.collection('Messages').add({ role: 'assistant', text, parts: [], deleted: false, createdAt: now() });
         await chat.update({ updatedAt: now() });

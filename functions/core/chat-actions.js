@@ -10,10 +10,10 @@
 // result / error, createdAt, doneAt
 // ==========================================================
 
-import { ApiError, db, now } from './app.js';
+import { ApiError, db, now, colAt } from './app.js';
 import { addPart } from './chat.js';
 
-const actions = () => db.collection('ChatActions');
+const actions = () => colAt('ChatActions');
 
 // action: the door action to run on Confirm ('declarations:setStatus' …);
 // title + lines: what the card says will happen; danger: deleting and the like

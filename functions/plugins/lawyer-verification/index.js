@@ -13,7 +13,17 @@
 // Statuses: applied → approved → active (first Workspace visit); left, suspended
 // ==========================================================
 
-import { ApiError, COMPANY, cleanKey, cleanText, db, iso, newCode, now } from '../../core/app.js';
+import {
+  ApiError,
+  COMPANY,
+  cleanKey,
+  cleanText,
+  iso,
+  newCode,
+  now,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { lawyerAuth } from '../../core/guard.js';
 import { join, lawyerFolder, makeFolder, registrationFolder, saveFile } from '../../core/files.js';
 import { docs, lawyerById } from '../../core/records.js';
@@ -85,7 +95,7 @@ async function apply(_, data, env) {
   const files = FILES.map((f) => upload(data.files?.[f.key], f)).filter(Boolean);
 
   // One open application per email
-  const open = docs(await db.collection('Staff').where('email', '==', email).get())
+  const open = docs(await colAt('Staff').where('email', '==', email).get())
     .some((s) => ['applied', 'approved', 'active'].includes(s.status));
   if (open) throw new ApiError('ALREADY_APPLIED');
 
@@ -113,7 +123,7 @@ async function apply(_, data, env) {
     updatedAt: now(),
     notes: '',
   };
-  await db.doc('Staff/' + lawyerId).set(record);
+  await docAt('Staff/' + lawyerId).set(record);
 
   await mail(env, {
     to: email,
@@ -172,7 +182,7 @@ function toAdminLawyer(s) {
 }
 
 async function adminLawyers() {
-  return docs(await db.collection('Staff').get())
+  return docs(await colAt('Staff').get())
     .map(toAdminLawyer)
     .sort((a, b) => String(b.appliedAt).localeCompare(String(a.appliedAt)));
 }
@@ -225,7 +235,7 @@ export async function activateLawyer(s, env) {
   const login = `${env.origin}/lawyer/login`;
   const link = await passwordLink(auth, email, login);
 
-  await db.doc('Staff/' + s.id).update({
+  await docAt('Staff/' + s.id).update({
     userId: user.uid,
     status: s.status === 'active' ? 'active' : 'approved',
     verifiedAt: s.verifiedAt || now(),
@@ -255,7 +265,7 @@ export async function activateLawyer(s, env) {
 
 // An approved lawyer's login, (re)sent: a set-your-password link to their email
 async function sendLogin(data, env) {
-  const snap = await db.doc('Staff/' + cleanKey(data.lawyerId, 'LAWYER_NOT_FOUND')).get();
+  const snap = await docAt('Staff/' + cleanKey(data.lawyerId, 'LAWYER_NOT_FOUND')).get();
   const s = snap.exists ? { id: snap.id, ...snap.data() } : null;
   if (!s) throw new ApiError('LAWYER_NOT_FOUND');
   if (!['approved', 'active'].includes(s.status)) throw new ApiError('LAWYER_NOT_APPROVED');
@@ -265,7 +275,7 @@ async function sendLogin(data, env) {
 
 async function reject(caller, data, env) {
   const s = await pending(data.lawyerId);
-  await db.doc('Staff/' + s.id).update({
+  await docAt('Staff/' + s.id).update({
     status: 'left',
     updatedAt: now(),
     notes: [s.notes, `Not approved ${now().toISOString().slice(0, 10)}`].filter(Boolean).join(' · '),

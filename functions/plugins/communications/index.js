@@ -11,7 +11,7 @@
 //   communications:settings:set      { [channel]: true | false } (email stays on)
 // ==========================================================
 
-import { ApiError, db } from '../../core/app.js';
+import { ApiError, docAt } from '../../core/app.js';
 import {
   channelList,
   channelsOfRecord,
@@ -30,7 +30,7 @@ function ownId(caller, side) {
 }
 
 async function own(caller, side) {
-  const snap = await db.doc(`${COLLECTIONS[side]}/${ownId(caller, side)}`).get();
+  const snap = await docAt(`${COLLECTIONS[side]}/${ownId(caller, side)}`).get();
   return channelsOfRecord(snap.data());
 }
 

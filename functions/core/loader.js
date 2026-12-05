@@ -23,14 +23,14 @@
 // A plugin with no code folder (e.g. declarations) is pure data.
 // ==========================================================
 
-import { db } from './app.js';
+import { colAt } from './app.js';
 import { cached, docs, setting } from './records.js';
 import { registerCapabilities } from './steps.js';
 
 export async function pluginRecords() {
   return cached('plugins', 60, async () => {
     const map = {};
-    docs(await db.collection('Plugins').get()).forEach((p) => (map[p.id] = p));
+    docs(await colAt('Plugins').get()).forEach((p) => (map[p.id] = p));
     return map;
   });
 }

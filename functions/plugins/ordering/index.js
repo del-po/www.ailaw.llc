@@ -40,7 +40,6 @@ import {
   cleanKey,
   cleanName,
   cleanText,
-  db,
   formatDate,
   log,
   newCode,
@@ -48,6 +47,8 @@ import {
   parseJson,
   titleCase,
   validEmail,
+  colAt,
+  docAt,
 } from '../../core/app.js';
 import { addPart, openService } from '../../core/chat.js';
 import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile } from '../../core/files.js';
@@ -73,7 +74,7 @@ import { auctionOn } from '../../core/auction.js';
 export async function setupOrder(orderNumber, env) {
   const order = await orderByNumber(orderNumber);
   if (!order) return;
-  const ref = db.doc('Orders/' + orderNumber);
+  const ref = docAt('Orders/' + orderNumber);
 
   if (!validEmail(order.customerEmail)) {
     await log('setup ' + orderNumber, 'CustomerEmail is missing or invalid');
@@ -91,7 +92,7 @@ export async function setupOrder(orderNumber, env) {
     let base = client.folder && !client.folder.startsWith('drive:') ? client.folder : '';
     if (!base) {
       base = await makeFolder(clientFolder(client.id, client.displayName || order.customerName));
-      await db.doc('Clients/' + client.id).update({ folder: base, updatedAt: now() });
+      await docAt('Clients/' + client.id).update({ folder: base, updatedAt: now() });
     }
     const year = formatDate(order.createdAt, 'yyyy');
     const stamp = formatDate(order.createdAt, 'yyyy-MM-dd_HH-mm-ss');
@@ -255,8 +256,8 @@ const CODE_TRIES = 5;
 const CODES_PER_HOUR = 5;
 const GUEST_ORDERS_PER_DAY = 3;
 const sha = (text) => createHash('sha256').update(String(text)).digest('hex');
-const codeRef = (email) => db.doc('Tickets/guestcode_' + sha(email).slice(0, 32));
-const browserRef = (caller) => db.doc('Tickets/guestbrowser_' + sha(caller.ownerId).slice(0, 32));
+const codeRef = (email) => docAt('Tickets/guestcode_' + sha(email).slice(0, 32));
+const browserRef = (caller) => docAt('Tickets/guestbrowser_' + sha(caller.ownerId).slice(0, 32));
 
 function guestEmail(value) {
   const email = String(value || '').trim().toLowerCase();
@@ -328,7 +329,7 @@ async function guestClient(caller, input = {}) {
   await ref.update({ hash: '', tries: CODE_TRIES });
 
   const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-  const recent = (await db.collection('Orders').where('customerEmail', '==', email).get()).docs.filter(
+  const recent = (await colAt('Orders').where('customerEmail', '==', email).get()).docs.filter(
     (d) => !d.data().userId && +(d.data().createdAt?.toDate?.() || 0) > dayAgo,
   );
   if (recent.length >= GUEST_ORDERS_PER_DAY) throw new ApiError('TOO_MANY_ORDERS');
@@ -365,7 +366,7 @@ async function newGuest({ firstName, lastName, email, phone = '', verified = fal
     lastLoginAt: null,
   };
   record.folder = await makeFolder(clientFolder(clientId, record.displayName));
-  await db.doc('Clients/' + clientId).set(record);
+  await docAt('Clients/' + clientId).set(record);
   return { id: clientId, ...record };
 }
 
@@ -491,7 +492,7 @@ async function adminCreateOrder(caller, data, env) {
   await startWorkflow(order.orderNumber, env);
   await auctionOn('placed', order.orderNumber, env);
   // Already paid: the on-paid job sends the receipt and starts the work
-  if (paid) await db.doc('Orders/' + order.orderNumber).update({ paymentStatus: 'paid', updatedAt: now() });
+  if (paid) await docAt('Orders/' + order.orderNumber).update({ paymentStatus: 'paid', updatedAt: now() });
   return toOrder(await orderByNumber(order.orderNumber), await orderItems(order.orderNumber));
 }
 
@@ -504,7 +505,7 @@ async function adminOrder(data) {
 // The agreement is made again from the order's current details (same file name)
 async function remakeAgreement(caller, data, env) {
   const order = await adminOrder(data);
-  await db.doc('Orders/' + order.orderNumber).update({ agreement: '', updatedAt: now() });
+  await docAt('Orders/' + order.orderNumber).update({ agreement: '', updatedAt: now() });
   await setupOrder(order.orderNumber, env);
   const fresh = await orderByNumber(order.orderNumber);
   if (!fresh.agreement) throw new ApiError('AGREEMENT_FAILED');
@@ -513,7 +514,7 @@ async function remakeAgreement(caller, data, env) {
 
 async function resendEmail(caller, data, env) {
   const order = await adminOrder(data);
-  await db.doc('Orders/' + order.orderNumber).update({ emailedAt: null, updatedAt: now() });
+  await docAt('Orders/' + order.orderNumber).update({ emailedAt: null, updatedAt: now() });
   await setupOrder(order.orderNumber, env);
   const fresh = await orderByNumber(order.orderNumber);
   if (!fresh.emailedAt) throw new ApiError('EMAIL_FAILED');

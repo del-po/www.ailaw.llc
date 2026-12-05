@@ -48,7 +48,7 @@
 // actions are on the lawyer door, plugins/assignments).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, log, now, validEmail } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, log, now, validEmail, colAt } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { join, makeFolder } from '../../core/files.js';
@@ -264,7 +264,7 @@ async function myDeclarations(caller, data) {
   // The service's orders (agreements): shown inside this one entry
   const slug = (await declarationsService())?.serviceId;
   const orders = slug && client.clientId
-    ? docs(await db.collection('Orders').where('clientId', '==', client.clientId).get())
+    ? docs(await colAt('Orders').where('clientId', '==', client.clientId).get())
         .filter((o) => o.serviceId === slug && o.orderStatus !== 'deleted')
         .map((o) => ({ orderId: o.orderId, orderNumber: o.orderNumber, current: o.orderNumber === client.orderNumber }))
     : [];

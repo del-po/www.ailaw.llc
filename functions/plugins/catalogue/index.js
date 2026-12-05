@@ -12,7 +12,7 @@
 // in its plugin (service.plugin → Plugins/{id}).
 // ==========================================================
 
-import { ApiError, COMPANY, db, formatDate, now, slugify, toDate } from '../../core/app.js';
+import { ApiError, COMPANY, db, formatDate, now, slugify, toDate, docAt } from '../../core/app.js';
 import { addPart, openService } from '../../core/chat.js';
 import { join, makeFolder, publicUrl, savePicture, serviceFolder } from '../../core/files.js';
 import { CHECKOUT_FIELDS, FIELD_RULES } from '../../core/orders.js';
@@ -181,7 +181,7 @@ async function createService(input) {
     chatSummary: '', whenToOffer: '', link: '', plugin: '', image: '',
     shortDescription: '', description: '', status: 'draft', createdAt: now(),
   }, list);
-  await db.doc('Services/' + s.serviceId).set(s);
+  await docAt('Services/' + s.serviceId).set(s);
   forget('services');
   await recordPrice(s.serviceId, s.price, s.currency);
   return toAdmin(s);
@@ -194,8 +194,8 @@ async function updateService(id, input) {
   const { id: oldSlug, ...base } = old;
   const s = await checkService(input, base, list);
   // The slug is the record's id: a new slug moves the record
-  if (s.serviceId !== oldSlug) await db.doc('Services/' + oldSlug).delete();
-  await db.doc('Services/' + s.serviceId).set(s);
+  if (s.serviceId !== oldSlug) await docAt('Services/' + oldSlug).delete();
+  await docAt('Services/' + s.serviceId).set(s);
   forget('services');
   if (Number(s.price) !== Number(old.price)) await recordPrice(s.serviceId, s.price, s.currency);
   return toAdmin(s);
@@ -205,7 +205,7 @@ async function updateService(id, input) {
 async function archiveService(id) {
   const old = (await allServices()).find((s) => Number(s.number) === Number(id));
   if (!old) throw new ApiError('Service not found.');
-  await db.doc('Services/' + old.id).update({ status: 'inactive', updatedAt: now() });
+  await docAt('Services/' + old.id).update({ status: 'inactive', updatedAt: now() });
   forget('services');
   return { ID: Number(id), Status: 'Inactive' };
 }
@@ -216,7 +216,7 @@ async function uploadImage(id, file) {
   // Into the service's own folder (made now for a service from before folders)
   const folder = old.folder || (await makeFolder(serviceFolder(old.serviceId)));
   const image = await savePicture(join(folder, 'picture'), file);
-  await db.doc('Services/' + old.id).update({ image, folder, updatedAt: now() });
+  await docAt('Services/' + old.id).update({ image, folder, updatedAt: now() });
   forget('services');
   return toAdmin({ ...old, image, folder });
 }
@@ -249,7 +249,7 @@ async function setWorkflow(slug, steps, cycle) {
   if (!s) throw new ApiError('SERVICE_NOT_FOUND');
   const changes = { workflow: cleanWorkflow(steps), updatedAt: now() };
   if (cycle !== undefined) changes.cycle = cycle === 'monthly' ? 'monthly' : '';
-  await db.doc('Services/' + s.id).update(changes);
+  await docAt('Services/' + s.id).update(changes);
   forget('services');
   return getWorkflow(s.serviceId);
 }
@@ -262,7 +262,7 @@ async function categoryList() {
 }
 
 async function saveCategories(list) {
-  await db.doc('Settings/categories').set({ list });
+  await docAt('Settings/categories').set({ list });
   forget('setting:categories');
 }
 
@@ -297,7 +297,7 @@ async function updateCategory(id, input) {
   // Renaming a category renames it on every service that uses it
   if (name !== old.name && linked.length) {
     const batch = db.batch();
-    linked.forEach((s) => batch.update(db.doc('Services/' + s.id), { category: name }));
+    linked.forEach((s) => batch.update(docAt('Services/' + s.id), { category: name }));
     await batch.commit();
     forget('services');
   }

@@ -13,6 +13,44 @@ import { getStorage } from 'firebase-admin/storage';
 if (!getApps().length) initializeApp();
 
 export const db = getFirestore('ailaw');
+
+// ---------- Where each list lives ----------
+// The database has four parts: Clients, Services, Orders and Company
+// (AI Law LLC itself). Code names a list by its short name; this is the one
+// place that says where it is. colAt('Staff') is the providers list,
+// docAt('Settings/chat') the chat's settings.
+//   Company/People    Admins, Providers (lawyers; later notaries, translators)
+//   Company/Website   Blog, Content (site texts)
+//   Company/AI        Plugins, Usage (AI costs), Settings (instructions, models)
+//   Company/Settings  General (company details, platform, rules, categories)
+//   Company/Records   AuditLog, Logs, Usage (chat limits), Tickets (codes)
+//   Services/declarations/Tools   the 1% declarations service's own settings
+const HOME = {
+  Admins: 'Company/People/Admins',
+  Staff: 'Company/People/Providers',
+  Blog: 'Company/Website/Blog',
+  Content: 'Company/Website/Content',
+  Plugins: 'Company/AI/Plugins',
+  AiUsage: 'Company/AI/Usage',
+  AuditLog: 'Company/Records/AuditLog',
+  Logs: 'Company/Records/Logs',
+  Usage: 'Company/Records/Usage',
+  Tickets: 'Company/Records/Tickets',
+  ServiceTools: 'Services/declarations/Tools',
+};
+// Settings split by what they are about: the AI's, or the company's
+const AI_SETTINGS = new Set(['chat', 'admin', 'client', 'lawyer', 'aiPrices']);
+
+export function pathOf(path) {
+  const [first, ...rest] = String(path).split('/');
+  if (first === 'Settings') {
+    if (!rest.length) throw new Error('Settings are read one by one: Settings/<name>');
+    return (AI_SETTINGS.has(rest[0]) ? 'Company/AI/Settings/' : 'Company/Settings/General/') + rest.join('/');
+  }
+  return [HOME[first] || first, ...rest].join('/');
+}
+export const colAt = (path) => db.collection(pathOf(path));
+export const docAt = (path) => db.doc(pathOf(path));
 export const bucket = () => getStorage().bucket();
 export { FieldValue, Timestamp };
 
@@ -57,7 +95,7 @@ export async function newCode(prefix, collection) {
   for (;;) {
     let code = prefix + '-';
     for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
-    if (!(await db.collection(collection).doc(code).get()).exists) return code;
+    if (!(await colAt(collection).doc(code).get()).exists) return code;
   }
 }
 
@@ -167,7 +205,7 @@ export const money = (value) => (Math.round(Number(value || 0) * 100) / 100).toF
 // Failed jobs and requests, so problems show up in Firestore → Logs
 export async function log(action, error, details = '') {
   try {
-    await db.collection('Logs').add({
+    await colAt('Logs').add({
       time: now(),
       action: String(action || ''),
       error: String(error?.code || error?.message || error || ''),

@@ -44,7 +44,7 @@
 // (doors/index.js: auctionClock), so nothing waits for a visitor.
 // ==========================================================
 
-import { ApiError, db, iso, log, now, toDate, uuid } from './app.js';
+import { ApiError, db, iso, log, now, toDate, uuid, colAt, docAt } from './app.js';
 import { docs, forget, lawyerById, orderByNumber, orderItems, serviceBySlug, setting } from './records.js';
 import { OPEN_STATUSES, assignLawyer, cancelAssignment, serviceBased } from './assignment.js';
 import { notify } from './communications.js';
@@ -139,7 +139,7 @@ export async function rules() {
 export async function saveRules(input, by = '') {
   const current = await rules();
   const values = cleanRules(input, current);
-  await db.doc('Settings/assignment').set({ values, updatedAt: now(), updatedBy: by });
+  await docAt('Settings/assignment').set({ values, updatedAt: now(), updatedBy: by });
   forget('setting:assignment');
   return values;
 }
@@ -203,7 +203,7 @@ const nameOf = (l) => `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.ema
 
 // Lawyers who can take orders now
 export async function availableLawyers() {
-  const snap = await db.collection('Staff').where('status', 'in', ['approved', 'active']).get();
+  const snap = await colAt('Staff').where('status', 'in', ['approved', 'active']).get();
   return docs(snap).filter((s) => s.archived !== true && s.userId);
 }
 
@@ -246,12 +246,12 @@ async function tellAdmins(order, title, body, env) {
 
 // ---------- Records ----------
 
-const orderRef = (orderNumber) => db.doc('Orders/' + orderNumber);
-const bidsOf = async (orderNumber) => docs(await db.collection(`Orders/${orderNumber}/Bids`).get()).map((b) => ({ ...b, bidId: b.id }));
+const orderRef = (orderNumber) => docAt('Orders/' + orderNumber);
+const bidsOf = async (orderNumber) => docs(await colAt(`Orders/${orderNumber}/Bids`).get()).map((b) => ({ ...b, bidId: b.id }));
 const roundBids = (bids, round) => bids.filter((b) => Number(b.round) === Number(round));
 
 async function activeAssignments(orderNumber) {
-  return docs(await db.collection(`Orders/${orderNumber}/Assignments`).get()).filter((a) => a.status !== 'cancelled');
+  return docs(await colAt(`Orders/${orderNumber}/Assignments`).get()).filter((a) => a.status !== 'cancelled');
 }
 
 // ---------- Opening ----------
@@ -341,9 +341,9 @@ export async function placeBid(lawyerId, orderNumber, input, env) {
 
       const placedAt = now();
       const bid = { round: a.round, lawyerId: lawyer.id, lawyerName: nameOf(lawyer), ...values, placedAt, status: 'leading' };
-      t.set(db.doc(`Orders/${orderNumber}/Bids/${bidId}`), bid);
+      t.set(docAt(`Orders/${orderNumber}/Bids/${bidId}`), bid);
       if (a.best?.bidId) {
-        t.update(db.doc(`Orders/${orderNumber}/Bids/${a.best.bidId}`), { status: 'outbid' });
+        t.update(docAt(`Orders/${orderNumber}/Bids/${a.best.bidId}`), { status: 'outbid' });
         if (a.best.lawyerId !== lawyer.id) outbid = a.best;
       }
       t.update(orderRef(orderNumber), {
@@ -495,7 +495,7 @@ async function closeBids(orderNumber, round, wonId) {
   const batch = db.batch();
   for (const b of roundBids(await bidsOf(orderNumber), round)) {
     const status = b.id === wonId ? 'won' : b.status === 'void' ? 'void' : 'lost';
-    if (b.status !== status) batch.update(db.doc(`Orders/${orderNumber}/Bids/${b.id}`), { status });
+    if (b.status !== status) batch.update(docAt(`Orders/${orderNumber}/Bids/${b.id}`), { status });
   }
   await batch.commit();
 }
@@ -542,7 +542,7 @@ async function tellClient(order, winner, env) {
 
 // Every auction whose time is up, decided now. Returns how many.
 export async function settleDue(env) {
-  const snap = await db.collection('Orders').where('auction.status', 'in', ['open', 'closing']).get();
+  const snap = await colAt('Orders').where('auction.status', 'in', ['open', 'closing']).get();
   let decided = 0;
   for (const d of snap.docs) {
     const a = d.data().auction;
@@ -614,7 +614,7 @@ export async function restart(orderNumber, caller, env) {
   }
   const batch = db.batch();
   for (const b of await bidsOf(orderNumber)) {
-    if (['leading', 'outbid'].includes(b.status)) batch.update(db.doc(`Orders/${orderNumber}/Bids/${b.id}`), { status: 'void' });
+    if (['leading', 'outbid'].includes(b.status)) batch.update(docAt(`Orders/${orderNumber}/Bids/${b.id}`), { status: 'void' });
   }
   await batch.commit();
   // claim left it "closing": the new round replaces it

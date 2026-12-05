@@ -16,7 +16,7 @@
 // (proposes; staff:updateProfile runs on Confirm).
 // ==========================================================
 
-import { ApiError, cleanText, db, iso, now, toDate } from '../../core/app.js';
+import { ApiError, cleanText, db, iso, now, toDate, colAt, docAt } from '../../core/app.js';
 import { lawyerFolder, makeFolder, removeProfilePicture, saveProfilePicture } from '../../core/files.js';
 import { lawyerById, orderByNumber } from '../../core/records.js';
 import { OPEN_STATUSES, payoutOf } from '../../core/assignment.js';
@@ -148,7 +148,7 @@ async function updateProfile(caller, data) {
     if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) throw new ApiError('INVALID_IBAN');
     changes.iban = iban;
   }
-  await db.doc('Staff/' + s.id).update(changes);
+  await docAt('Staff/' + s.id).update(changes);
   return profile(caller);
 }
 
@@ -178,7 +178,7 @@ async function performance(caller) {
   });
 
   // Ranking among active lawyers: by average rating, then finished work
-  const staff = (await db.collection('Staff').where('status', 'in', ['approved', 'active']).get()).docs;
+  const staff = (await colAt('Staff').where('status', 'in', ['approved', 'active']).get()).docs;
   const finished = {};
   (await db.collectionGroup('Assignments').get()).docs.forEach((d) => {
     const a = d.data();

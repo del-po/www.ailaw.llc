@@ -13,7 +13,7 @@
 // The same three answers are the admin chat's tools below.
 // ==========================================================
 
-import { ApiError, db, formatDate, iso, toDate } from '../../core/app.js';
+import { ApiError, db, formatDate, iso, toDate, colAt } from '../../core/app.js';
 import { docs } from '../../core/records.js';
 import { aiSpending } from '../ai-desk/index.js';
 
@@ -66,14 +66,14 @@ function sumByCurrency(orders) {
 async function dashboard(data) {
   const p = period(data);
   const [clientSnap, orderSnap, serviceSnap, staffSnap, stepSnap, logSnap, usageSnap, auditSnap] = await Promise.all([
-    db.collection('Clients').get(),
-    db.collection('Orders').get(),
-    db.collection('Services').get(),
-    db.collection('Staff').get(),
+    colAt('Clients').get(),
+    colAt('Orders').get(),
+    colAt('Services').get(),
+    colAt('Staff').get(),
     db.collectionGroup('Steps').where('owner', 'in', ['chat', 'lawyer']).where('status', 'in', ['active', 'review', 'failed']).get(),
-    db.collection('Logs').where('time', '>=', p.from).where('time', '<=', p.to).orderBy('time', 'desc').get(),
-    db.collection('Usage').where('date', '>=', p.fromDay).where('date', '<=', p.toDay).get(),
-    db.collection('AuditLog').orderBy('time', 'desc').limit(10).get(),
+    colAt('Logs').where('time', '>=', p.from).where('time', '<=', p.to).orderBy('time', 'desc').get(),
+    colAt('Usage').where('date', '>=', p.fromDay).where('date', '<=', p.toDay).get(),
+    colAt('AuditLog').orderBy('time', 'desc').limit(10).get(),
   ]);
 
   // Clients (merged records are gone into another one)

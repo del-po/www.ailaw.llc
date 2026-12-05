@@ -24,7 +24,7 @@
 // Reading a list also decides the auctions whose time is up there.
 // ==========================================================
 
-import { ApiError, cleanKey, db } from '../../core/app.js';
+import { ApiError, cleanKey, colAt } from '../../core/app.js';
 import { docs, lawyerById, orderById, orderByNumber } from '../../core/records.js';
 import {
   BID_FIELDS,
@@ -56,13 +56,13 @@ async function requireOrder(orderNumber) {
 
 // Orders with an auction in these states
 async function withStatus(statuses) {
-  return docs(await db.collection('Orders').where('auction.status', 'in', statuses).get());
+  return docs(await colAt('Orders').where('auction.status', 'in', statuses).get());
 }
 
 // Decided lately, newest first
 async function decidedSince(days, limit) {
   const since = new Date(Date.now() - days * 86400 * 1000);
-  const snap = await db.collection('Orders').where('auction.decidedAt', '>=', since).orderBy('auction.decidedAt', 'desc').limit(limit).get();
+  const snap = await colAt('Orders').where('auction.decidedAt', '>=', since).orderBy('auction.decidedAt', 'desc').limit(limit).get();
   return docs(snap);
 }
 

@@ -16,10 +16,10 @@
 // Reads (lists, details, counts) and the admin's own chat list are not recorded.
 // ==========================================================
 
-import { db, log, now } from './app.js';
+import { log, now, colAt, docAt } from './app.js';
 import { clientByUid, orderById } from './records.js';
 
-const audit = () => db.collection('AuditLog');
+const audit = () => colAt('AuditLog');
 
 // Reads by name: "…:list", "…:get", "adminListOrders" and the like
 const READ =
@@ -47,42 +47,42 @@ async function targetOf(action, data = {}) {
       const map = { services: ['service', 'Services'], clients: ['client', 'Clients'], orders: ['order', 'Orders'], lawyers: ['lawyer', 'Staff'], blog: ['article', 'Blog'] };
       const [kind, collection] = map[data.kind] || [];
       if (kind && /^[A-Za-z0-9_-]{1,120}$/.test(String(data.id))) {
-        return { kind, id: String(data.id), ref: db.doc(collection + '/' + data.id) };
+        return { kind, id: String(data.id), ref: docAt(collection + '/' + data.id) };
       }
     }
-    if (data.clientId) return { kind: 'client', id: data.clientId, ref: db.doc('Clients/' + data.clientId) };
+    if (data.clientId) return { kind: 'client', id: data.clientId, ref: docAt('Clients/' + data.clientId) };
     if (data.userId) {
       const client = await clientByUid(String(data.userId));
       return client
-        ? { kind: 'client', id: client.id, ref: db.doc('Clients/' + client.id) }
+        ? { kind: 'client', id: client.id, ref: docAt('Clients/' + client.id) }
         : { kind: 'account', id: data.userId, ref: null };
     }
-    if (data.orderNumber) return { kind: 'order', id: data.orderNumber, ref: db.doc('Orders/' + data.orderNumber) };
+    if (data.orderNumber) return { kind: 'order', id: data.orderNumber, ref: docAt('Orders/' + data.orderNumber) };
     if (/^AIL-/i.test(String(data.orderId || ''))) {
-      return { kind: 'order', id: data.orderId, ref: db.doc('Orders/' + data.orderId) };
+      return { kind: 'order', id: data.orderId, ref: docAt('Orders/' + data.orderId) };
     }
     if (data.orderId) {
       const order = await orderById(String(data.orderId));
       return order
-        ? { kind: 'order', id: order.orderNumber, ref: db.doc('Orders/' + order.orderNumber) }
+        ? { kind: 'order', id: order.orderNumber, ref: docAt('Orders/' + order.orderNumber) }
         : { kind: 'order', id: data.orderId, ref: null };
     }
-    if (data.lawyerId) return { kind: 'lawyer', id: data.lawyerId, ref: db.doc('Staff/' + data.lawyerId) };
+    if (data.lawyerId) return { kind: 'lawyer', id: data.lawyerId, ref: docAt('Staff/' + data.lawyerId) };
     if (action.startsWith('ai:') || action.startsWith('system:')) {
       return { kind: 'setting', id: data.pluginId || data.side || action.split(':')[1], ref: null };
     }
     if (action.startsWith('comms:') && data.conversationId) {
-      return { kind: 'conversation', id: data.conversationId, ref: db.doc('Chat/' + data.conversationId) };
+      return { kind: 'conversation', id: data.conversationId, ref: docAt('Chat/' + data.conversationId) };
     }
     if (action.startsWith('content:') && data.key) {
-      return { kind: 'content', id: data.key, ref: db.doc('Content/' + data.key) };
+      return { kind: 'content', id: data.key, ref: docAt('Content/' + data.key) };
     }
     if (action.startsWith('files:')) {
       return { kind: 'file', id: data.path || [data.folder, data.file?.name || data.name].filter(Boolean).join('/'), ref: null };
     }
     if (action.startsWith('blog:') && data.slug) return { kind: 'article', id: data.slug, ref: null };
     if (action.startsWith('workflow:') && data.slug) {
-      return { kind: 'service', id: data.slug, ref: db.doc('Services/' + data.slug) };
+      return { kind: 'service', id: data.slug, ref: docAt('Services/' + data.slug) };
     }
     if (action.startsWith('services:') && data.id != null) return { kind: 'service', id: String(data.id), ref: null };
     if (action.startsWith('categories:') && data.id != null) return { kind: 'category', id: String(data.id), ref: null };

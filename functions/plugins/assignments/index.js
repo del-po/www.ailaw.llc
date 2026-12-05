@@ -36,7 +36,7 @@
 // Assignments live inside each order: Orders/{AIL-…}/Assignments.
 // ==========================================================
 
-import { ApiError, cleanKey, cleanName, cleanText, db, iso, now } from '../../core/app.js';
+import { ApiError, cleanKey, cleanName, cleanText, db, iso, now, docAt } from '../../core/app.js';
 import { scopedConversation } from '../../core/chat.js';
 import { join, listFolder, readFile, saveFile } from '../../core/files.js';
 import { lawyerById, orderByNumber, orderItems, orderSteps, serviceBySlug, services } from '../../core/records.js';
@@ -68,7 +68,7 @@ async function me(caller) {
   const s = await lawyerById(caller.lawyerId);
   if (!s || s.userId !== caller.uid || ['suspended', 'left'].includes(s.status)) throw new ApiError('FORBIDDEN');
   if (s.status === 'approved') {
-    await db.doc('Staff/' + s.id).update({ status: 'active', updatedAt: now() });
+    await docAt('Staff/' + s.id).update({ status: 'active', updatedAt: now() });
     s.status = 'active';
   }
   return {
@@ -266,7 +266,7 @@ async function deliver(caller, data, env) {
     });
     // Without steps, the lead's delivery completes the order
     if (!steps.length) {
-      await db.doc('Orders/' + order.orderNumber).update({ orderStatus: 'completed', completedAt: now(), updatedAt: now() });
+      await docAt('Orders/' + order.orderNumber).update({ orderStatus: 'completed', completedAt: now(), updatedAt: now() });
     }
   }
   await ref.update({

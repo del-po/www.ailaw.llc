@@ -13,7 +13,7 @@
 // Answers can be marked as AI mistakes from here (ai:flag, plugins/ai-desk).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, iso, now, validEmail } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, iso, now, validEmail, colAt, docAt } from '../../core/app.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { clientByUid, docs } from '../../core/records.js';
 import { mail } from '../../core/steps.js';
@@ -37,7 +37,7 @@ const summary = (c) => ({
 });
 
 async function list(data) {
-  let query = db.collection('Chat').orderBy('updatedAt', 'desc');
+  let query = colAt('Chat').orderBy('updatedAt', 'desc');
   if (DAY_TEXT.test(data.from || '')) query = query.where('updatedAt', '>=', new Date(data.from + 'T00:00:00+04:00'));
   if (DAY_TEXT.test(data.to || '')) query = query.where('updatedAt', '<=', new Date(data.to + 'T23:59:59.999+04:00'));
   const words = String(data.query || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -51,7 +51,7 @@ async function list(data) {
 
 async function requireChat(conversationId) {
   const id = cleanKey(conversationId, 'NOT_FOUND');
-  const snap = await db.doc('Chat/' + id).get();
+  const snap = await docAt('Chat/' + id).get();
   if (!snap.exists) throw new ApiError('NOT_FOUND');
   return { id, ref: snap.ref, ...snap.data() };
 }

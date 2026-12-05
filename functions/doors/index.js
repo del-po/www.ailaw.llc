@@ -27,7 +27,7 @@ import { createHash } from 'node:crypto';
 import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { db, log } from '../core/app.js';
+import { log, colAt, docAt } from '../core/app.js';
 import { SECRETS, botToken, door } from '../core/door.js';
 import { loadPlugins } from '../core/loader.js';
 import { docs, refreshCompany } from '../core/records.js';
@@ -218,7 +218,7 @@ export const declarationsMonthChanged = onDocumentWritten(
       await log('declarationsMonthChanged income', err);
     }
     try {
-      const client = (await db.doc(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()).data();
+      const client = (await docAt(`ServiceTools/SmallBusinessDeclarations/Clients/${event.params.key}`).get()).data();
       if (!client?.clientId) return;
       await refreshCompany();
       await loadPlugins('client', CLIENT);
@@ -244,7 +244,7 @@ export const daily = onSchedule(
     await refreshCompany();
     await loadPlugins('client', CLIENT);
     const open = docs(
-      await db.collection('Orders').where('orderStatus', 'in', ['placed', 'in_progress']).get(),
+      await colAt('Orders').where('orderStatus', 'in', ['placed', 'in_progress']).get(),
     );
     for (const order of open) {
       if (order.folder?.startsWith('drive:')) continue;
@@ -268,7 +268,7 @@ async function remindDeadlines(orders, env) {
   const soon = Date.now() + 24 * 60 * 60 * 1000;
   for (const order of orders) {
     try {
-      const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).get();
+      const snap = await colAt(`Orders/${order.orderNumber}/Assignments`).get();
       for (const d of snap.docs) {
         const a = d.data();
         const due = a.dueAt?.toDate?.();

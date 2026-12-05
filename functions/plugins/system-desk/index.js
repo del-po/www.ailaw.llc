@@ -14,7 +14,16 @@
 // Who is an admin is changed in Firestore (Clients/{id}.role), not here.
 // ==========================================================
 
-import { ApiError, COMPANY, COMPANY_DEFAULTS, cleanText, db, now, validEmail } from '../../core/app.js';
+import {
+  ApiError,
+  COMPANY,
+  COMPANY_DEFAULTS,
+  cleanText,
+  now,
+  validEmail,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { docs, forget, platform, refreshCompany, setting } from '../../core/records.js';
 
@@ -39,8 +48,8 @@ async function overview(env) {
   const [chat, switches, admins, staff] = await Promise.all([
     setting('chat'),
     platform(),
-    db.collection('Clients').where('role', '==', 'admin').get(),
-    db.collection('Staff').get(),
+    colAt('Clients').where('role', '==', 'admin').get(),
+    colAt('Staff').get(),
   ]);
   const values = chat.values || {};
   return {
@@ -85,7 +94,7 @@ async function save(data, env) {
     for (const key of ['email', 'applicationsEmail']) {
       if (company[key] && !validEmail(company[key])) throw new ApiError('INVALID_EMAIL');
     }
-    await db.doc('Settings/company').set({ values: company, updatedAt: now() }, { merge: true });
+    await docAt('Settings/company').set({ values: company, updatedAt: now() }, { merge: true });
     changed = true;
   }
 
@@ -104,7 +113,7 @@ async function save(data, env) {
     chat['values.LawyerEmail'] = email;
   }
   if (Object.keys(chat).length) {
-    await db.doc('Settings/chat').update(chat);
+    await docAt('Settings/chat').update(chat);
     changed = true;
   }
 
@@ -114,7 +123,7 @@ async function save(data, env) {
     if (data.platform.orderingPausedText !== undefined) {
       values.orderingPausedText = cleanText(data.platform.orderingPausedText, 300, 'INVALID_SETTING');
     }
-    await db.doc('Settings/platform').set({ values, updatedAt: now() }, { merge: true });
+    await docAt('Settings/platform').set({ values, updatedAt: now() }, { merge: true });
     changed = true;
   }
 

@@ -19,7 +19,7 @@
 // The first superadmin is made by hand (see core/guard.js).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, iso, now, colAt, docAt } from '../../core/app.js';
 import { adminFolder, makeFolder, removeProfilePicture, saveProfilePicture } from '../../core/files.js';
 import { PERMISSIONS, adminAuth, adminCode, permissionsOf, requireSuperadmin } from '../../core/guard.js';
 import { docs } from '../../core/records.js';
@@ -48,9 +48,9 @@ function toAdmin(a) {
 
 async function adminById(adminId) {
   const key = cleanKey(adminId, 'ADMIN_NOT_FOUND');
-  const snap = await db.collection('Admins').where('adminId', '==', key).limit(1).get();
+  const snap = await colAt('Admins').where('adminId', '==', key).limit(1).get();
   if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
-  const direct = await db.doc('Admins/' + key).get();
+  const direct = await docAt('Admins/' + key).get();
   if (direct.exists) return { id: direct.id, ...direct.data() };
   throw new ApiError('ADMIN_NOT_FOUND');
 }
@@ -63,7 +63,7 @@ async function me(caller) {
   const changes = { lastLoginAt: now() };
   const email = String(caller.email || '').toLowerCase();
   if (email && email !== String(caller.admin.email || '').toLowerCase()) changes.email = email;
-  await db.doc('Admins/' + caller.admin.id).update(changes);
+  await docAt('Admins/' + caller.admin.id).update(changes);
   return { ...toAdmin({ ...caller.admin, ...changes }), permissionList: permissionList() };
 }
 
@@ -92,7 +92,7 @@ async function updateMe(caller, data) {
   }
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
   changes.updatedAt = now();
-  await db.doc('Admins/' + caller.admin.id).update(changes);
+  await docAt('Admins/' + caller.admin.id).update(changes);
   return { ...toAdmin({ ...caller.admin, ...changes }), permissionList: permissionList() };
 }
 
@@ -102,7 +102,7 @@ const permissionList = () => Object.entries(PERMISSIONS).map(([key, p]) => ({ ke
 
 async function list(caller) {
   requireSuperadmin(caller);
-  const admins = docs(await db.collection('Admins').get()).sort((x, y) => String(x.email).localeCompare(String(y.email)));
+  const admins = docs(await colAt('Admins').get()).sort((x, y) => String(x.email).localeCompare(String(y.email)));
   return { admins: admins.map(toAdmin), permissions: permissionList() };
 }
 
@@ -125,7 +125,7 @@ async function set(caller, data) {
         .map((k) => [k, data.permissions[k]]),
     );
   }
-  await db.doc('Admins/' + admin.id).update(changes);
+  await docAt('Admins/' + admin.id).update(changes);
   return toAdmin({ ...admin, ...changes });
 }
 
@@ -148,7 +148,7 @@ async function add(caller, data, env) {
   } catch (err) {
     if (err.code !== 'auth/user-not-found') throw err;
   }
-  if (user && (await db.doc('Admins/' + user.uid).get()).exists) throw new ApiError('ALREADY_AN_ADMIN');
+  if (user && (await docAt('Admins/' + user.uid).get()).exists) throw new ApiError('ALREADY_AN_ADMIN');
   if (!user) user = await auth.createUser({ email, emailVerified: true, displayName: [firstName, lastName].filter(Boolean).join(' ') || undefined });
 
   const adminId = await adminCode();
@@ -169,7 +169,7 @@ async function add(caller, data, env) {
     createdAt: now(),
     createdBy: caller.email || caller.uid,
   };
-  await db.doc('Admins/' + user.uid).set(record);
+  await docAt('Admins/' + user.uid).set(record);
   await welcome(env, email, firstName, await passwordLink(auth, email, `${env.origin}/admin/login`));
   return toAdmin({ id: user.uid, ...record });
 }
@@ -179,7 +179,7 @@ async function remove(caller, data) {
   requireSuperadmin(caller);
   const admin = await adminById(data.adminId);
   if (admin.id === caller.admin?.id) throw new ApiError('CANNOT_DEMOTE_SELF');
-  await db.doc('Admins/' + admin.id).delete();
+  await docAt('Admins/' + admin.id).delete();
   try {
     await adminAuth().deleteUser(admin.id);
   } catch (err) {

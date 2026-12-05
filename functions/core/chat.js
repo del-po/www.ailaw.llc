@@ -17,7 +17,7 @@
 // plugin's know-how and tools come along from then on.
 // ==========================================================
 
-import { ApiError, db, now, parseJson, today, toDate } from './app.js';
+import { ApiError, db, now, parseJson, today, toDate, colAt, docAt } from './app.js';
 import { streamTurn } from './ai.js';
 import { countQuestion } from './guard.js';
 import { buildPrompt, toolsOf } from './loader.js';
@@ -34,7 +34,7 @@ const ms = (value) => toDate(value)?.getTime() || 0;
 // ---------- Conversations ----------
 
 export async function listConversations(caller, side) {
-  const snap = await db.collection('Chat').where('ownerId', '==', caller.ownerId).get();
+  const snap = await colAt('Chat').where('ownerId', '==', caller.ownerId).get();
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter((c) => !c.deleted && !c.scope && (c.side || 'client') === side)
@@ -57,19 +57,19 @@ export async function renameConversation(caller, side, data) {
   const conversation = await ownConversation(caller, side, data.conversationId);
   const title = String(data.title || '').trim().slice(0, 80);
   if (!title) throw new ApiError('INVALID_INPUT');
-  await db.doc('Chat/' + conversation.id).update({ title });
+  await docAt('Chat/' + conversation.id).update({ title });
   return { id: conversation.id, title };
 }
 
 export async function deleteConversation(caller, side, data) {
   const conversation = await ownConversation(caller, side, data.conversationId);
-  await db.doc('Chat/' + conversation.id).update({ deleted: true });
+  await docAt('Chat/' + conversation.id).update({ deleted: true });
   return { id: conversation.id };
 }
 
 async function ownConversation(caller, side, conversationId) {
   if (!conversationId || !/^[A-Za-z0-9_-]{1,64}$/.test(conversationId)) throw new ApiError('NOT_FOUND');
-  const snap = await db.doc('Chat/' + conversationId).get();
+  const snap = await docAt('Chat/' + conversationId).get();
   const c = snap.exists ? { id: snap.id, ...snap.data() } : null;
   if (!c || c.deleted || c.ownerId !== caller.ownerId || (c.side || 'client') !== side) {
     throw new ApiError('NOT_FOUND');
@@ -78,7 +78,7 @@ async function ownConversation(caller, side, conversationId) {
 }
 
 async function conversationMessages(conversationId) {
-  const snap = await db.collection(`Chat/${conversationId}/Messages`).orderBy('createdAt').get();
+  const snap = await colAt(`Chat/${conversationId}/Messages`).orderBy('createdAt').get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => !m.deleted);
 }
 
@@ -95,7 +95,7 @@ function toClientMessage(m) {
 
 // The thread of one scope (an assignment), or an empty one
 export async function scopedConversation(caller, side, key) {
-  const snap = await db.collection('Chat').where('ownerId', '==', caller.ownerId).where('scope', '==', key).get();
+  const snap = await colAt('Chat').where('ownerId', '==', caller.ownerId).where('scope', '==', key).get();
   const c = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((x) => !x.deleted && x.side === side);
   if (!c) return { id: '', title: '', updatedAt: 0, messages: [] };
   const messages = await conversationMessages(c.id);
@@ -127,7 +127,7 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
     earlier = await conversationMessages(conversation.id);
   } else {
     conversation = {
-      id: db.collection('Chat').doc().id,
+      id: colAt('Chat').doc().id,
       ownerId: caller.ownerId,
       email: caller.email || '',
       side,
@@ -139,7 +139,7 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
       isNew: true,
     };
   }
-  const chatRef = db.doc('Chat/' + conversation.id);
+  const chatRef = docAt('Chat/' + conversation.id);
 
   // Editing an earlier question drops it and everything after it
   if (data.replaceFromMessageId) {

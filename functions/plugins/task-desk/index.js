@@ -14,7 +14,7 @@
 //                       and the client hears of it; a reviewer joins
 // ==========================================================
 
-import { ApiError, cleanKey, db, iso, now, toDate } from '../../core/app.js';
+import { ApiError, cleanKey, db, iso, now, toDate, colAt, docAt } from '../../core/app.js';
 import { toOrder } from '../../core/orders.js';
 import { docs, lawyerById, orderById, orderByNumber, orderItems } from '../../core/records.js';
 import { completeStep, resumePaid } from '../../core/steps.js';
@@ -27,7 +27,7 @@ const PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'];
 // ---------- Orders ----------
 
 async function listOrders() {
-  const snap = await db.collection('Orders').orderBy('createdAt', 'desc').limit(500).get();
+  const snap = await colAt('Orders').orderBy('createdAt', 'desc').limit(500).get();
   return docs(snap).map((o) => toOrder(o));
 }
 
@@ -35,7 +35,7 @@ async function listOrders() {
 async function getOrder(orderId) {
   const order = await orderById(cleanKey(orderId));
   if (!order) throw new ApiError('ORDER_NOT_FOUND');
-  const assignments = docs(await db.collection(`Orders/${order.orderNumber}/Assignments`).get())
+  const assignments = docs(await colAt(`Orders/${order.orderNumber}/Assignments`).get())
     .filter((a) => a.status !== 'cancelled')
     .map((a) => ({ lawyerId: a.lawyerId, lawyerName: a.lawyerName, role: a.role, status: a.status }));
   return { ...toOrder(order, await orderItems(order.orderNumber)), assignments };
@@ -60,7 +60,7 @@ async function updateOrder(data) {
       if ((changes.orderStatus || order.orderStatus) === 'placed') changes.orderStatus = 'in_progress';
     }
   }
-  await db.doc('Orders/' + order.orderNumber).update(changes);
+  await docAt('Orders/' + order.orderNumber).update(changes);
   return getOrder(order.orderId);
 }
 
@@ -108,7 +108,7 @@ async function assign(caller, data, env) {
   const role = ROLES.includes(data.role) ? data.role : 'lead';
   if (role === 'lead') {
     await assignByHand(order.orderNumber, lawyerId, caller, env, { tasks: data.tasks, dueAt: data.dueAt, priority: data.priority });
-    const lead = docs(await db.collection(`Orders/${order.orderNumber}/Assignments`).where('lawyerId', '==', lawyerId).get())
+    const lead = docs(await colAt(`Orders/${order.orderNumber}/Assignments`).where('lawyerId', '==', lawyerId).get())
       .find((a) => a.role === 'lead' && a.status !== 'cancelled');
     return lead ? { assignmentId: lead.id, ...lead, assignedAt: iso(lead.assignedAt), dueAt: iso(lead.dueAt), history: undefined } : {};
   }

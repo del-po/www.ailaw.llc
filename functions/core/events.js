@@ -14,7 +14,7 @@
 // Firestore trigger), and the daily job, which checks every open order.
 // ==========================================================
 
-import { ApiError, db, log } from './app.js';
+import { ApiError, log, colAt } from './app.js';
 import { docs, orderByNumber, orderSteps } from './records.js';
 import { advance, registerCapabilities } from './steps.js';
 import { tellClient } from './progress.js';
@@ -88,13 +88,13 @@ export async function nudge(filter, env) {
     const order = await orderByNumber(filter.orderNumber);
     orders = order ? [order] : [];
   } else if (filter.clientId) {
-    orders = docs(await db.collection('Orders').where('clientId', '==', filter.clientId).get());
+    orders = docs(await colAt('Orders').where('clientId', '==', filter.clientId).get());
   }
   for (const order of orders.filter((o) => OPEN.includes(o.orderStatus))) await wake(order, env);
 }
 
 // The daily job: every open order, in case a change came in unnoticed
 export async function nudgeAll(env) {
-  const open = docs(await db.collection('Orders').where('orderStatus', 'in', OPEN).get());
+  const open = docs(await colAt('Orders').where('orderStatus', 'in', OPEN).get());
   for (const order of open) await wake(order, env);
 }

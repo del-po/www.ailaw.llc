@@ -21,7 +21,7 @@
 // Layouts, components and styles stay in the code; only text lives here.
 // ==========================================================
 
-import { ApiError, cleanText, db, iso, now } from '../../core/app.js';
+import { ApiError, cleanText, iso, now, colAt } from '../../core/app.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { toHtml } from '../../core/markdown.js';
 import { cached, docs, forget } from '../../core/records.js';
@@ -32,7 +32,7 @@ const MAX_TEXT = 200000;
 const MAX_ITEMS = 100;
 const VERSIONS_KEPT = 20;
 
-const blocks = () => db.collection('Content');
+const blocks = () => colAt('Content');
 
 function key(value) {
   const k = String(value || '');

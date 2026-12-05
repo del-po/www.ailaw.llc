@@ -23,7 +23,18 @@
 // order's part of it as its history.
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, iso, now, toDate, validEmail } from '../../core/app.js';
+import {
+  ApiError,
+  cleanKey,
+  cleanText,
+  db,
+  iso,
+  now,
+  toDate,
+  validEmail,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { listFolder } from '../../core/files.js';
 import { toOrder } from '../../core/orders.js';
@@ -91,9 +102,9 @@ async function workspace(data) {
   const [items, steps, assignments, client, history, files] = await Promise.all([
     orderItems(order.orderNumber),
     orderSteps(order.orderNumber),
-    db.collection(`Orders/${order.orderNumber}/Assignments`).get(),
+    colAt(`Orders/${order.orderNumber}/Assignments`).get(),
     order.clientId ? clientById(order.clientId) : null,
-    db.collection('AuditLog').where('target.id', '==', order.orderNumber).limit(200).get(),
+    colAt('AuditLog').where('target.id', '==', order.orderNumber).limit(200).get(),
     folderTree(order.folder),
   ]);
   const service = order.serviceId ? await serviceBySlug(order.serviceId) : null;
@@ -185,7 +196,7 @@ async function edit(data) {
   }
   if (data.dueAt !== undefined) changes.dueAt = dueDate(data.dueAt);
   if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
-  await db.doc('Orders/' + order.orderNumber).update({ ...changes, updatedAt: now() });
+  await docAt('Orders/' + order.orderNumber).update({ ...changes, updatedAt: now() });
   return workspace({ orderNumber: order.orderNumber });
 }
 
@@ -214,13 +225,13 @@ async function prices(data) {
     subtotal += unit * quantity;
     discounts += discount;
     taxes += tax;
-    batch.update(db.doc(`Orders/${order.orderNumber}/Items/${item.id}`), {
+    batch.update(docAt(`Orders/${order.orderNumber}/Items/${item.id}`), {
       unitPrice: unit / 100,
       discountAmount: discount / 100,
       lineTotal: (unit * quantity - discount + tax) / 100,
     });
   }
-  batch.update(db.doc('Orders/' + order.orderNumber), {
+  batch.update(docAt('Orders/' + order.orderNumber), {
     subtotal: subtotal / 100,
     discountTotal: discounts / 100,
     taxTotal: taxes / 100,
@@ -251,7 +262,7 @@ async function step(caller, data, env) {
   if (!STEP_OPS.includes(op)) throw new ApiError('INVALID_REQUEST');
   const s = (await orderSteps(order.orderNumber)).find((x) => x.stepNo === Number(data.stepNo));
   if (!s) throw new ApiError('STEP_NOT_FOUND');
-  const ref = db.doc(`Orders/${order.orderNumber}/Steps/${s.id}`);
+  const ref = docAt(`Orders/${order.orderNumber}/Steps/${s.id}`);
   const note = data.note !== undefined ? cleanText(data.note, 2000) : undefined;
   const by = [note, caller.email].filter(Boolean).join(' — ');
   if (order.orderStatus === 'cancelled' && op !== 'edit') throw new ApiError('ORDER_CLOSED');
@@ -282,7 +293,7 @@ async function step(caller, data, env) {
     await ref.update({ status: 'waiting', result: '', error: '', note: note ?? '', startedAt: null, completedAt: null, blockedReason: '', updatedAt: now() });
     // A finished order is open again while the step runs anew
     if (order.orderStatus === 'completed') {
-      await db.doc('Orders/' + order.orderNumber).update({ orderStatus: 'in_progress', completedAt: null, updatedAt: now() });
+      await docAt('Orders/' + order.orderNumber).update({ orderStatus: 'in_progress', completedAt: null, updatedAt: now() });
     }
     await advance(order.orderNumber, env);
   } else if (op === 'skip') {
@@ -308,7 +319,7 @@ async function step(caller, data, env) {
 // A result sent back: the lead lawyer's assignment is open again
 // ("revision"), with the reason in its history, and they hear why
 async function reopenLead(order, s, note, env, caller) {
-  const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
+  const snap = await colAt(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
   for (const d of snap.docs) {
     const a = d.data();
     if (a.status === 'cancelled') continue;
@@ -344,7 +355,7 @@ async function reopenLead(order, s, note, env, caller) {
 
 // A result approved: the lead's submitted assignment is done
 async function approveLead(order, s, env, caller) {
-  const snap = await db.collection(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
+  const snap = await colAt(`Orders/${order.orderNumber}/Assignments`).where('role', '==', 'lead').get();
   for (const d of snap.docs) {
     const a = d.data();
     if (a.status !== 'submitted') continue;
@@ -377,7 +388,7 @@ async function start(data, env) {
 
 async function unassign(data, env) {
   const order = await requireOrder(data.orderNumber);
-  const ref = db.doc(`Orders/${order.orderNumber}/Assignments/${cleanKey(data.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`);
+  const ref = docAt(`Orders/${order.orderNumber}/Assignments/${cleanKey(data.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`);
   const a = (await ref.get()).data();
   if (!a || a.status === 'cancelled') throw new ApiError('ASSIGNMENT_NOT_FOUND');
   await ref.update({ status: 'cancelled', cancelledAt: now() });
@@ -409,7 +420,7 @@ async function unassign(data, env) {
 // data: { orderNumber, assignmentId, dueAt?, priority?, fee?, paid?, reference? }
 async function editAssignment(caller, data, env) {
   const order = await requireOrder(data.orderNumber);
-  const ref = db.doc(`Orders/${order.orderNumber}/Assignments/${cleanKey(data.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`);
+  const ref = docAt(`Orders/${order.orderNumber}/Assignments/${cleanKey(data.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`);
   const a = (await ref.get()).data();
   if (!a || a.status === 'cancelled') throw new ApiError('ASSIGNMENT_NOT_FOUND');
   const changes = {};
@@ -616,7 +627,7 @@ const tools = {
     ['orderNumber', 'assignmentId'],
     async (ctx, a) => {
       const order = await requireOrder(a.orderNumber);
-      const snap = await db.doc(`Orders/${order.orderNumber}/Assignments/${cleanKey(a.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`).get();
+      const snap = await docAt(`Orders/${order.orderNumber}/Assignments/${cleanKey(a.assignmentId, 'ASSIGNMENT_NOT_FOUND')}`).get();
       if (!snap.exists) return { error: 'ASSIGNMENT_NOT_FOUND' };
       const as = snap.data();
       return proposeAction(ctx, {

@@ -22,7 +22,7 @@
 // Switching a plugin's code version stays in Firestore (Plugins/{id}.version).
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, iso, now } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, iso, now, colAt, docAt } from '../../core/app.js';
 import { streamTurn } from '../../core/ai.js';
 import { proposeAction } from '../../core/chat-actions.js';
 import { pluginRecords } from '../../core/loader.js';
@@ -122,9 +122,9 @@ async function keep(ref, field, value, caller) {
 
 // Instructions of an assistant (side) or know-how of a plugin (pluginId)
 function owner(data) {
-  if (data.pluginId) return { ref: db.doc('Plugins/' + cleanKey(data.pluginId)), field: 'items', cache: 'plugins' };
+  if (data.pluginId) return { ref: docAt('Plugins/' + cleanKey(data.pluginId)), field: 'items', cache: 'plugins' };
   const s = side(data.side);
-  return { ref: db.doc('Settings/' + s), field: 'instructions', cache: 'setting:' + s };
+  return { ref: docAt('Settings/' + s), field: 'instructions', cache: 'setting:' + s };
 }
 
 async function versions(data) {
@@ -159,7 +159,7 @@ async function setModel(data) {
       if (values[key] !== undefined && values[key] !== '') changes['values.' + key] = check(values[key]);
     }
     if (!Object.keys(changes).length) throw new ApiError('NOTHING_TO_CHANGE');
-    await db.doc('Settings/chat').update(changes);
+    await docAt('Settings/chat').update(changes);
     forget('setting:chat');
   } else {
     const s = side(data.side);
@@ -170,8 +170,8 @@ async function setModel(data) {
     }
     // The record may not exist yet; then the whole map is replaced, so a
     // cleared value really goes
-    await db.doc('Settings/' + s).set({}, { merge: true });
-    await db.doc('Settings/' + s).update({ ai });
+    await docAt('Settings/' + s).set({}, { merge: true });
+    await docAt('Settings/' + s).update({ ai });
     forget('setting:' + s);
   }
   return overview();
@@ -190,7 +190,7 @@ function cleanInstructions(list) {
 async function setInstructions(caller, data) {
   const s = side(data.side);
   const instructions = cleanInstructions(data.instructions);
-  const ref = db.doc('Settings/' + s);
+  const ref = docAt('Settings/' + s);
   await keep(ref, 'instructions', (await ref.get()).data()?.instructions, caller);
   await ref.set({ instructions }, { merge: true });
   forget('setting:' + s);
@@ -198,7 +198,7 @@ async function setInstructions(caller, data) {
 }
 
 async function setPlugin(data) {
-  const ref = db.doc('Plugins/' + cleanKey(data.pluginId));
+  const ref = docAt('Plugins/' + cleanKey(data.pluginId));
   if (!(await ref.get()).exists) throw new ApiError('PLUGIN_NOT_FOUND');
   const changes = {};
   if (typeof data.enabled === 'boolean') changes.enabled = data.enabled;
@@ -210,7 +210,7 @@ async function setPlugin(data) {
 }
 
 async function setKnowledge(caller, data) {
-  const ref = db.doc('Plugins/' + cleanKey(data.pluginId));
+  const ref = docAt('Plugins/' + cleanKey(data.pluginId));
   const record = (await ref.get()).data();
   if (!record) throw new ApiError('PLUGIN_NOT_FOUND');
   if (!Array.isArray(data.items) || data.items.length > 200) throw new ApiError('INVALID_KNOWLEDGE');
@@ -295,7 +295,7 @@ export function costOf(line, prices) {
 
 export async function usageLines(data) {
   const p = period(data);
-  const snap = await db.collection('AiUsage').where('date', '>=', p.from).where('date', '<=', p.to).get();
+  const snap = await colAt('AiUsage').where('date', '>=', p.from).where('date', '<=', p.to).get();
   return docs(snap);
 }
 
@@ -335,7 +335,7 @@ async function setPrices(data) {
     if (!name) continue;
     models[name] = { input: number(p?.input ?? 0, 0, 1000), output: number(p?.output ?? 0, 0, 1000) };
   }
-  await db.doc('Settings/aiPrices').set({ models, currency: 'USD', updatedAt: now() });
+  await docAt('Settings/aiPrices').set({ models, currency: 'USD', updatedAt: now() });
   forget('setting:aiPrices');
   return overview();
 }
@@ -343,7 +343,7 @@ async function setPrices(data) {
 // ---------- Mistakes ----------
 
 async function mistakes(data) {
-  const snap = await db.collection('AiMistakes').orderBy('createdAt', 'desc').limit(300).get();
+  const snap = await colAt('AiMistakes').orderBy('createdAt', 'desc').limit(300).get();
   return docs(snap)
     .filter((m) => !data.status || m.status === data.status)
     .map((m) => ({
@@ -365,13 +365,13 @@ async function mistakes(data) {
 // The answer marked wrong, kept with the question before it
 async function flag(caller, data) {
   const conversationId = cleanKey(data.conversationId, 'NOT_FOUND');
-  const chat = (await db.doc('Chat/' + conversationId).get()).data();
+  const chat = (await docAt('Chat/' + conversationId).get()).data();
   if (!chat) throw new ApiError('NOT_FOUND');
-  const messages = docs(await db.collection(`Chat/${conversationId}/Messages`).orderBy('createdAt').get());
+  const messages = docs(await colAt(`Chat/${conversationId}/Messages`).orderBy('createdAt').get());
   const at = messages.findIndex((m) => m.id === String(data.messageId || ''));
   if (at < 0 || messages[at].role !== 'assistant') throw new ApiError('NOT_FOUND');
   const question = messages.slice(0, at).reverse().find((m) => m.role === 'user');
-  const ref = await db.collection('AiMistakes').add({
+  const ref = await colAt('AiMistakes').add({
     conversationId,
     messageId: messages[at].id,
     side: chat.side || 'client',
@@ -383,12 +383,12 @@ async function flag(caller, data) {
     by: caller.email || '',
     createdAt: now(),
   });
-  await db.doc(`Chat/${conversationId}/Messages/${messages[at].id}`).update({ mistakeId: ref.id });
+  await docAt(`Chat/${conversationId}/Messages/${messages[at].id}`).update({ mistakeId: ref.id });
   return { id: ref.id };
 }
 
 async function resolve(caller, data) {
-  const ref = db.doc('AiMistakes/' + cleanKey(data.id, 'NOT_FOUND'));
+  const ref = docAt('AiMistakes/' + cleanKey(data.id, 'NOT_FOUND'));
   if (!(await ref.get()).exists) throw new ApiError('NOT_FOUND');
   await ref.update({ status: 'resolved', resolution: cleanText(data.resolution, 2000), resolvedAt: now(), resolvedBy: caller.email || '' });
   return mistakes({});

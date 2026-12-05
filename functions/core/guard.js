@@ -22,7 +22,7 @@
 // ==========================================================
 
 import { getAuth } from 'firebase-admin/auth';
-import { ApiError, FieldValue, db, now, today } from './app.js';
+import { ApiError, FieldValue, db, now, today, colAt, docAt } from './app.js';
 import { clientByUid, docs } from './records.js';
 import { adminFolder, makeFolder } from './files.js';
 
@@ -137,7 +137,7 @@ async function adminCaller(account, tenant) {
 // moved over at their first admin sign-in: the Admins record is made from
 // it, and the client record stays, as a plain client.
 export async function adminOf(account) {
-  const ref = db.doc('Admins/' + account.uid);
+  const ref = docAt('Admins/' + account.uid);
   const snap = await ref.get();
   if (snap.exists) {
     const admin = { id: snap.id, ...snap.data() };
@@ -152,7 +152,7 @@ export async function adminOf(account) {
 
   const email = String(account.email || '').toLowerCase();
   if (!email) return null;
-  const legacy = docs(await db.collection('Clients').where('email', '==', email).get()).find((c) => c.role === 'admin');
+  const legacy = docs(await colAt('Clients').where('email', '==', email).get()).find((c) => c.role === 'admin');
   if (!legacy) return null;
 
   const adminId = await adminCode();
@@ -175,7 +175,7 @@ export async function adminOf(account) {
     createdBy: 'moved from client ' + legacy.id,
   };
   await ref.set(record);
-  await db.doc('Clients/' + legacy.id).update({
+  await docAt('Clients/' + legacy.id).update({
     role: 'client',
     adminLevel: FieldValue.delete(),
     permissions: FieldValue.delete(),
@@ -190,13 +190,13 @@ export async function adminCode() {
   for (;;) {
     let code = 'AD-';
     for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-    if ((await db.collection('Admins').where('adminId', '==', code).limit(1).get()).empty) return code;
+    if ((await colAt('Admins').where('adminId', '==', code).limit(1).get()).empty) return code;
   }
 }
 
 // Every admin who is active now (e.g. for notifications)
 export async function activeAdmins() {
-  return docs(await db.collection('Admins').where('status', '==', 'active').get());
+  return docs(await colAt('Admins').where('status', '==', 'active').get());
 }
 
 // ---------- Admin permissions ----------
@@ -245,7 +245,7 @@ export async function countQuestion(caller, settings) {
   const limit = Number(
     caller.signedIn ? settings.UserQuestionsPerDay || 30 : settings.GuestQuestionsPerDay || 5,
   );
-  const ref = db.doc(`Usage/${caller.ownerId.replace(/[/:]/g, '_')}_${today()}`);
+  const ref = docAt(`Usage/${caller.ownerId.replace(/[/:]/g, '_')}_${today()}`);
   await db.runTransaction(async (t) => {
     const count = Number((await t.get(ref)).data()?.count || 0);
     if (count >= limit) throw new ApiError(caller.signedIn ? 'LIMIT_REACHED' : 'GUEST_LIMIT_REACHED');

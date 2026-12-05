@@ -14,7 +14,7 @@
 // ==========================================================
 
 import { FieldValue } from 'firebase-admin/firestore';
-import { ApiError, db, formatDate, log, now } from '../../core/app.js';
+import { ApiError, formatDate, log, now, colAt } from '../../core/app.js';
 import { notify, sentBy } from '../../core/communications.js';
 import { activeAdmins } from '../../core/guard.js';
 import { allClients, findClient, monthRef, reportingMonth, requireActive, settings } from './data.js';
@@ -103,7 +103,7 @@ async function remind(client, month, cfg, env, { day, manual = false } = {}) {
 export async function lawyerOf(client) {
   if (client.lawyerId) return client.lawyerId;
   if (!client.orderNumber) return '';
-  const snap = await db.collection(`Orders/${client.orderNumber}/Assignments`).get();
+  const snap = await colAt(`Orders/${client.orderNumber}/Assignments`).get();
   const lead = snap.docs
     .map((d) => d.data())
     .find((a) => (a.role || 'lead') === 'lead' && !['cancelled', 'declined'].includes(a.status));

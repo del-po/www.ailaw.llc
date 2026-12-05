@@ -22,7 +22,7 @@
 //                 finished orders really took once there are enough of them
 // ==========================================================
 
-import { ApiError, FieldValue, cleanText, db, iso, now, toDate } from './app.js';
+import { ApiError, FieldValue, cleanText, iso, now, toDate, colAt, docAt } from './app.js';
 import { cached, docs, orderByNumber, orderSteps } from './records.js';
 import { notify } from './communications.js';
 
@@ -61,7 +61,7 @@ export function calculate(order, steps) {
 async function historyRatio(serviceId, planned) {
   if (!serviceId || !planned) return 1;
   return cached('progress-ratio:' + serviceId, 3600, async () => {
-    const snap = await db.collection('Orders').where('serviceId', '==', serviceId).get();
+    const snap = await colAt('Orders').where('serviceId', '==', serviceId).get();
     const took = docs(snap)
       .filter((o) => o.orderStatus === 'completed' && o.completedAt && (o.paidAt || o.createdAt))
       .map((o) => (toDate(o.completedAt) - toDate(o.paidAt || o.createdAt)) / DAY)
@@ -99,7 +99,7 @@ export async function refreshProgress(orderNumber) {
     const steps = await orderSteps(orderNumber);
     const progress = { ...calculate(order, steps), updatedAt: now() };
     const estimatedCompletion = await estimate(order, steps);
-    await db.doc('Orders/' + orderNumber).update({ progress, estimatedCompletion: estimatedCompletion || null });
+    await docAt('Orders/' + orderNumber).update({ progress, estimatedCompletion: estimatedCompletion || null });
     return progress;
   } catch (err) {
     console.error('refreshProgress ' + orderNumber, err);
@@ -205,7 +205,7 @@ export async function changeStep(orderNumber, stepNo, op, data, actor) {
   const steps = await orderSteps(orderNumber);
   const s = steps.find((x) => x.stepNo === Number(stepNo));
   if (!s) throw new ApiError('STEP_NOT_FOUND');
-  const ref = db.doc(`Orders/${orderNumber}/Steps/${s.id}`);
+  const ref = docAt(`Orders/${orderNumber}/Steps/${s.id}`);
   const text = cleanText(data.text ?? '', 2000, 'INVALID_TEXT');
   const entry = (visible) => ({ at: now(), by: actor.by || '', role: actor.role, text, visible });
   let heard = null;

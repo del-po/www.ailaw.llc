@@ -14,7 +14,7 @@
 // A client only ever sees their own orders.
 // ==========================================================
 
-import { ApiError, cleanKey, cleanText, db, now, toDate } from '../../core/app.js';
+import { ApiError, cleanKey, cleanText, db, now, toDate, colAt, docAt } from '../../core/app.js';
 import { addPart } from '../../core/chat.js';
 import { clientSteps, orderCard, toOrder } from '../../core/orders.js';
 import { clientByUid, docs, orderById, orderItems, orderSteps } from '../../core/records.js';
@@ -24,7 +24,7 @@ import { progressView } from '../../core/progress.js';
 const isUrl = (v) => /^https?:\/\/\S+$/.test(String(v || ''));
 
 async function myOrders(caller) {
-  const snap = await db.collection('Orders').where('userId', '==', caller.uid).get();
+  const snap = await colAt('Orders').where('userId', '==', caller.uid).get();
   return docs(snap).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
 }
 
@@ -56,7 +56,7 @@ async function rateOrder(caller, data) {
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new ApiError('INVALID_RATING');
   const comment = cleanText(data.comment || '', 1000, 'INVALID_COMMENT');
 
-  const ref = db.doc('Orders/' + order.orderNumber);
+  const ref = docAt('Orders/' + order.orderNumber);
   await ref.update({ rating, ratingComment: comment, ratedAt: now() });
   const leads = docs(await ref.collection('Assignments').where('role', '==', 'lead').get());
   for (const lead of leads) {
@@ -72,7 +72,7 @@ async function recountRating(lawyerId) {
   const snap = await db.collectionGroup('Assignments').where('lawyerId', '==', lawyerId).get();
   const ratings = snap.docs.map((d) => Number(d.data().rating)).filter((r) => r >= 1 && r <= 5);
   const average = ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : 0;
-  await db.doc('Staff/' + lawyerId).update({ rating: average, ratingCount: ratings.length });
+  await docAt('Staff/' + lawyerId).update({ rating: average, ratingCount: ratings.length });
 }
 
 // Orders with steps, newest first; placed and in_progress both show as in progress

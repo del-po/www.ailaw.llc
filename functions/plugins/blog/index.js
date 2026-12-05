@@ -11,7 +11,20 @@
 // the public reads count it as published from then on.
 // ==========================================================
 
-import { ApiError, FieldValue, cleanText, db, formatDate, iso, now, slugify, toDate, today } from '../../core/app.js';
+import {
+  ApiError,
+  FieldValue,
+  cleanText,
+  db,
+  formatDate,
+  iso,
+  now,
+  slugify,
+  toDate,
+  today,
+  colAt,
+  docAt,
+} from '../../core/app.js';
 import { blogFolder, join, publicUrl, savePicture } from '../../core/files.js';
 import { toHtml } from '../../core/markdown.js';
 import { docs } from '../../core/records.js';
@@ -43,14 +56,14 @@ const isLive = (p) =>
   p.status === 'published' || (p.status === 'scheduled' && !!toDate(p.publishedAt) && toDate(p.publishedAt) <= new Date());
 
 async function posts() {
-  const snap = await db.collection('Blog').where('status', 'in', ['published', 'scheduled']).get();
+  const snap = await colAt('Blog').where('status', 'in', ['published', 'scheduled']).get();
   const list = await Promise.all(docs(snap).filter(isLive).map((p) => toPost(p, false)));
   return list.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
 }
 
 async function post(slug) {
   if (!/^[\p{L}\p{N}-]{1,120}$/u.test(String(slug || ''))) throw new ApiError('Invalid article slug.');
-  const snap = await db.doc('Blog/' + slug).get();
+  const snap = await docAt('Blog/' + slug).get();
   if (!snap.exists || !isLive(snap.data())) throw new ApiError('Article not found.');
   return toPost({ id: snap.id, ...snap.data() }, true);
 }
@@ -58,7 +71,7 @@ async function post(slug) {
 // ---------- Admin ----------
 
 async function adminList() {
-  return docs(await db.collection('Blog').get())
+  return docs(await colAt('Blog').get())
     .map((p) => ({
       slug: p.id,
       title: p.title,
@@ -74,7 +87,7 @@ async function adminList() {
 async function save(data) {
   const slug = slugify(data.slug || data.title);
   if (!slug) throw new ApiError('INVALID_SLUG');
-  const ref = db.doc('Blog/' + slug);
+  const ref = docAt('Blog/' + slug);
   const old = (await ref.get()).data() || {};
   const status = STATUSES.includes(data.status) ? data.status : 'draft';
   // A scheduled post needs its time: "2026-12-05T09:00", Tbilisi time
@@ -111,7 +124,7 @@ async function save(data) {
 
 // Everything the editor needs for one post
 async function adminGet(slug) {
-  const snap = await db.doc('Blog/' + slugify(slug)).get();
+  const snap = await docAt('Blog/' + slugify(slug)).get();
   if (!snap.exists) throw new ApiError('NOT_FOUND');
   const p = snap.data();
   return {
@@ -132,7 +145,7 @@ async function adminGet(slug) {
 
 async function saveCover(data) {
   const slug = slugify(data.slug);
-  const ref = db.doc('Blog/' + slug);
+  const ref = docAt('Blog/' + slug);
   if (!slug || !(await ref.get()).exists) throw new ApiError('SAVE_THE_POST_FIRST');
   const cover = await savePicture(join(blogFolder(slug), 'cover'), data.file);
   await ref.update({ cover, updatedAt: now() });
@@ -147,7 +160,7 @@ async function saveCover(data) {
 async function countView(data) {
   const slug = String(data.slug || '');
   if (!/^[\p{L}\p{N}-]{1,120}$/u.test(slug)) throw new ApiError('Invalid article slug.');
-  const ref = db.doc('Blog/' + slug);
+  const ref = docAt('Blog/' + slug);
   const snap = await ref.get();
   if (!snap.exists || !isLive(snap.data())) throw new ApiError('Article not found.');
   const batch = db.batch();
@@ -173,7 +186,7 @@ export default {
       'blog:cover': (caller, data) => saveCover(data),
       'blog:preview': (caller, data) => ({ html: toHtml(String(data.body || '').slice(0, 200000)) }),
       'blog:delete': async (caller, data) => {
-        await db.doc('Blog/' + slugify(data.slug)).delete();
+        await docAt('Blog/' + slugify(data.slug)).delete();
         return { deleted: true };
       },
     },
