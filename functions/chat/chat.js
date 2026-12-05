@@ -19,6 +19,7 @@
 
 import { ApiError, db, now, parseJson, today, toDate, colAt } from '../shared/app.js';
 import { streamTurn } from '../shared/ai.js';
+import { saveFile } from '../shared/files.js';
 import { countQuestion } from '../doors/guard.js';
 import { buildPrompt, toolsOf } from '../doors/loader.js';
 import { chatById, chatSettings, clientByUid, serviceBySlug, setting } from '../shared/records.js';
@@ -118,6 +119,32 @@ export async function scopedConversation(caller, side, key) {
   return { id: c.id, title: String(c.title), updatedAt: ms(c.updatedAt), messages: messages.map(toClientMessage) };
 }
 
+// ---------- Attached files ----------
+
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+// files: [{ name, type, data (base64) }] → the message's file parts
+async function saveAttachments(chatRef, messageId, files) {
+  const parts = [];
+  for (const f of (Array.isArray(files) ? files : []).slice(0, MAX_FILES)) {
+    const name = String(f?.name || '').replace(/[\\/]/g, '_').trim().slice(0, 150);
+    const content = Buffer.from(String(f?.data || ''), 'base64');
+    if (!name || !content.length) continue;
+    if (content.length > MAX_FILE_BYTES) throw new ApiError('FILE_TOO_LARGE');
+    const contentType = String(f.type || 'application/octet-stream');
+    const path = `${chatRef.path}/Files/${messageId}/${name}`;
+    await saveFile(path, content, contentType);
+    parts.push({ type: 'file', name, size: content.length, contentType, path });
+  }
+  return parts;
+}
+
+const attachedLine = (parts) => {
+  const names = (parts || []).filter((p) => p.type === 'file').map((p) => p.name);
+  return names.length ? `\n\n[Attached files: ${names.join(', ')}]` : '';
+};
+
 // ---------- Answer ----------
 
 // emit({ type, ... }) sends one event to the page:
@@ -173,13 +200,18 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
   }
 
   const userMessage = { id: chatRef.collection('Messages').doc().id, role: 'user', text: question, parts: [], deleted: false, createdAt: now() };
+  // Files attached to the question: kept beside the conversation (Storage
+  // mirrors the database: <the chat's path>/Files/<message>/<name>); the
+  // AI sees their names, and tools take them by name (doors/loader.js)
+  userMessage.parts = await saveAttachments(chatRef, userMessage.id, data.files);
   emit({ type: 'start', conversationId: conversation.id, title: String(conversation.title), userMessage: toClientMessage(userMessage) });
 
+  const withNames = (m) => String(m.text || '') + attachedLine(m.parts);
   const history = earlier
     .slice(-Number(settings.HistoryMessages || 20))
-    .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text || '') }))
+    .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? withNames(m) : String(m.text || '') }))
     .filter((m) => m.content)
-    .concat({ role: 'user', content: question });
+    .concat({ role: 'user', content: question + attachedLine(userMessage.parts) });
 
   const ctx = {
     caller,
@@ -187,6 +219,8 @@ export async function answer(caller, side, data, emit, env, plugins, scope = nul
     conversationId: conversation.id,
     // The person's own words, for tools that keep them with what they save
     question,
+    // Every file attached in this conversation, newest last
+    files: [...earlier, userMessage].flatMap((m) => (m.parts || []).filter((p) => p.type === 'file' && p.path)),
     parts: [],
     settings,
     env,

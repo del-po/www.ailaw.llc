@@ -12,12 +12,29 @@
 
 import { ApiError, db, now, colAt } from '../shared/app.js';
 import { addPart } from './chat.js';
+import { readFile } from '../shared/files.js';
 
 const actions = () => colAt('ChatActions');
 
+// Files attached in the chat travel as { $chatFile: path }; on Confirm the
+// function gets them as an upload would bring them: { name, type, data }
+async function withFiles(value) {
+  if (Array.isArray(value)) return Promise.all(value.map(withFiles));
+  if (!value || typeof value !== 'object') return value;
+  if (value.$chatFile) {
+    const file = await readFile(value.$chatFile);
+    if (!file) throw new ApiError('FILE_NOT_FOUND');
+    return { name: value.name, type: value.type || file.contentType, data: file.content.toString('base64') };
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = await withFiles(v);
+  return out;
+}
+
 // action: the door action to run on Confirm ('declarations:setStatus' …);
-// title + lines: what the card says will happen; danger: deleting and the like
-export async function proposeAction(ctx, { action, data, title, lines = [], danger = false }) {
+// title + lines: what the card says will happen; danger: deleting and the like;
+// confirmLabel: the button's own words (e.g. Place order) instead of Confirm
+export async function proposeAction(ctx, { action, data, title, lines = [], danger = false, confirmLabel = '' }) {
   const ref = actions().doc();
   const record = {
     side: ctx.side,
@@ -32,7 +49,7 @@ export async function proposeAction(ctx, { action, data, title, lines = [], dang
     createdAt: now(),
   };
   await ref.set(record);
-  addPart(ctx, { type: 'action', actionId: ref.id, title, lines, danger });
+  addPart(ctx, { type: 'action', actionId: ref.id, title, lines, danger, ...(confirmLabel ? { confirmLabel } : {}) });
   return {
     proposed: true,
     shownToUser: 'a card with Confirm / Cancel',
@@ -66,13 +83,33 @@ export function actionRoutes(side, routes) {
           return true;
         });
         if (!claimed) return state((await a.ref.get()).data());
-        const route = routes[a.action];
-        try {
+        // One door action, as its button would run it
+        const runOne = async (action, data) => {
+          const route = routes[action];
           if (!route) throw new ApiError('UNKNOWN_ACTION');
           if (!caller.signedIn && !route.guest) throw new ApiError('AUTH_REQUIRED');
           const run = typeof route === 'function' ? route : route.run;
           // meta tells the audit log the change came from the chat
-          const result = await run(caller, a.data || {}, env, body, { via: 'chat', chatActionId: a.ref.id });
+          return run(caller, await withFiles(data || {}), env, body, { via: 'chat', chatActionId: a.ref.id });
+        };
+        try {
+          let result;
+          if (a.action === 'chat:together') {
+            // Several changes on one card: one after another; the first that
+            // fails stops the rest, and the card says which
+            result = [];
+            for (const [i, s] of (a.data?.steps || []).entries()) {
+              try {
+                result.push({ action: s.action, ok: true, result: await runOne(s.action, s.data) });
+              } catch (err) {
+                const done = result.length;
+                await a.ref.update({ status: 'failed', error: err.code || 'SERVER_ERROR', result: JSON.parse(JSON.stringify(result)), doneAt: now() });
+                return { status: 'failed', result: { done, failedAt: i + 1 }, error: err.code || 'SERVER_ERROR' };
+              }
+            }
+          } else {
+            result = await runOne(a.action, a.data);
+          }
           // Only a short, plain copy of the result is kept
           const kept = JSON.parse(JSON.stringify(result ?? null) || 'null');
           await a.ref.update({ status: 'done', result: kept, doneAt: now() });

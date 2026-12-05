@@ -4,7 +4,7 @@
   [class.card--danger]="part().danger"
   [class.is-closed]="s && s.status !== 'pending'"
 >
-  <span class="tag">{{ part().danger ? 'Confirm · can’t be undone' : 'Confirm' }}</span>
+  <span class="tag">{{ part().danger ? 'Confirm · can’t be undone' : part().confirmLabel || 'Confirm' }}</span>
   <p class="title">{{ part().title }}</p>
   @if (part().lines.length) {
     <ul class="lines">
@@ -17,6 +17,9 @@
   @switch (s?.status) {
     @case ('done') {
       <p class="outcome outcome--done">✓ Done</p>
+      @if (doneMessage(s!.result); as text) {
+        <p class="outcome-text">{{ text }}</p>
+      }
     }
     @case ('cancelled') {
       <p class="outcome">Cancelled</p>
@@ -30,7 +33,7 @@
     @default {
       <div class="buttons">
         <button type="button" class="btn-main" [disabled]="busy() || !s" (click)="confirm()">
-          {{ busy() ? 'Working…' : 'Confirm' }}
+          {{ busy() ? 'Working…' : part().confirmLabel || 'Confirm' }}
         </button>
         <button type="button" class="btn-plain" [disabled]="busy() || !s" (click)="cancel()">
           Cancel

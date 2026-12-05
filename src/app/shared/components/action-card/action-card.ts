@@ -43,6 +43,12 @@ export class ActionCard {
     await this.run(() => this.chat().cancelAction(this.part().actionId));
   }
 
+  // A short note the action sends back (e.g. a placed order and how to pay)
+  protected doneMessage(result: unknown): string {
+    const text = (result as { message?: unknown } | null)?.message;
+    return typeof text === 'string' ? text : '';
+  }
+
   protected message(code: string): string {
     return authErrorMessage(new Error(code)) ?? code;
   }

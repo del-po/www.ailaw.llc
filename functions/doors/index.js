@@ -52,7 +52,7 @@ export const CLIENT = [
   auctions,
   communications,
 ];
-const LAWYER = [
+export const LAWYER = [
   lawyerVerification,
   assignments,
   auctions,
@@ -60,7 +60,7 @@ const LAWYER = [
   notifications,
   communications,
 ];
-const ADMIN = [
+export const ADMIN = [
   accounts,
   catalogue,
   ordering,

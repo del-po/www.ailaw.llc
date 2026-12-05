@@ -643,6 +643,27 @@ const tools = {
 
 export default {
   id: 'order-desk',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'order:get': {
+      says: 'One order in full: client, items, steps, lawyers, documents and history',
+      fields: { orderNumber: 'the order number (AIL-…)' },
+      need: ['orderNumber'],
+    },
+    'order:assignment': {
+      says: "Changes one lawyer's assignment on an order: deadline, priority, fee, or marks their fee paid",
+      fields: {
+        orderNumber: 'the order number',
+        assignmentId: 'the assignment id (from order_get)',
+        dueAt: 'the deadline, yyyy-MM-dd',
+        priority: 'normal | high | urgent',
+        fee: 'number the fee in GEL',
+        paid: 'yes/no the fee is paid',
+      },
+      need: ['orderNumber', 'assignmentId'],
+      changes: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

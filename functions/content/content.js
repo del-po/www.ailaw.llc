@@ -259,6 +259,33 @@ const tools = {
 
 export default {
   id: 'content',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'content:drafts': { says: 'The website texts as the unpublished drafts would show them' },
+    'content:versions': {
+      says: 'The earlier published versions of one website text block, to bring one back',
+      fields: { key: "the block's key (from content_blocks)" },
+      need: ['key'],
+    },
+    'content:restore': {
+      says: 'Brings back an earlier version of a website text block, as a draft',
+      fields: { key: "the block's key", versionId: 'the version id (from content_versions)' },
+      need: ['key', 'versionId'],
+      changes: true,
+    },
+    'content:unpublish': {
+      says: "Takes a block's published text off the site: the site's own text shows again",
+      fields: { key: "the block's key" },
+      need: ['key'],
+      changes: true,
+    },
+    'content:discard': {
+      says: "Throws away a block's unpublished draft",
+      fields: { key: "the block's key" },
+      need: ['key'],
+      changes: true,
+    },
+  },
   sides: ['client', 'admin'],
   actions: {
     client: {

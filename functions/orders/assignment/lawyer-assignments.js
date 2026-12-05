@@ -430,6 +430,59 @@ const tools = {
 
 export default {
   id: 'assignments',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'staff:me': { says: 'The signed-in lawyer: name, photo, unread notifications' },
+    'staff:assignments': { says: 'Their assignments (orders given to them), newest first, with status and deadline' },
+    'staff:services': { says: 'The services they are a lawyer of, e.g. 1% declarations' },
+    'staff:case': {
+      says: 'One assignment in full: the order details, its steps, documents and history',
+      fields: { assignmentId: 'the assignment id (from their assignments)' },
+      need: ['assignmentId'],
+    },
+    'staff:step': {
+      says: 'Changes a step of an assignment: complete it, block it (with the reason), unblock it, or add an update',
+      fields: {
+        assignmentId: 'the assignment id',
+        stepNo: 'number the step number',
+        op: 'complete | block | unblock | update',
+        text: 'the reason, the update, or a note',
+      },
+      need: ['assignmentId', 'stepNo', 'op'],
+      changes: true,
+    },
+    'staff:upload': {
+      says: "Puts a working file into the order's Internal folder (never shown to the client)",
+      fields: { assignmentId: 'the assignment id', file: 'file the file to upload' },
+      need: ['assignmentId', 'file'],
+      changes: true,
+    },
+    'staff:declarations': {
+      says: "1% declarations: the lawyer's own clients for a year, each with key, name, registration ID and every month's income, tax and whether it was delivered",
+      fields: { year: 'the year, e.g. 2026 (default: the current reporting year)' },
+    },
+    'staff:declarations:month': {
+      says: "1% declarations: saves one client's figures for a month (income and/or tax)",
+      fields: {
+        key: "the client's key (from staff_declarations)",
+        month: 'the month as yyyy-MM, e.g. 2026-11',
+        income: 'number the income in GEL',
+        tax: 'number the tax in GEL, from rs.ge',
+      },
+      need: ['key', 'month'],
+      changes: true,
+    },
+    'staff:declarations:deliver': {
+      says: "1% declarations: files a client's declaration for a month and sends it to them. The PDF is renamed to the standard name by itself. Without a file, the month's declaration is sent again",
+      fields: {
+        key: "the client's key (from staff_declarations)",
+        month: 'the month as yyyy-MM',
+        file: 'file the declaration PDF',
+      },
+      need: ['key', 'month'],
+      changes: true,
+    },
+  },
   sides: ['lawyer'],
   actions: {
     lawyer: {

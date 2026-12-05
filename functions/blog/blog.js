@@ -172,6 +172,12 @@ async function countView(data) {
 
 export default {
   id: 'blog',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    getPosts: { says: 'The published blog articles' },
+    getPost: { says: 'One published article in full', fields: { slug: "the article's id" }, need: ['slug'] },
+    'blog:preview': { says: 'How a text in Markdown will look on the site', fields: { body: 'the text' }, need: ['body'] },
+  },
   sides: ['client', 'admin'],
   actions: {
     client: {

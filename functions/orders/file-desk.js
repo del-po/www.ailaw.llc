@@ -236,6 +236,17 @@ const tools = {
 
 export default {
   id: 'file-desk',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'files:list': { says: "A folder's folders and files in Storage ('' = the top)", fields: { path: 'the folder path' } },
+    'files:versions': { says: 'The earlier copies kept of one file', fields: { path: 'the file path' }, need: ['path'] },
+    'files:upload': {
+      says: 'Uploads a file attached in the chat into a folder',
+      fields: { folder: 'the folder path', file: 'file the file', replace: 'yes/no replace a file of the same name' },
+      need: ['folder', 'file'],
+      changes: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

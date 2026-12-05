@@ -397,6 +397,12 @@ async function showCard(ctx, slug) {
 
 export default {
   id: 'catalogue',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    services: { says: 'Every service on offer, with its price and what it includes' },
+    service: { says: 'One service in full', fields: { slug: "the service's id" }, need: ['slug'] },
+    categories: { says: 'The categories services are grouped in' },
+  },
   sides: ['client', 'admin'],
   actions: {
     client: {

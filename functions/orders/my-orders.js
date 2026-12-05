@@ -103,6 +103,15 @@ async function listWithSteps(caller, env) {
 
 export default {
   id: 'my-orders',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'orders:rate': {
+      says: 'Rates one of their completed orders, 1 to 5 stars, with an optional comment',
+      fields: { orderId: 'the order number', rating: 'number 1 to 5', comment: 'their words, optional' },
+      need: ['orderId', 'rating'],
+      changes: true,
+    },
+  },
   sides: ['client'],
   actions: {
     client: {

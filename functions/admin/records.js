@@ -839,6 +839,53 @@ async function restore(data) {
 
 export default {
   id: 'records',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'records:fields': {
+      says: "A section's fields, in order, with their kinds: what records_create and records_update accept",
+      fields: { kind: 'services | clients | orders | lawyers | blog' },
+      need: ['kind'],
+    },
+    'records:list': {
+      says: 'Every record of a section (services, clients, orders, lawyers or blog), as the admin panel lists them',
+      fields: { kind: 'services | clients | orders | lawyers | blog', archived: 'yes/no include archived ones' },
+      need: ['kind'],
+    },
+    'records:get': {
+      says: 'One record of a section in full, with everything that belongs to it',
+      fields: { kind: 'services | clients | orders | lawyers | blog', id: "the record's id (client code, order number, …)" },
+      need: ['kind', 'id'],
+    },
+    'records:create': {
+      says: 'Creates a new record in a section: a client, a lawyer, a service or an article (orders are placed with order_create)',
+      fields: { kind: 'clients | lawyers | services | blog', values: 'object the fields and their values (see records_fields)' },
+      need: ['kind', 'values'],
+      changes: true,
+    },
+    'records:update': {
+      says: 'Changes fields of one record in a section',
+      fields: {
+        kind: 'services | clients | orders | lawyers | blog',
+        id: "the record's id",
+        values: 'object only the fields to change, with their new values',
+      },
+      need: ['kind', 'id', 'values'],
+      changes: true,
+    },
+    'records:delete': {
+      says: 'Deletes a service or article for good; a client, order or lawyer goes to the archive',
+      fields: { kind: 'services | clients | orders | lawyers | blog', id: "the record's id" },
+      need: ['kind', 'id'],
+      changes: true,
+      danger: true,
+    },
+    'records:restore': {
+      says: 'Brings a record back from the archive',
+      fields: { kind: 'services | clients | orders | lawyers | blog', id: "the record's id" },
+      need: ['kind', 'id'],
+      changes: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

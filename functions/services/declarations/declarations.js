@@ -747,6 +747,29 @@ onOrderFolder('small-business-declarations', (order) => makeFolder(join(order.fo
 
 export default {
   id: 'small-business-declarations',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'declarations:list': {
+      sides: ['admin'],
+      says: '1% declarations: every client of the service for a year, with their lawyer and each month',
+      fields: { year: 'the year, e.g. 2026' },
+    },
+    'declarations:counts': { sides: ['admin'], says: '1% declarations: how many months wait to be reported, filed or checked' },
+    'declarations:setLawyer': {
+      sides: ['admin'],
+      says: "1% declarations: gives a client to a lawyer (or takes them off with no lawyer code)",
+      fields: { key: "the client's key", lawyerId: 'the lawyer code (LW-…), empty to take them off' },
+      need: ['key'],
+      changes: true,
+    },
+    'declarations:remind': {
+      sides: ['admin'],
+      says: "1% declarations: sends a client the income reminder now",
+      fields: { key: "the client's key" },
+      need: ['key'],
+      changes: true,
+    },
+  },
   sides: ['client', 'admin'],
   actions: {
     client: {

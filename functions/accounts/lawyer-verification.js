@@ -298,6 +298,15 @@ async function reject(caller, data, env) {
 
 export default {
   id: 'lawyer-verification',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'admin:lawyerLogin': {
+      says: 'Sends an approved lawyer the email to set up their login',
+      fields: { lawyerId: 'the lawyer code (LW-…)' },
+      need: ['lawyerId'],
+      changes: true,
+    },
+  },
   sides: ['lawyer', 'admin'],
   actions: {
     lawyer: {

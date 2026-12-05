@@ -23,6 +23,15 @@ const actions = (side) => ({
 
 export default {
   id: 'notifications',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'notifications:list': { says: "The person's notifications (the bell), newest first, and how many are unread" },
+    'notifications:read': {
+      says: 'Marks notifications as read (all of them when no ids are given)',
+      fields: { ids: 'list the notification ids' },
+      changes: true,
+    },
+  },
   sides: ['client', 'lawyer', 'admin'],
   actions: {
     client: actions('client'),

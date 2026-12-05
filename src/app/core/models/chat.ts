@@ -64,6 +64,8 @@ export interface ActionPart {
   title: string;
   lines: string[];
   danger: boolean;
+  // The button's own words (e.g. Place order) instead of Confirm
+  confirmLabel?: string;
 }
 
 export type ActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';

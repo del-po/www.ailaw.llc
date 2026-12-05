@@ -49,11 +49,13 @@ import {
   colAt,
   docAt,
 } from '../shared/app.js';
-import { addPart, openService } from '../chat/chat.js';
+import { openService } from '../chat/chat.js';
+import { proposeAction } from '../chat/chat-actions.js';
 import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile, orderFolder } from '../shared/files.js';
 import { pluginRecords } from '../doors/loader.js';
 import { createOrder, orderCard, orderFolderReady, paymentInfo, toOrder } from '../orders/orders.js';
 import {
+  chatById,
   chatSettings,
   clientById,
   orderById,
@@ -386,11 +388,15 @@ function checkDetails(fields, details) {
   return data;
 }
 
+// The chat's ordering: the tool only shows the order on a card with a
+// "Place order" button; pressing it runs checkout:chatOrder through the
+// client door (placeChatOrder below), so nothing is ordered unasked.
 const startOrder = {
   sides: ['client'],
   description:
-    'Place an order for a service, after the client confirmed all details. ' +
-    'Returns the order number, payment instructions and any calculated values (e.g. tax).',
+    'Shows the client a card with the order (service, price and the details they gave) and a "Place order" button. ' +
+    'Use it once the client has given every detail the service needs. Nothing is ordered until they press the button; ' +
+    'tell them to check the card and press Place order.',
   parameters: {
     type: 'object',
     properties: {
@@ -407,51 +413,73 @@ const startOrder = {
     const service = await serviceBySlug(String(args.service_id || ''));
     if (!service) throw new ApiError('SERVICE_NOT_FOUND');
     if (ctx.activeService !== service.serviceId) await openService(ctx, service.serviceId);
+    if (!(await platform()).orderingOpen) {
+      const { orderingPausedText } = await platform();
+      return {
+        error: 'ORDERING_PAUSED',
+        instruction:
+          orderingPausedText ||
+          'New orders are paused for the moment. Tell the client kindly, and that they can order a little later.',
+      };
+    }
     const plugin = (await pluginRecords())[service.plugin] || {};
     const details = checkDetails(plugin.fields || [], parseJson(args.details, {}));
-
-    let placed;
-    try {
-      placed = await createOrder(ctx.caller, [{ slug: service.serviceId, quantity: 1 }], {
-        source: 'chat',
-        conversationId: ctx.conversationId,
-        details,
-      });
-    } catch (err) {
-      if (err.code === 'ORDERING_PAUSED') {
-        const { orderingPausedText } = await platform();
-        return {
-          error: 'ORDERING_PAUSED',
-          instruction:
-            orderingPausedText ||
-            'New orders are paused for the moment. Tell the client kindly, and that they can order a little later.',
-        };
-      }
-      if (err.code === 'VERIFICATION_REQUIRED') {
-        return {
-          error: 'VERIFICATION_REQUIRED',
-          instruction: `This service is only for verified clients. Ask the client to contact ${COMPANY.verifyContact} to get verified; after that they can order it here.`,
-        };
-      }
-      throw err;
-    }
-    const { order } = placed;
-    await setupSafely(order.orderNumber, ctx.env);
-    // The service's own workflow, or else its plugin's steps
-    await startSteps(order.orderNumber, await workflowOf(service, true), ctx.env);
-    await auctionOn('placed', order.orderNumber, ctx.env);
-
-    const current = await orderByNumber(order.orderNumber);
-    addPart(ctx, await orderCard(order.orderNumber));
-    addPart(ctx, { type: 'payment', amount: Number(current.total), currency: current.currency, reference: current.orderNumber });
-    return {
-      orderId: current.orderNumber,
-      price: `${current.total} ${current.currency}`,
-      details: current.details,
-      payment: 'Shown to the client in a card under your answer (bank transfer, order number as reference).',
-    };
+    const price = Number(service.price) || 0;
+    return proposeAction(ctx, {
+      action: 'checkout:chatOrder',
+      data: { slug: service.serviceId, details, conversationId: ctx.conversationId || '' },
+      title: `Order: ${service.name || service.serviceId}`,
+      lines: [
+        ...(price ? [`Price: ${price} ${service.currency || COMPANY.currency || 'GEL'}`] : []),
+        ...Object.entries(details).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`),
+      ],
+      confirmLabel: 'Place order',
+    });
   },
 };
+
+// Runs when the client presses "Place order" on the chat's card
+async function placeChatOrder(caller, data, env) {
+  const service = await serviceBySlug(String(data.slug || ''));
+  if (!service) throw new ApiError('SERVICE_NOT_FOUND');
+  const plugin = (await pluginRecords())[service.plugin] || {};
+  const details = checkDetails(plugin.fields || [], data.details || {});
+  const conversationId = cleanText(data.conversationId || '', 64);
+  const { order } = await createOrder(caller, [{ slug: service.serviceId, quantity: 1 }], {
+    source: 'chat',
+    conversationId,
+    details,
+  });
+  await setupSafely(order.orderNumber, env);
+  // The service's own workflow, or else its plugin's steps
+  await startSteps(order.orderNumber, await workflowOf(service, true), env);
+  await auctionOn('placed', order.orderNumber, env);
+
+  const current = await orderByNumber(order.orderNumber);
+  // The order and how to pay, as a message in the same conversation
+  const chat = conversationId ? (await chatById(conversationId))?.ref : null;
+  if (chat) {
+    await chat.collection('Messages').add({
+      role: 'assistant',
+      text: `Your order ${current.orderNumber} is placed.`,
+      parts: [
+        await orderCard(current.orderNumber),
+        { type: 'payment', amount: Number(current.total), currency: current.currency, reference: current.orderNumber },
+      ],
+      deleted: false,
+      createdAt: now(),
+    });
+    await chat.update({ updatedAt: now() });
+  }
+  return {
+    orderNumber: current.orderNumber,
+    total: Number(current.total),
+    currency: current.currency,
+    message:
+      `Order ${current.orderNumber} is placed. Pay ${current.total} ${current.currency} by bank transfer ` +
+      `with ${current.orderNumber} as the reference; the details are in your email.`,
+  };
+}
 
 // ---------- Admin ----------
 
@@ -524,6 +552,8 @@ export default {
       // Visitors too, as guests (their email confirmed with a code)
       placeOrder: { guest: true, run: (caller, data, env) => placeOrder(caller, data, env) },
       'checkout:guestCode': { guest: true, run: (caller, data, env) => sendGuestCode(caller, data, env) },
+      // The chat's "Place order" card (signed-in clients)
+      'checkout:chatOrder': (caller, data, env) => placeChatOrder(caller, data, env),
     },
     admin: {
       'admin:createOrder': (caller, data, env) => adminCreateOrder(caller, data, env),

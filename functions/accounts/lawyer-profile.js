@@ -258,6 +258,12 @@ const tools = {
 
 export default {
   id: 'lawyer-profile',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'staff:performance': {
+      says: "The lawyer's workload, ratings and reviews, ranking, and earnings (paid, awaiting payment, in progress) with their history",
+    },
+  },
   sides: ['lawyer'],
   actions: {
     lawyer: {

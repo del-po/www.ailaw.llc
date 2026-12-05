@@ -148,6 +148,48 @@ async function clientAuction(caller, data, env) {
 
 export default {
   id: 'auctions',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'auction:list': {
+      says: 'Order auctions: for a lawyer the open ones with the best offer and their own bids; for an admin the whole board',
+    },
+    'auction:bid': {
+      sides: ['lawyer'],
+      says: 'Bids for an order in an auction: how many hours they need and, if asked, their price; must beat the best offer',
+      fields: { orderNumber: 'the order number (AIL-…)', hours: 'number hours to deliver', price: 'number their price in GEL' },
+      need: ['orderNumber', 'hours'],
+      changes: true,
+    },
+    'auction:get': {
+      says: "One order's auction with every bid and lawyer",
+      fields: { orderNumber: 'the order number (AIL-…)' },
+      need: ['orderNumber'],
+    },
+    'auction:assign': {
+      says: 'Gives an order to a lawyer now, also after it was given',
+      fields: { orderNumber: 'the order number', lawyerId: 'the lawyer code (LW-…)' },
+      need: ['orderNumber', 'lawyerId'],
+      changes: true,
+    },
+    'auction:close': {
+      says: "Decides an order's auction now: the best bid so far wins",
+      fields: { orderNumber: 'the order number' },
+      need: ['orderNumber'],
+      changes: true,
+    },
+    'auction:restart': {
+      says: 'Starts a new auction round for an order',
+      fields: { orderNumber: 'the order number' },
+      need: ['orderNumber'],
+      changes: true,
+    },
+    'auction:rules:get': { says: 'The auction rules, with what each choice means' },
+    'orders:auction': {
+      says: "How lawyers compete for one of the client's own orders",
+      fields: { orderId: 'the order number' },
+      need: ['orderId'],
+    },
+  },
   sides: ['client', 'lawyer', 'admin'],
   actions: {
     lawyer: {

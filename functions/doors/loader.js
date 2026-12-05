@@ -21,9 +21,12 @@
 //      actions or step types. Code with several versions exports
 //      { versions: { v1: {...}, v2: {...} }, defaultVersion }.
 // A plugin with no code folder (e.g. declarations) is pure data.
+// Every function a plugin labels for the chat (plugin.chat, see chatTools
+// below) is also a tool of its side's chat, with nothing else to write.
 // ==========================================================
 
 import { colAt } from '../shared/app.js';
+import { proposeAction } from '../chat/chat-actions.js';
 import { cached, docs, setting } from '../shared/records.js';
 import { registerCapabilities } from '../orders/steps.js';
 
@@ -86,6 +89,134 @@ export function toolsOf(plugins, ctx) {
       tools[name] = tool;
     });
   });
+  // Labelled functions next to them; a hand-written tool of the same name wins
+  return { ...chatTools(plugins, ctx), ...tools };
+}
+
+// ---------- Every labelled function as a chat tool ----------
+// A plugin labels its functions for the chat in `chat`, keyed by action:
+//   says     what it does, in a line, for the AI
+//   fields   { name: 'what it is' }; the first word may give the kind:
+//            'number …', 'yes/no …', 'list …' (of words), 'object …' or
+//            'file …' (the name of a file attached in the chat)
+//   need     the fields it can't do without
+//   changes  true when it changes or sends something: the chat then shows
+//            a Confirm card, and the function runs on Confirm through the
+//            door, exactly as its button would (same checks, audit log)
+// Functions that only read answer at once. Several changes can go on one
+// card together (do_together), e.g. two clients' declarations at once.
+const KINDS = { number: 'number', 'yes/no': 'boolean', list: 'array', object: 'object', file: 'file' };
+const MAX_RESULT = 30000;
+
+function fieldSchema(text) {
+  const [first, ...rest] = String(text).split(' ');
+  const kind = KINDS[first];
+  const description = kind ? rest.join(' ') : String(text);
+  if (!kind || kind === 'file') {
+    return { type: 'string', description: kind === 'file' ? description + ' (the name of a file attached in this chat)' : description };
+  }
+  if (kind === 'array') return { type: 'array', items: { type: 'string' }, description };
+  return { type: kind, description };
+}
+
+const toolName = (action) => action.replace(/[^A-Za-z0-9_]/g, '_');
+
+// The tool's arguments → the function's data: attached files by name
+function toData(label, args, ctx) {
+  const data = {};
+  for (const [key, value] of Object.entries(args || {})) {
+    if (value === undefined || value === null || value === '') continue;
+    if (String(label.fields?.[key] || '').startsWith('file ')) {
+      const file = (ctx.files || []).find((f) => f.name === value) || (ctx.files || []).find((f) => f.name.toLowerCase() === String(value).toLowerCase());
+      if (!file) throw Object.assign(new Error('FILE_NOT_ATTACHED'), { code: 'FILE_NOT_ATTACHED' });
+      data[key] = { $chatFile: file.path, name: file.name, type: file.contentType };
+    } else {
+      data[key] = value;
+    }
+  }
+  return data;
+}
+
+// What the card lists: one line per field given
+const linesOf = (data) =>
+  Object.entries(data).map(([k, v]) => `${k}: ${v?.$chatFile ? v.name : typeof v === 'object' ? JSON.stringify(v) : v}`);
+
+export function chatTools(plugins, ctx) {
+  const side = ctx.side;
+  const routes = actionsOf(plugins, side);
+  const tools = {};
+  const changing = {};
+  for (const p of plugins) {
+    if (!inPlay(p, ctx)) continue;
+    for (const [action, label] of Object.entries(p.chat || {})) {
+      const route = routes[action];
+      if (!route || (label.sides && !label.sides.includes(side))) continue;
+      if (!ctx.caller?.signedIn && !route.guest && !route.public) continue;
+      const name = toolName(action);
+      const properties = Object.fromEntries(Object.entries(label.fields || {}).map(([k, v]) => [k, fieldSchema(v)]));
+      const parameters = { type: 'object', properties, ...(label.need?.length ? { required: label.need } : {}) };
+      if (label.changes) changing[name] = { action, label };
+      tools[name] = {
+        description: label.says + (label.changes ? ' Shows a Confirm card; nothing changes until they confirm.' : ''),
+        parameters,
+        run: async (c, args) => {
+          try {
+            const data = toData(label, args, c);
+            if (label.changes) {
+              return proposeAction(c, { action, data, title: label.says, lines: linesOf(data), danger: label.danger === true });
+            }
+            const run = typeof route === 'function' ? route : route.run;
+            const result = await run(c.caller, data, c.env, {});
+            const text = JSON.stringify(result ?? null);
+            return text.length > MAX_RESULT ? { partial: true, result: text.slice(0, MAX_RESULT) } : result;
+          } catch (err) {
+            return { error: err.code || 'FAILED' };
+          }
+        },
+      };
+    }
+  }
+  if (Object.keys(changing).length) {
+    tools.do_together = {
+      description:
+        'Several changes on ONE Confirm card, done one after another when they confirm (e.g. the tax and the ' +
+        'declaration of two clients). steps: [{ tool, args }], each tool one of: ' +
+        Object.keys(changing).join(', ') +
+        '. Use it whenever the person asks for more than one change at once.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'What the card says will happen, in a few words' },
+          steps: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { tool: { type: 'string' }, args: { type: 'object' } },
+              required: ['tool', 'args'],
+            },
+          },
+        },
+        required: ['title', 'steps'],
+      },
+      run: async (c, args) => {
+        try {
+          const steps = [];
+          const lines = [];
+          for (const s of (args.steps || []).slice(0, 25)) {
+            const known = changing[s.tool];
+            if (!known) return { error: 'UNKNOWN_TOOL', tool: s.tool };
+            const data = toData(known.label, s.args, c);
+            steps.push({ action: known.action, data });
+            lines.push(`${known.label.says} — ${linesOf(data).join(', ')}`);
+          }
+          if (!steps.length) return { error: 'NO_STEPS' };
+          return proposeAction(c, { action: 'chat:together', data: { steps }, title: String(args.title || 'Several changes'), lines });
+        } catch (err) {
+          return { error: err.code || 'FAILED' };
+        }
+      },
+    };
+  }
   return tools;
 }
 

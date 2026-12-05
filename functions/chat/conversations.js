@@ -190,6 +190,15 @@ const tools = {
 
 export default {
   id: 'comms-desk',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'comms:attention': {
+      says: 'Marks a conversation as needing a person, or clears that mark',
+      fields: { conversationId: 'the conversation id', needsHuman: 'yes/no', note: 'why' },
+      need: ['conversationId', 'needsHuman'],
+      changes: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

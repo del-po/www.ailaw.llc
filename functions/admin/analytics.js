@@ -500,6 +500,19 @@ async function get(caller, data) {
 
 export default {
   id: 'analytics',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'analytics:get': {
+      says: 'The Analytics page figures for one tab and period',
+      fields: {
+        tab: 'services | clients | orders | lawyers | blog | website',
+        range: '30d | 3m | 6m | 1y',
+        from: 'start day yyyy-MM-dd, instead of range',
+        to: 'end day yyyy-MM-dd',
+      },
+      need: ['tab'],
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

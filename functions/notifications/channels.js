@@ -45,6 +45,19 @@ const actions = (side) => ({
 
 export default {
   id: 'communications',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'communications:get': { says: 'Their email, whether Telegram is connected, and which channels AI Law uses' },
+    'communications:telegram:link': { says: 'A one-time link to connect Telegram: they open it and press Start' },
+    'communications:telegram:unlink': { says: 'Disconnects their Telegram', changes: true },
+    'communications:settings:get': { says: "AI Law's message channels, each on or off" },
+    'communications:settings:set': {
+      says: "Switches AI Law's message channels on or off (email always stays on)",
+      fields: { channels: 'object { telegram: true | false, … }' },
+      need: ['channels'],
+      changes: true,
+    },
+  },
   sides: ['client', 'lawyer', 'admin'],
   actions: {
     client: actions('client'),

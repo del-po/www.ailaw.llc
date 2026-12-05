@@ -221,6 +221,30 @@ async function welcome(env, to, firstName, passwordLink = '') {
 
 export default {
   id: 'admins',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'admins:me': { says: "The signed-in admin's own profile" },
+    'admins:list': { says: 'Every admin (superadmins only)' },
+    'admins:add': {
+      says: 'Adds an admin: a login and record; they get an email to set their password (superadmins only)',
+      fields: { email: 'their email', firstName: 'first name', lastName: 'last name', adminLevel: 'admin | superadmin' },
+      need: ['email'],
+      changes: true,
+    },
+    'admins:set': {
+      says: "Changes an admin's level (superadmins only)",
+      fields: { adminId: 'the admin id', adminLevel: 'admin | superadmin' },
+      need: ['adminId'],
+      changes: true,
+    },
+    'admins:remove': {
+      says: 'Removes an admin: their record and admin login (superadmins only)',
+      fields: { adminId: 'the admin id' },
+      need: ['adminId'],
+      changes: true,
+      danger: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

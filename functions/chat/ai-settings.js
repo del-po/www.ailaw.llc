@@ -482,6 +482,21 @@ const tools = {
 
 export default {
   id: 'ai-desk',
+  // Functions the chat may use as tools (doors/loader.js: chatTools)
+  chat: {
+    'ai:test': {
+      says: 'Asks one assistant a question with its instructions and know-how, without tools; nothing changes',
+      fields: { side: 'client | lawyer | admin', question: 'the question' },
+      need: ['side', 'question'],
+    },
+    'ai:mistakes': { says: 'Answers marked as wrong, to look into' },
+    'ai:resolveMistake': {
+      says: 'Settles an answer marked as wrong',
+      fields: { id: 'the mistake id', status: 'open | resolved', resolution: 'what was done' },
+      need: ['id'],
+      changes: true,
+    },
+  },
   sides: ['admin'],
   actions: {
     admin: {

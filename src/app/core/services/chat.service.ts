@@ -4,6 +4,8 @@ import { ActionState, ChatMessage, Conversation, LawyerTask, MessagePart } from 
 import { AuthService } from './auth.service';
 import { DOORS, DoorResult } from './doors';
 import { guestId } from './guest-id';
+import { readUpload } from './read-upload';
+import { Upload } from '../models/admin';
 
 interface ServerConversation {
   id: string;
@@ -121,7 +123,8 @@ export class ChatService {
 
   // ---------- Messages ----------
 
-  // Files are shown in the message for now; reading them comes with a later capability
+  // Files go with the question: the chat keeps them and its tools can use
+  // them (e.g. a declaration PDF to send)
   async send(text: string, files: File[] = []): Promise<void> {
     const question = text.trim();
     if (!question || this.busy()) return;
@@ -130,7 +133,8 @@ export class ChatService {
       ...files.map((f) => ({ type: 'file' as const, name: f.name, size: f.size })),
       { type: 'text', text: question },
     ];
-    await this.ask(question, parts);
+    const uploads = await Promise.all(files.map((f) => readUpload(f)));
+    await this.ask(question, parts, undefined, uploads);
   }
 
   // Replaces a sent question and everything after it, then asks again
@@ -175,7 +179,7 @@ export class ChatService {
 
   // ---------- Internals ----------
 
-  private async ask(question: string, parts: MessagePart[], replaceFrom?: string): Promise<void> {
+  private async ask(question: string, parts: MessagePart[], replaceFrom?: string, files: Upload[] = []): Promise<void> {
     // A draft whose first question failed has no server id yet
     const active = this.activeId();
     const existing = active === this.draftId ? null : active;
@@ -192,7 +196,7 @@ export class ChatService {
 
     try {
       await this.stream(
-        { conversationId: existing ?? undefined, text: question, replaceFromMessageId: replaceFrom },
+        { conversationId: existing ?? undefined, text: question, replaceFromMessageId: replaceFrom, files },
         (event) => {
           switch (event.type) {
             case 'start': {
