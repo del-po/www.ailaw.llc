@@ -38,10 +38,12 @@ async function getOrder(caller, data) {
   };
 }
 
-// The order's folder as a path inside the client's own folder; '' = none yet
+// The order's folder for the documents plugin: "Orders/<number>", or (older
+// orders) a path inside the client's own folder; '' = none yet
 async function orderFolderId(caller, order) {
-  const base = (await clientByUid(caller.uid))?.folder || '';
   const folder = String(order.folder || '');
+  if (folder.startsWith('Orders/')) return folder;
+  const base = (await clientByUid(caller.uid))?.folder || '';
   if (!base || base.startsWith('drive:') || !folder.startsWith(base + '/')) return '';
   return folder.slice(base.length + 1);
 }

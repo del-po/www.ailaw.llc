@@ -1,17 +1,17 @@
 // ==========================================================
 // Plugin: documents (client)
-// The profile's Documents page: a signed-in client browses their own
-// Storage folder like Drive (year folders, order folders, files) and
-// downloads files through the door, so no storage link is ever shown.
-// folderId and fileId are paths inside the client's folder; anything
-// outside it, every "Internal" folder (lawyers' work), every "Versions"
+// A signed-in client's files, downloaded through the door, so no storage
+// link is ever shown. folderId and fileId are paths:
+//   inside the client's own folder (Clients/<their folder>), or
+//   "Orders/<order number>/…": the folder of one of their own orders
+// Anything else, every "Internal" folder (lawyers' work), every "Versions"
 // folder (old copies kept by the Admin Panel) and the "Profile" folder
 // (their picture) is refused.
 // ==========================================================
 
 import { ApiError, iso, colAt } from '../shared/app.js';
 import { folderTime, join, listFolder, readFile } from '../shared/files.js';
-import { clientByUid, docs } from '../shared/records.js';
+import { clientByUid, docs, orderByNumber } from '../shared/records.js';
 import { addPart } from '../chat/chat.js';
 
 // Folders the client never sees: lawyers' work, old copies, and their
@@ -32,10 +32,19 @@ function inside(path, code) {
   return parts;
 }
 
+// Where a path points: one of the caller's orders, or their own folder
+async function locateFor(caller, parts, code) {
+  if (parts[0] === 'Orders') {
+    const order = parts[1] ? await orderByNumber(parts[1]) : null;
+    if (!order || order.userId !== caller.uid) throw new ApiError(code);
+    return join(...parts);
+  }
+  return join(await root(caller), ...parts);
+}
+
 async function getFolder(caller, data) {
-  const base = await root(caller);
   const parts = inside(data.folderId, 'FOLDER_NOT_FOUND');
-  const path = join(base, ...parts);
+  const path = await locateFor(caller, parts, 'FOLDER_NOT_FOUND');
   const content = await listFolder(path);
   if (parts.length && !content.folders.length && !content.files.length && !(await folderTime(path))) {
     throw new ApiError('FOLDER_NOT_FOUND');
@@ -81,10 +90,9 @@ async function getFolder(caller, data) {
 }
 
 async function getDocument(caller, data) {
-  const base = await root(caller);
   const parts = inside(data.fileId, 'DOCUMENT_NOT_FOUND');
   if (!parts.length) throw new ApiError('DOCUMENT_NOT_FOUND');
-  const file = await readFile(join(base, ...parts));
+  const file = await readFile(await locateFor(caller, parts, 'DOCUMENT_NOT_FOUND'));
   if (!file) throw new ApiError('DOCUMENT_NOT_FOUND');
   if (file.size > MAX_BYTES) throw new ApiError('DOCUMENT_TOO_LARGE');
   return { name: parts[parts.length - 1], mimeType: file.contentType, data: file.content.toString('base64') };
@@ -122,7 +130,7 @@ const tools = {
       if (!ctx.caller.signedIn) return { error: 'SIGN_IN_REQUIRED' };
       try {
         const parts = inside(args.fileId, 'DOCUMENT_NOT_FOUND');
-        const file = await readFile(join(await root(ctx.caller), ...parts));
+        const file = await readFile(await locateFor(ctx.caller, parts, 'DOCUMENT_NOT_FOUND'));
         if (!file) return { error: 'DOCUMENT_NOT_FOUND' };
         addPart(ctx, { type: 'document', fileId: parts.join('/'), name: parts.at(-1) });
         return { shown: true };

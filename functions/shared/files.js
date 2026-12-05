@@ -158,9 +158,11 @@ export async function moveFolder(from, to) {
 // Storage follows the database: Clients, Services and Company.
 // Clients/                  one folder per client, "ID-XXXXXX_Full Name",
 //                           for everyone: website users, verified clients
-//                           and guests alike. Made when someone registers or
-//                           places their first order; every order of theirs
-//                           goes inside it (yyyy/<date> - <service>)
+//                           and guests alike: their own files (profile
+//                           picture, 1% declarations papers)
+// Orders/                   "<order number>" per order: its agreement and
+//                           everything made for it. Pages show these
+//                           grouped as suits them (a client's by year)
 // Services/                 each service's picture and documents
 // Company/People/Providers/ "LW-XXXXXX - Full Name" per lawyer, with a dated
 //                           "yyyy.MM.dd_Registration Documents" folder holding
@@ -177,6 +179,9 @@ export const clientFolder = (clientId, name) => {
   const label = titleCase(name || '');
   return `${CLIENTS_ROOT}/${clientId}${label ? '_' + label : ''}`;
 };
+
+export const ORDERS_ROOT = 'Orders';
+export const orderFolder = (orderNumber) => `${ORDERS_ROOT}/${orderNumber}`;
 
 export const PROVIDERS_ROOT = 'Company/People/Providers';
 export const ADMINS_ROOT = 'Company/People/Admins';

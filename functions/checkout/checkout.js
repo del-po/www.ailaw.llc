@@ -38,7 +38,6 @@ import {
   ApiError,
   COMPANY,
   cleanKey,
-  cleanName,
   cleanText,
   formatDate,
   log,
@@ -51,7 +50,7 @@ import {
   docAt,
 } from '../shared/app.js';
 import { addPart, openService } from '../chat/chat.js';
-import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile } from '../shared/files.js';
+import { buildPdf, clientFolder, join, makeFolder, readFile, saveFile, orderFolder } from '../shared/files.js';
 import { pluginRecords } from '../doors/loader.js';
 import { createOrder, orderCard, orderFolderReady, paymentInfo, toOrder } from '../orders/orders.js';
 import {
@@ -81,23 +80,19 @@ export async function setupOrder(orderNumber, env) {
     return;
   }
 
-  // 1. Folder: always inside the client's own folder, which is made here
-  // when the client doesn't have one yet (e.g. a guest's first order)
+  // 1. Folders: the order's own (Orders/<number>), and the client's, which
+  // is made here when they don't have one yet (e.g. a guest's first order)
   if (!order.folder || order.folder.startsWith('drive:')) {
     const client = await clientById(order.clientId);
     if (!client) {
       await log('setup ' + orderNumber, 'Client ' + order.clientId + ' not found');
       return;
     }
-    let base = client.folder && !client.folder.startsWith('drive:') ? client.folder : '';
-    if (!base) {
-      base = await makeFolder(clientFolder(client.id, client.displayName || order.customerName));
-      await docAt('Clients/' + client.id).update({ folder: base, updatedAt: now() });
+    if (!client.folder || client.folder.startsWith('drive:')) {
+      const folder = await makeFolder(clientFolder(client.id, client.displayName || order.customerName));
+      await docAt('Clients/' + client.id).update({ folder, updatedAt: now() });
     }
-    const year = formatDate(order.createdAt, 'yyyy');
-    const stamp = formatDate(order.createdAt, 'yyyy-MM-dd_HH-mm-ss');
-    order.folder = join(base, year, `${stamp} - ${cleanName(order.serviceName)}`);
-    await makeFolder(order.folder);
+    order.folder = await makeFolder(orderFolder(orderNumber));
     await ref.update({ folder: order.folder, updatedAt: now() });
   }
   await orderFolderReady(order, await orderItems(orderNumber));
