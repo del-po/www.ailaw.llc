@@ -35,6 +35,40 @@
     <!-- ---------- Menu ---------- -->
     <nav class="nav" aria-label="Sections">
       @for (item of items(); track item.link) {
+        @if (item.children?.length) {
+          <!-- A section with a submenu: folds open on click -->
+          <div class="group" [class.is-open]="isOpen(item)">
+            <button
+              type="button"
+              class="item item--group"
+              [class.is-active]="inGroup(item) && !isOpen(item)"
+              [class.is-in]="inGroup(item)"
+              [attr.aria-expanded]="isOpen(item)"
+              (click)="toggle(item)"
+            >
+              <app-shape class="item-plate" name="bar-side-notch-angled" />
+              <app-icon class="item-icon" [name]="item.icon" />
+              <span class="item-label">{{ item.label }}</span>
+              @if (item.count) {
+                <span class="badge" [attr.aria-label]="item.count + ' waiting'">{{ item.count }}</span>
+              }
+              <span class="caret" aria-hidden="true"></span>
+            </button>
+            @if (isOpen(item)) {
+              <div class="sub">
+                @if (item.action; as act) {
+                  <a class="sub-action" [routerLink]="act.link" [queryParams]="act.query">
+                    <app-icon class="sub-action-icon" name="plus" />
+                    {{ act.label }}
+                  </a>
+                }
+                @for (child of item.children; track child.link) {
+                  <a class="sub-item" [routerLink]="child.link" routerLinkActive="is-active">{{ child.label }}</a>
+                }
+              </div>
+            }
+          </div>
+        } @else {
         <a
           class="item"
           [routerLink]="item.link"
@@ -49,6 +83,7 @@
             <span class="badge" [attr.aria-label]="item.count + ' waiting'">{{ item.count }}</span>
           }
         </a>
+        }
       }
     </nav>
 

@@ -1,6 +1,6 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AdminPost, AdminPostRow, PostStatus } from '../../../../core/models/admin';
 import { Shape } from '../../../../shared/kit/shapes/shape';
@@ -39,6 +39,7 @@ const BLANK: AdminPost = {
 })
 export class AdminBlogPage {
   private readonly admin = inject(AdminService);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly posts = signal<AdminPostRow[] | null>(null);
   protected readonly editing = signal<AdminPost | null>(null);
@@ -52,7 +53,15 @@ export class AdminBlogPage {
   private cover: File | null = null;
 
   constructor() {
-    afterNextRender(() => this.load());
+    // From Blog → Posts: ?post=<slug> opens that post, ?new=1 a new one
+    afterNextRender(() => {
+      this.load();
+      this.route.queryParamMap.subscribe((q) => {
+        const slug = q.get('post');
+        if (slug) this.edit({ slug } as AdminPostRow);
+        else if (q.get('new')) this.newPost();
+      });
+    });
   }
 
   protected async load(): Promise<void> {

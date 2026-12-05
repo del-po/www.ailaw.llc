@@ -4,11 +4,7 @@
       "source": "functions",
       "codebase": "ailaw",
       "runtime": "nodejs22",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "*.log"
-      ]
+      "ignore": ["node_modules", ".git", "*.log", "scripts"]
     }
   ],
   "firestore": [

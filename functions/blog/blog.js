@@ -5,10 +5,17 @@
 // Admin:            blog:list, blog:get, blog:save, blog:cover, blog:delete —
 //                   the admin blog editor (posts are written in Markdown);
 //                   blog:preview shows the body as the site will
+//                   Blog → Posts: blog:posts:list (every post, four tabs),
+//                   blog:move (publish, schedule, to drafts, trash,
+//                   restore — one post or many), blog:pin, blog:purge
+//                   (delete for good, from Trash only), blog:report:get
 // Blog/{slug}: title, deck, body (Markdown), author, category, tags,
-// featured, cover (a Storage path), status draft/scheduled/published,
-// publishedAt. A scheduled post appears on its publishedAt time by itself:
-// the public reads count it as published from then on.
+// featured, pinned, cover (a Storage path) + coverUrl (its link, kept so
+// lists don't look it up every time), status draft/scheduled/published/
+// trashed, publishedAt; a trashed post keeps its status before
+// (statusBefore) and when it was trashed (trashedAt). A scheduled post
+// appears on its publishedAt time by itself: the public reads count it as
+// published from then on.
 // ==========================================================
 
 import {
@@ -25,11 +32,34 @@ import {
   colAt,
   docAt,
 } from '../shared/app.js';
-import { blogFolder, join, publicUrl, savePicture } from '../shared/files.js';
+import { blogFolder, join, publicUrl, removeFolder, savePicture } from '../shared/files.js';
 import { toHtml } from '../shared/markdown.js';
 import { docs } from '../shared/records.js';
 
+// What the editor can save; 'trashed' is set only by Move to trash
 const STATUSES = ['draft', 'scheduled', 'published'];
+
+// The cover's public link: kept on the post (coverUrl) for the cover it was
+// made for (coverUrlOf), so a list of hundreds of posts doesn't look up
+// every picture each time
+async function coverLink(p) {
+  if (!p.cover) return '';
+  if (p.coverUrl && p.coverUrlOf === p.cover) return p.coverUrl;
+  try {
+    const url = await publicUrl(p.cover);
+    await docAt('Blog/' + p.id).update({ coverUrl: url, coverUrlOf: p.cover });
+    return url;
+  } catch {
+    return '';
+  }
+}
+
+// Runs job on every item, a few at a time
+async function inBatches(items, job, size = 25) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(job))));
+  return out;
+}
 
 async function toPost(p, withContent) {
   const text = String(p.body || '');
@@ -41,7 +71,7 @@ async function toPost(p, withContent) {
     date: formatDate(p.publishedAt || p.createdAt),
     category: p.category || 'Insights',
     deck: p.deck || '',
-    image: p.cover ? await publicUrl(p.cover) : '',
+    image: await coverLink(p),
     featured: p.featured === true,
     tags: p.tags || [],
     readTimeMinutes: Math.max(1, Math.ceil(words / 210)),
@@ -57,8 +87,16 @@ const isLive = (p) =>
 
 async function posts() {
   const snap = await colAt('Blog').where('status', 'in', ['published', 'scheduled']).get();
-  const list = await Promise.all(docs(snap).filter(isLive).map((p) => toPost(p, false)));
-  return list.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  const live = docs(snap).filter(isLive);
+  const pinned = new Set(live.filter((p) => p.pinned === true).map((p) => p.id));
+  const list = await inBatches(live, (p) => toPost(p, false));
+  // Pinned posts first, then the newest
+  return list.sort(
+    (a, b) =>
+      Number(pinned.has(b.slug)) - Number(pinned.has(a.slug)) ||
+      b.date.localeCompare(a.date) ||
+      a.title.localeCompare(b.title),
+  );
 }
 
 async function post(slug) {
@@ -118,7 +156,8 @@ async function save(data) {
     createdAt: old.createdAt || now(),
     updatedAt: now(),
   };
-  await ref.set(record);
+  // merge: what the editor doesn't edit stays (views, pinned, coverUrl…)
+  await ref.set(record, { merge: true });
   return { slug, status };
 }
 
@@ -150,6 +189,157 @@ async function saveCover(data) {
   const cover = await savePicture(join(blogFolder(slug), 'cover'), data.file);
   await ref.update({ cover, updatedAt: now() });
   return adminGet(slug);
+}
+
+// ---------- Blog → Posts ----------
+
+// Every post with what the four tabs (Published, Scheduled, Drafts, Trash)
+// show; the body isn't read, so hundreds of posts load quickly
+const LIST_FIELDS = [
+  'title', 'author', 'category', 'tags', 'featured', 'pinned', 'cover', 'coverUrl', 'coverUrlOf',
+  'status', 'statusBefore', 'publishedAt', 'createdAt', 'updatedAt', 'trashedAt', 'views', 'likes', 'comments',
+];
+
+async function adminPosts() {
+  const snap = await colAt('Blog').select(...LIST_FIELDS).get();
+  const posts = await inBatches(docs(snap), async (p) => ({
+    slug: p.id,
+    title: p.title || p.id,
+    author: p.author || '',
+    category: p.category || '',
+    tags: p.tags || [],
+    pinned: p.pinned === true,
+    image: await coverLink(p),
+    // A scheduled post whose time has come is published
+    status: p.status === 'scheduled' && isLive(p) ? 'published' : STATUSES.includes(p.status) || p.status === 'trashed' ? p.status : 'draft',
+    statusBefore: p.statusBefore || '',
+    publishedAt: iso(p.publishedAt),
+    createdAt: iso(p.createdAt),
+    updatedAt: iso(p.updatedAt),
+    trashedAt: iso(p.trashedAt),
+    views: Number(p.views) || 0,
+    likes: Number(p.likes) || 0,
+    comments: Number(p.comments) || 0,
+  }));
+  return { posts };
+}
+
+// The slugs of a request: one (slug) or many (slugs)
+function slugsOf(data) {
+  const list = Array.isArray(data.slugs) ? data.slugs : [data.slug];
+  const clean = [...new Set(list.map((s) => String(s || '')).filter((s) => /^[\p{L}\p{N}-]{1,120}$/u.test(s)))];
+  if (!clean.length) throw new ApiError('No post chosen.');
+  if (clean.length > 1000) throw new ApiError('Too many posts at once.');
+  return clean;
+}
+
+// to: published | scheduled (with publishAt, Tbilisi time) | draft |
+// trashed | restore (back to the status it had before Trash)
+async function changeStatus(data) {
+  const to = String(data.to || '');
+  if (!['published', 'scheduled', 'draft', 'trashed', 'restore'].includes(to)) throw new ApiError('Unknown status.');
+  let scheduledAt = null;
+  if (to === 'scheduled') {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(data.publishAt || ''))) throw new ApiError('PUBLISH_TIME_REQUIRED');
+    scheduledAt = new Date(data.publishAt + ':00+04:00');
+    if (scheduledAt <= new Date()) throw new ApiError('Pick a time in the future.');
+  }
+  const done = [];
+  const skipped = [];
+  for (const slug of slugsOf(data)) {
+    const ref = docAt('Blog/' + slug);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      skipped.push(slug);
+      continue;
+    }
+    const p = snap.data();
+    const change = { updatedAt: now() };
+    if (to === 'trashed') {
+      if (p.status === 'trashed') {
+        skipped.push(slug);
+        continue;
+      }
+      change.status = 'trashed';
+      change.statusBefore = p.status === 'scheduled' && isLive(p) ? 'published' : p.status || 'draft';
+      change.trashedAt = now();
+    } else if (to === 'restore') {
+      if (p.status !== 'trashed') {
+        skipped.push(slug);
+        continue;
+      }
+      change.status = STATUSES.includes(p.statusBefore) ? p.statusBefore : 'draft';
+      change.statusBefore = FieldValue.delete();
+      change.trashedAt = FieldValue.delete();
+    } else if (to === 'published') {
+      change.status = 'published';
+      // A post published before keeps its date; a draft or a scheduled
+      // post is published now
+      change.publishedAt = (p.status !== 'scheduled' && p.publishedAt) || now();
+    } else if (to === 'scheduled') {
+      change.status = 'scheduled';
+      change.publishedAt = scheduledAt;
+    } else {
+      change.status = 'draft';
+      // A scheduled post loses its time; a published one keeps its date
+      if (p.status === 'scheduled') change.publishedAt = null;
+    }
+    if (to !== 'trashed' && to !== 'restore') {
+      change.statusBefore = FieldValue.delete();
+      change.trashedAt = FieldValue.delete();
+    }
+    await ref.update(change);
+    done.push(slug);
+  }
+  return { done, skipped };
+}
+
+async function pin(data) {
+  const [slug] = slugsOf(data);
+  const ref = docAt('Blog/' + slug);
+  if (!(await ref.get()).exists) throw new ApiError('NOT_FOUND');
+  await ref.update({ pinned: data.pinned === true, updatedAt: now() });
+  return { slug, pinned: data.pinned === true };
+}
+
+// Delete for good: only posts in Trash — the post, its views and its
+// folder (cover and pictures)
+async function purge(data) {
+  const done = [];
+  const skipped = [];
+  for (const slug of slugsOf(data)) {
+    const ref = docAt('Blog/' + slug);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data().status !== 'trashed') {
+      skipped.push(slug);
+      continue;
+    }
+    await removeFolder(blogFolder(slug)).catch(() => undefined);
+    await db.recursiveDelete(ref);
+    done.push(slug);
+  }
+  return { done, skipped };
+}
+
+// One post's figures: totals, and views per day for the last 30 days
+async function report(data) {
+  const [slug] = slugsOf(data);
+  const ref = docAt('Blog/' + slug);
+  const snap = await ref.get();
+  if (!snap.exists) throw new ApiError('NOT_FOUND');
+  const p = snap.data();
+  const days = [];
+  for (let i = 29; i >= 0; i--) days.push(formatDate(new Date(Date.now() - i * 86400000)));
+  const counts = Object.fromEntries(docs(await ref.collection('Views').get()).map((v) => [v.id, Number(v.count) || 0]));
+  return {
+    slug,
+    title: p.title || slug,
+    publishedAt: iso(p.publishedAt),
+    views: Number(p.views) || 0,
+    likes: Number(p.likes) || 0,
+    comments: Number(p.comments) || 0,
+    days: days.map((day) => ({ day, views: counts[day] || 0 })),
+  };
 }
 
 // ---------- Views ----------
@@ -191,6 +381,11 @@ export default {
       'blog:save': (caller, data) => save(data),
       'blog:cover': (caller, data) => saveCover(data),
       'blog:preview': (caller, data) => ({ html: toHtml(String(data.body || '').slice(0, 200000)) }),
+      'blog:posts:list': () => adminPosts(),
+      'blog:move': (caller, data) => changeStatus(data),
+      'blog:pin': (caller, data) => pin(data),
+      'blog:purge': (caller, data) => purge(data),
+      'blog:report:get': (caller, data) => report(data),
       'blog:delete': async (caller, data) => {
         await docAt('Blog/' + slugify(data.slug)).delete();
         return { deleted: true };

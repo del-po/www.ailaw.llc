@@ -45,3 +45,7 @@ Thumbs.db
 node_modules/
 .env
 env
+
+functions/scripts/.env-wix
+functions/scripts/service-account.json
+functions/scripts/wix-preview.json

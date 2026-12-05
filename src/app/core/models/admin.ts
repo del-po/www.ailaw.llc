@@ -56,7 +56,47 @@ export interface AdminNewOrder {
 
 // ---------- Blog ----------
 
-export type PostStatus = 'draft' | 'scheduled' | 'published';
+export type PostStatus = 'draft' | 'scheduled' | 'published' | 'trashed';
+
+// Blog → Posts: one row of the four tabs (blog:posts:list)
+export interface BlogPostRow {
+  slug: string;
+  title: string;
+  author: string;
+  category: string;
+  tags: string[];
+  pinned: boolean;
+  image: string; // cover link or ''
+  status: PostStatus;
+  statusBefore: string; // in Trash: what it was before
+  publishedAt: string; // ISO or '' (scheduled: when it appears)
+  createdAt: string;
+  updatedAt: string;
+  trashedAt: string;
+  views: number;
+  likes: number;
+  comments: number;
+}
+
+// What the status buttons do: Restore puts a post back as it was before Trash
+export type PostMove = 'published' | 'scheduled' | 'draft' | 'trashed' | 'restore';
+
+// blog:move / blog:purge: which posts it was done to, which were skipped
+export interface PostMoveResult {
+  done: string[];
+  skipped: string[];
+}
+
+// View report: totals and the last 30 days' views
+export interface BlogPostReport {
+  slug: string;
+  title: string;
+  publishedAt: string;
+  views: number;
+  likes: number;
+  comments: number;
+  days: { day: string; views: number }[];
+}
 
 export interface AdminPostRow {
   slug: string;

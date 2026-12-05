@@ -411,13 +411,30 @@ export const routes: Routes = [
       // Old links to the order workspace
       { path: 'orders/:orderNumber/workspace', redirectTo: 'orders/:orderNumber' },
       ...recordRoutes('lawyers'),
-      // The blog's writing editor (list + Markdown editor)
+      // ---------- Blog: its sidebar submenu, one folder per item ----------
+      { path: 'blog', redirectTo: 'blog/posts', pathMatch: 'full' },
+      // The writing editor: ?post=<slug> opens a post, ?new=1 a new one
       {
         path: 'blog/write',
         loadComponent: () =>
           import('./pages/profile-page/admin-profile/blog/blog').then((m) => m.AdminBlogPage),
       },
-      ...recordRoutes('blog'),
+      {
+        path: 'blog/posts',
+        loadComponent: () =>
+          import('./pages/profile-page/admin-profile/blog/posts/posts').then((m) => m.AdminBlogPostsPage),
+      },
+      // Built one by one; until then each opens a placeholder
+      ...['comments', 'categories', 'tags', 'writers', 'analytics'].map((section) => ({
+        path: 'blog/' + section,
+        data: { section },
+        loadComponent: () =>
+          import('./pages/profile-page/admin-profile/blog/coming-next/coming-next').then(
+            (m) => m.AdminBlogComingNextPage,
+          ),
+      })),
+      // Old links to a post's record page
+      { path: 'blog/:id', redirectTo: 'blog/posts' },
 
       // 1% Declarations now opens inside Services → 1% Declarations
       {
@@ -436,7 +453,7 @@ export const routes: Routes = [
 
 // A section run by the editing engine: its list, and one record (or "new"),
 // each from the section's own folder
-function recordRoutes(kind: 'clients' | 'lawyers' | 'blog'): Routes {
+function recordRoutes(kind: 'clients' | 'lawyers'): Routes {
   const pages = {
     clients: {
       list: () => import('./pages/profile-page/admin-profile/clients/records').then((m) => m.AdminRecordsPage),
@@ -445,10 +462,6 @@ function recordRoutes(kind: 'clients' | 'lawyers' | 'blog'): Routes {
     lawyers: {
       list: () => import('./pages/profile-page/admin-profile/lawyers/records').then((m) => m.AdminRecordsPage),
       one: () => import('./pages/profile-page/admin-profile/lawyers/record').then((m) => m.AdminRecordPage),
-    },
-    blog: {
-      list: () => import('./pages/profile-page/admin-profile/blog/records').then((m) => m.AdminRecordsPage),
-      one: () => import('./pages/profile-page/admin-profile/blog/record').then((m) => m.AdminRecordPage),
     },
   }[kind];
   return [

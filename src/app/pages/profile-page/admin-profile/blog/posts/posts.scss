@@ -1,0 +1,522 @@
+@use 'mixins' as *;
+@use 'admin-panel' as *;
+
+@include panel-page;
+
+// ==========================================================
+// Blog → Posts: status tabs, the filter, the posts table, row menus and
+// the two dialogs (Reschedule, View report). The admin panel's look:
+// black and yellow on white, cut corners.
+// ==========================================================
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// Plain text button (Clear selection, Clear all)
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--yellow));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// ---------- Status tabs / selection bar ----------
+
+// Same height either way, so the page doesn't jump when posts are ticked
+.top-bar {
+  display: flex;
+  align-items: flex-end;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+
+.status-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.status-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 14px;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--ease);
+
+  &:hover {
+    color: var(--text);
+  }
+
+  // The open tab: black text on a yellow underline
+  &.is-on {
+    color: var(--text);
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 4px;
+      background: rgb(var(--yellow));
+    }
+
+    .status-count {
+      background: rgb(var(--black));
+      color: rgb(var(--yellow));
+    }
+  }
+}
+
+.status-count {
+  min-width: 24px;
+  padding: 0 6px;
+  background: rgb(var(--black) / 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--text);
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.bulk-count {
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tab--danger {
+  border-color: #c0392b;
+  color: #c0392b;
+
+  &:hover:not(:disabled) {
+    background: #c0392b;
+    color: #fff;
+  }
+}
+
+// ---------- Filter and search ----------
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.tool-count {
+  min-width: 18px;
+  padding: 0 5px;
+  background: rgb(var(--black));
+  color: rgb(var(--yellow));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.search {
+  flex: 1;
+  max-width: 420px;
+}
+
+.filter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 28px;
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--card-border);
+  border-top: 3px solid rgb(var(--yellow));
+  background: #fafaf8;
+
+  @include below(tablet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  input {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    accent-color: rgb(var(--black));
+  }
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.filter-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+// ---------- The table ----------
+
+.posts {
+  td {
+    vertical-align: middle;
+  }
+
+  tr.is-picked {
+    background: rgb(var(--yellow) / 0.12);
+  }
+}
+
+// Trash rows don't open the editor
+.posts--trashed tbody tr {
+  cursor: default;
+}
+
+.pick-cell {
+  width: 36px;
+  cursor: default;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: rgb(var(--black));
+    cursor: pointer;
+  }
+}
+
+.thumb-cell {
+  width: 88px;
+  padding-right: 0;
+}
+
+.thumb {
+  display: block;
+  width: 76px;
+  height: 50px;
+  overflow: hidden;
+  background: repeating-linear-gradient(115deg, rgb(var(--black) / 0.06) 0 4px, transparent 4px 10px), #f1f1ee;
+  @include shape-slant(6px);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.title-cell {
+  min-width: 220px;
+  max-width: 380px;
+}
+
+.post-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.post-writer {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pin {
+  margin-right: 6px;
+  padding: 0 5px;
+  background: rgb(var(--black));
+  color: rgb(var(--yellow));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  vertical-align: 2px;
+}
+
+.date-cell {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: right;
+}
+
+.pill {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill--cat {
+  border-color: rgb(var(--yellow));
+  background: rgb(var(--yellow) / 0.35);
+}
+
+.pill--more {
+  border-style: dashed;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.end-cell {
+  width: 1%;
+  cursor: default;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn--small {
+  min-height: 32px;
+  padding: 0 14px;
+}
+
+// ---------- Row menu (three dots) ----------
+
+.menu-wrap {
+  position: relative;
+}
+
+.dots {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--card-border);
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color var(--ease),
+    background-color var(--ease);
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: rgb(var(--black));
+    background: rgb(var(--yellow));
+  }
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 6px 0;
+  border: 1px solid rgb(var(--black));
+  border-top: 3px solid rgb(var(--yellow));
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
+
+  button {
+    padding: 9px 16px;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(var(--yellow) / 0.25);
+    }
+
+    &.danger {
+      color: #c0392b;
+    }
+  }
+
+  hr {
+    margin: 6px 12px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  padding-top: 16px;
+}
+
+// ---------- Dialogs ----------
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 24px;
+  border-top: 4px solid rgb(var(--yellow));
+  background: #fff;
+  color: rgb(var(--black));
+  @include shape-slant(14px);
+}
+
+.dialog--wide {
+  width: min(620px, 100%);
+}
+
+.dialog-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--card-border);
+  border-left: 4px solid rgb(var(--yellow));
+}
+
+.figure-value {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  padding: 8px;
+  border: 1px solid var(--card-border);
+}
+
+.bar {
+  flex: 1;
+  min-height: 2px;
+  background: rgb(var(--black));
+  transition: background-color var(--ease);
+
+  &:hover {
+    background: rgb(var(--yellow));
+  }
+}

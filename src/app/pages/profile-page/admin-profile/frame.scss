@@ -275,6 +275,121 @@
   text-align: center;
 }
 
+// ---------- Submenus (e.g. Blog) ----------
+
+// The section's own row: a caret that turns when its submenu is open
+.item--group {
+  width: 100%;
+
+  &.is-in:not(.is-active) {
+    color: rgb(var(--yellow));
+  }
+}
+
+.caret {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-right: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform var(--ease);
+
+  .group.is-open & {
+    transform: rotate(-135deg) translate(-2px, -2px);
+  }
+}
+
+.sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 8px 24px;
+  padding-left: 14px;
+  border-left: 1px solid rgb(var(--yellow) / 0.35);
+}
+
+// Create new post: on top of the submenu
+.sub-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--yellow));
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: rgb(var(--yellow));
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+  @include shape-slant(8px);
+
+  &:hover {
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+  }
+}
+
+.sub-action-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.sub-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+  color: var(--side-muted);
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+
+  &:hover {
+    background: rgb(255 255 255 / 0.06);
+    color: var(--side-text);
+  }
+
+  // The open page: yellow plate
+  &.is-active {
+    background: rgb(var(--yellow));
+    color: rgb(var(--black));
+    @include shape-slant(8px);
+  }
+}
+
+// Phones: the menu is one row, so the submenu's items join the row
+@include below(tablet) {
+  .group,
+  .sub {
+    display: contents;
+  }
+
+  .caret {
+    display: none;
+  }
+
+  .sub-action,
+  .sub-item {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+  }
+}
+
 // ---------- Bottom ----------
 
 .foot {

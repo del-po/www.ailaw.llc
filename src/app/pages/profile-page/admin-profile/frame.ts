@@ -1,5 +1,6 @@
-import { Component, afterNextRender, booleanAttribute, input, output, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, afterNextRender, booleanAttribute, inject, input, output, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { Icon } from '../../../shared/kit/icon/icon';
 import { IconName } from '../../../shared/kit/icon/icons';
 import { SteppedFrame } from '../../../shared/kit/stepped-frame/stepped-frame';
@@ -14,6 +15,10 @@ export interface PanelNavItem {
   icon: IconName;
   count?: number;
   exact?: boolean;
+  // A section with a submenu: clicking it folds the submenu open or shut
+  children?: { label: string; link: string }[];
+  // The button on top of the submenu (e.g. Create new post)
+  action?: { label: string; link: string; query?: Record<string, string> };
 }
 
 // Who is signed in, shown under the brand; the card links to their profile
@@ -62,7 +67,33 @@ export class ProfilePage {
   // Phones: the sidebar sits above the main area, so their frames join top to bottom
   protected readonly narrow = signal(false);
 
+  // ---------- Submenus ----------
+  // A section's submenu is open while one of its pages is open, unless
+  // folded shut by hand; a click opens or shuts it
+  private readonly router = inject(Router);
+  private readonly url = signal(this.router.url);
+  private readonly folded = signal<Record<string, boolean>>({});
+
+  protected inGroup(item: PanelNavItem): boolean {
+    const url = this.url().split(/[?#]/)[0];
+    return url === item.link || url.startsWith(item.link + '/');
+  }
+
+  protected isOpen(item: PanelNavItem): boolean {
+    return this.folded()[item.link] ?? this.inGroup(item);
+  }
+
+  protected toggle(item: PanelNavItem): void {
+    const open = !this.isOpen(item);
+    this.folded.update((f) => ({ ...f, [item.link]: open }));
+  }
+
   constructor() {
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
+      this.url.set(e.urlAfterRedirects);
+      // Opening a section's page opens its submenu again
+      this.folded.update((f) => Object.fromEntries(Object.entries(f).filter(([link]) => !this.inGroup({ link } as PanelNavItem))));
+    });
     afterNextRender(() => {
       const phone = window.matchMedia('(max-width: 767.98px)');
       this.narrow.set(phone.matches);

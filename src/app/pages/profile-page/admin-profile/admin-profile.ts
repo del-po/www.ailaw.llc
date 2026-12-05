@@ -22,13 +22,30 @@ export interface NavItem {
   link: string;
   icon: IconName;
   count?: NavCount;
+  // A section with a submenu: it folds open in the sidebar
+  children?: { label: string; link: string }[];
+  // The button on top of the submenu (e.g. Create new post)
+  action?: { label: string; link: string; query?: Record<string, string> };
 }
 
 export const ADMIN_NAV: NavItem[] = [
   { label: 'Admin Profile', link: '/admin/profile', icon: 'user' },
   { label: 'Analytics', link: '/admin/analytics', icon: 'chart' },
   { label: 'Auctions', link: '/admin/auctions', icon: 'gavel', count: 'auctions' },
-  { label: 'Blog', link: '/admin/blog', icon: 'edit' },
+  {
+    label: 'Blog',
+    link: '/admin/blog',
+    icon: 'edit',
+    action: { label: 'Create new post', link: '/admin/blog/write', query: { new: '1' } },
+    children: [
+      { label: 'Posts', link: '/admin/blog/posts' },
+      { label: 'Comments', link: '/admin/blog/comments' },
+      { label: 'Categories', link: '/admin/blog/categories' },
+      { label: 'Tags', link: '/admin/blog/tags' },
+      { label: 'Writers', link: '/admin/blog/writers' },
+      { label: 'Analytics', link: '/admin/blog/analytics' },
+    ],
+  },
   { label: 'Clients', link: '/admin/clients', icon: 'users' },
   { label: 'Lawyers', link: '/admin/lawyers', icon: 'scales', count: 'lawyers' },
   { label: 'Orders', link: '/admin/orders', icon: 'file', count: 'orders' },
@@ -107,6 +124,8 @@ export class AdminLayout {
       link: item.link,
       icon: item.icon,
       count: item.count ? (this.counts()[item.count] ?? 0) : 0,
+      children: item.children,
+      action: item.action,
     })),
   );
 

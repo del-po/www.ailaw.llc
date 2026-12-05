@@ -1,0 +1,347 @@
+<header class="p-head">
+  <div>
+    <p class="p-kicker">Blog</p>
+    <h1 class="p-title">Posts</h1>
+  </div>
+  <div class="p-actions">
+    <a class="btn btn--yellow" routerLink="/admin/blog/write" [queryParams]="{ new: '1' }">+ Create new post</a>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice">{{ notice() }}</p>
+}
+
+<!-- ---------- The four tabs, or what to do with the ticked posts ---------- -->
+<div class="top-bar">
+  @if (picked().length) {
+    <div class="bulk" role="toolbar" aria-label="Actions for the selected posts">
+      <span class="bulk-count">{{ picked().length }} selected</span>
+      @for (action of bulk(); track action.run) {
+        <button
+          type="button"
+          class="tab"
+          [class.tab--danger]="action.danger"
+          [disabled]="busy()"
+          (click)="runBulk(action)"
+        >
+          {{ action.label }}
+        </button>
+      }
+      <button type="button" class="link" [disabled]="busy()" (click)="pickAll(false)">Clear selection</button>
+    </div>
+  } @else {
+    <nav class="status-tabs" aria-label="Posts by status">
+      @for (t of tabs; track t.key) {
+        <button
+          type="button"
+          class="status-tab"
+          [class.is-on]="tab() === t.key"
+          [attr.aria-current]="tab() === t.key ? 'page' : null"
+          (click)="openTab(t.key)"
+        >
+          {{ t.label }}
+          @if (counts()[t.key]) {
+            <span class="status-count">{{ counts()[t.key] }}</span>
+          }
+        </button>
+      }
+    </nav>
+  }
+</div>
+
+<section class="card">
+  <!-- ---------- Filter and search ---------- -->
+  <div class="tools">
+    <button
+      type="button"
+      class="tab"
+      [class.is-on]="filterOpen()"
+      [attr.aria-expanded]="filterOpen()"
+      (click)="filterOpen.set(!filterOpen())"
+    >
+      Filter
+      @if (filterCount()) {
+        <span class="tool-count">{{ filterCount() }}</span>
+      }
+    </button>
+    <input
+      class="input search"
+      type="search"
+      placeholder="Search posts…"
+      aria-label="Search posts"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+    />
+    <span class="card-note">{{ matching().length }} {{ matching().length === 1 ? 'post' : 'posts' }}</span>
+  </div>
+
+  @if (filterOpen()) {
+    <div class="filter">
+      <fieldset class="filter-group">
+        <legend class="label">{{ dateLabel() }}</legend>
+        @for (r of ranges(); track r.key) {
+          <label class="check">
+            <input type="radio" name="range" [checked]="range() === r.key" (change)="setRange(r.key)" />
+            {{ r.label }}
+          </label>
+        }
+        @if (range() === 'custom') {
+          <div class="dates">
+            <label>
+              <span class="hint">From</span>
+              <input class="input" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span class="hint">To</span>
+              <input class="input" type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
+            </label>
+          </div>
+        }
+      </fieldset>
+
+      <fieldset class="filter-group">
+        <legend class="label">Writers</legend>
+        @for (w of allWriters(); track w) {
+          <label class="check">
+            <input type="checkbox" [checked]="writers().has(w)" (change)="toggleIn('writers', w, $any($event.target).checked)" />
+            {{ w }}
+          </label>
+        } @empty {
+          <p class="hint">No writers yet.</p>
+        }
+      </fieldset>
+
+      <fieldset class="filter-group">
+        <legend class="label">Categories</legend>
+        <div class="filter-scroll">
+          @for (c of allCategories(); track c) {
+            <label class="check">
+              <input type="checkbox" [checked]="categories().has(c)" (change)="toggleIn('categories', c, $any($event.target).checked)" />
+              {{ c }}
+            </label>
+          } @empty {
+            <p class="hint">No categories yet.</p>
+          }
+        </div>
+      </fieldset>
+
+      <div class="filter-foot">
+        <span class="hint">{{ filterCount() ? filterCount() + ' filter(s) applied' : 'No filters applied' }}</span>
+        <button type="button" class="link" [disabled]="!filterCount()" (click)="clearFilters()">Clear all</button>
+      </div>
+    </div>
+  }
+
+  <!-- ---------- The posts ---------- -->
+  @if (posts() === null) {
+    <p class="empty">Loading posts…</p>
+  } @else if (!matching().length) {
+    <p class="empty">
+      {{ query() || filterCount() ? 'No posts match.' : tab() === 'trashed' ? 'Trash is empty.' : 'No posts here yet.' }}
+    </p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table posts" [class]="'posts--' + tab()">
+        <thead>
+          <tr>
+            <th class="pick-cell">
+              <input
+                type="checkbox"
+                aria-label="Select all"
+                [checked]="allPicked()"
+                [indeterminate]="picked().length > 0 && !allPicked()"
+                (change)="pickAll($any($event.target).checked)"
+              />
+            </th>
+            <th colspan="2">Post</th>
+            @switch (tab()) {
+              @case ('published') {
+                <th>Published</th>
+                <th class="num">Views</th>
+                <th class="num">Comments</th>
+                <th class="num">Likes</th>
+              }
+              @case ('scheduled') {
+                <th>Scheduled</th>
+              }
+              @case ('trashed') {
+                <th>Deleted</th>
+              }
+            }
+            <th>Category</th>
+            <th>Tags</th>
+            <th class="end-cell"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of visible(); track p.slug) {
+            <tr [class.is-picked]="selected().has(p.slug)" (click)="tab() !== 'trashed' && edit(p)">
+              <td class="pick-cell" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + p.title"
+                  [checked]="selected().has(p.slug)"
+                  (change)="pick(p.slug, $any($event.target).checked)"
+                />
+              </td>
+              <td class="thumb-cell">
+                <span class="thumb">
+                  @if (p.image) {
+                    <img [src]="p.image" alt="" loading="lazy" />
+                  }
+                </span>
+              </td>
+              <td class="title-cell">
+                <span class="post-title" [title]="p.title">
+                  @if (p.pinned && tab() === 'published') {
+                    <span class="pin" title="Pinned to the top">PIN</span>
+                  }
+                  {{ p.title }}
+                </span>
+                <span class="post-writer">{{ p.author || '—' }}</span>
+              </td>
+              @switch (tab()) {
+                @case ('published') {
+                  <td class="date-cell">{{ day(p.publishedAt) }}</td>
+                  <td class="num">{{ p.views }}</td>
+                  <td class="num">{{ p.comments }}</td>
+                  <td class="num">{{ p.likes }}</td>
+                }
+                @case ('scheduled') {
+                  <td class="date-cell">{{ dayTime(p.publishedAt) }}</td>
+                }
+                @case ('trashed') {
+                  <td class="date-cell" [title]="dayTime(p.trashedAt)">{{ ago(p.trashedAt) }}</td>
+                }
+              }
+              <td>
+                @if (p.category) {
+                  <span class="pill pill--cat" [title]="p.category">{{ p.category }}</span>
+                }
+              </td>
+              <td>
+                <span class="tags">
+                  @for (t of p.tags.slice(0, 2); track t) {
+                    <span class="pill" [title]="t">{{ t }}</span>
+                  }
+                  @if (p.tags.length > 2) {
+                    <span class="pill pill--more" [title]="p.tags.join(', ')">+{{ p.tags.length - 2 }}</span>
+                  }
+                </span>
+              </td>
+              <td class="end-cell" (click)="$event.stopPropagation()">
+                <div class="row-actions">
+                  @if (tab() === 'trashed') {
+                    <button type="button" class="btn btn--ghost btn--small" [disabled]="busy()" (click)="run('restore', [p.slug])">
+                      Restore
+                    </button>
+                    <button type="button" class="btn btn--danger btn--small" [disabled]="busy()" (click)="run('purge', [p.slug])">
+                      Delete
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn--small" (click)="edit(p)">Edit</button>
+                    <div class="menu-wrap">
+                      <button
+                        type="button"
+                        class="dots"
+                        aria-label="More actions"
+                        [attr.aria-expanded]="menuFor() === p.slug"
+                        (click)="toggleMenu(p.slug, $event)"
+                      >
+                        <app-icon name="dots" />
+                      </button>
+                      @if (menuFor() === p.slug) {
+                        <div class="menu" role="menu" (click)="$event.stopPropagation()">
+                          @switch (tab()) {
+                            @case ('published') {
+                              <button type="button" role="menuitem" (click)="share(p)">Share post</button>
+                              <button type="button" role="menuitem" (click)="togglePin(p)">{{ p.pinned ? 'Unpin post' : 'Pin post' }}</button>
+                              <button type="button" role="menuitem" (click)="openReport(p)">View report</button>
+                              <hr />
+                              <button type="button" role="menuitem" (click)="run('draft', [p.slug])">Move to drafts</button>
+                              <button type="button" role="menuitem" class="danger" (click)="run('trash', [p.slug])">Delete</button>
+                            }
+                            @case ('draft') {
+                              <button type="button" role="menuitem" (click)="run('publish', [p.slug])">Publish</button>
+                              <hr />
+                              <button type="button" role="menuitem" class="danger" (click)="run('trash', [p.slug])">Move to trash</button>
+                            }
+                            @case ('scheduled') {
+                              <button type="button" role="menuitem" (click)="schedule([p.slug])">Reschedule</button>
+                              <button type="button" role="menuitem" (click)="run('draft', [p.slug])">Revert to draft</button>
+                              <hr />
+                              <button type="button" role="menuitem" class="danger" (click)="run('trash', [p.slug])">Move to trash</button>
+                            }
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (matching().length > visible().length) {
+      <div class="more">
+        <button type="button" class="btn btn--ghost" (click)="shownCount.set(shownCount() + 50)">
+          Show more ({{ matching().length - visible().length }} left)
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- ---------- Reschedule: pick a time ---------- -->
+@if (scheduling(); as job) {
+  <div class="overlay" (click)="scheduling.set(null)">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-title" (click)="$event.stopPropagation()">
+      <h2 class="dialog-title" id="schedule-title">
+        {{ job.slugs.length === 1 ? 'Reschedule post' : 'Reschedule ' + job.slugs.length + ' posts' }}
+      </h2>
+      <label>
+        <span class="label">Publish at · Tbilisi time</span>
+        <input #when class="input" type="datetime-local" [value]="job.time" />
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="scheduling.set(null)">Cancel</button>
+        <button type="button" class="btn btn--yellow" [disabled]="busy()" (click)="confirmSchedule(when.value)">Schedule</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ---------- View report ---------- -->
+@if (report() || reportLoading()) {
+  <div class="overlay" (click)="closeReport()">
+    <div class="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="report-title" (click)="$event.stopPropagation()">
+      @if (report(); as r) {
+        <h2 class="dialog-title" id="report-title">{{ r.title }}</h2>
+        <p class="hint">Published {{ day(r.publishedAt) }}</p>
+        <div class="figures">
+          <div class="figure"><span class="figure-value">{{ r.views }}</span><span class="hint">Views</span></div>
+          <div class="figure"><span class="figure-value">{{ r.comments }}</span><span class="hint">Comments</span></div>
+          <div class="figure"><span class="figure-value">{{ r.likes }}</span><span class="hint">Likes</span></div>
+        </div>
+        <p class="label">Views, last 30 days</p>
+        <div class="bars" role="img" [attr.aria-label]="'Views per day for the last 30 days'">
+          @for (d of r.days; track d.day) {
+            <span class="bar" [style.height.%]="(d.views / reportMax(r)) * 100" [title]="d.day + ': ' + d.views"></span>
+          }
+        </div>
+      } @else {
+        <p class="empty">Loading the report…</p>
+      }
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--ghost" (click)="closeReport()">Close</button>
+      </div>
+    </div>
+  </div>
+}

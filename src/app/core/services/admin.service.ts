@@ -6,6 +6,10 @@ import {
   AdminPost,
   AdminPostRow,
   AdminServiceInput,
+  BlogPostReport,
+  BlogPostRow,
+  PostMove,
+  PostMoveResult,
   AdminServiceRow,
   AiMistake,
   AiOverview,
@@ -470,6 +474,31 @@ export class AdminService {
 
   deletePost(slug: string): Promise<unknown> {
     return this.call('blog:delete', { slug });
+  }
+
+  // ---------- Blog → Posts ----------
+
+  // Every post, for the Published, Scheduled, Drafts and Trash tabs
+  blogPosts(): Promise<{ posts: BlogPostRow[] }> {
+    return this.call('blog:posts:list');
+  }
+
+  // One post or many; publishAt ("yyyy-MM-ddTHH:mm", Tbilisi) for 'scheduled'
+  movePosts(slugs: string[], to: PostMove, publishAt = ''): Promise<PostMoveResult> {
+    return this.call('blog:move', { slugs, to, publishAt });
+  }
+
+  pinPost(slug: string, pinned: boolean): Promise<{ slug: string; pinned: boolean }> {
+    return this.call('blog:pin', { slug, pinned });
+  }
+
+  // Delete for good: posts in Trash only
+  purgePosts(slugs: string[]): Promise<PostMoveResult> {
+    return this.call('blog:purge', { slugs });
+  }
+
+  postReport(slug: string): Promise<BlogPostReport> {
+    return this.call('blog:report:get', { slug });
   }
 
   // ---------- 1% declarations ----------
