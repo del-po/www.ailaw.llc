@@ -21,7 +21,7 @@
 
 import { ApiError, cleanText, colAt, docAt, validEmail } from '../shared/app.js';
 import { orderByNumber } from '../shared/records.js';
-import { findClient } from '../services/declarations/data.js';
+import { allClients, findClient } from '../services/declarations/data.js';
 import {
   channelList,
   channelsOfRecord,
@@ -92,8 +92,15 @@ async function sendAsLawyer(caller, data, env) {
     if (!mine) throw new ApiError('ORDER_NOT_FOUND');
     clientId = order.clientId;
   } else if (data.clientKey) {
-    const client = await findClient({ key: String(data.clientKey) });
-    if (!client || client.lawyerId !== caller.lawyerId) throw new ApiError('CLIENT_NOT_FOUND');
+    // By key, or by the client's name among the lawyer's own 1% clients
+    const key = String(data.clientKey).trim();
+    let client = /^[A-Za-z0-9_-]{1,120}$/.test(key) ? await findClient({ key }) : null;
+    if (!client || client.lawyerId !== caller.lawyerId) {
+      const mine = (await allClients()).filter((c) => c.lawyerId === caller.lawyerId);
+      const named = mine.filter((c) => String(c.name || '').trim().toLowerCase() === key.toLowerCase());
+      client = named.length === 1 ? named[0] : null;
+    }
+    if (!client) throw new ApiError('CLIENT_NOT_FOUND');
     clientId = client.clientId;
   }
   if (!clientId) throw new ApiError('CLIENT_NOT_FOUND');

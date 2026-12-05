@@ -11,16 +11,24 @@
 //                               month's declaration again)
 // ==========================================================
 
-import { ApiError, cleanKey } from '../../shared/app.js';
+import { ApiError } from '../../shared/app.js';
 import { allClients, findClient, months, reportingMonth, saveMonth, settings } from './data.js';
 import { deliver } from './delivery.js';
 import { toClient, toMonth } from './declarations.js';
 
 const yearOf = (value) => (/^\d{4}$/.test(String(value || '')) ? String(value) : reportingMonth().slice(0, 4));
 
-// The lawyer's own clients only; anyone else's is "not found"
+// The lawyer's own clients only; anyone else's is "not found". Found by key,
+// or (from the chat) by the client's exact name among their own clients
 async function ownClient(lawyerId, key) {
-  const client = await findClient({ key: cleanKey(key, 'CLIENT_NOT_FOUND') });
+  const text = String(key || '').trim();
+  let client = /^[A-Za-z0-9_-]{1,120}$/.test(text) ? await findClient({ key: text }) : null;
+  if (!client || client.lawyerId !== lawyerId) {
+    const named = (await allClients()).filter(
+      (c) => c.lawyerId === lawyerId && String(c.name || '').trim().toLowerCase() === text.toLowerCase(),
+    );
+    client = named.length === 1 ? named[0] : null;
+  }
   if (!client || !lawyerId || client.lawyerId !== lawyerId) throw new ApiError('CLIENT_NOT_FOUND');
   if (client.status === 'pending') throw new ApiError('VERIFICATION_PENDING');
   return client;

@@ -248,14 +248,22 @@ async function confirmDraft(caller, data) {
 
 // What the profile page shows: every year (or one: data.year), with each
 // month's payments so the client can correct them; the declaration files
-// are given as paths inside the client's own folder, the way the Documents
-// page opens them
+// are given as the documents plugin opens them: a path inside the client's
+// own folder, or Orders/<number>/… for an order's
 async function myDeclarations(caller, data) {
   const client = await ownRecord(caller);
   // Paths inside the client's own folder (their Documents page)
   const base = ((await clientByUid(caller.uid))?.folder || '') + '/';
+  // Paths the documents plugin opens: inside their own folder, or in their
+  // order's folder (Orders/<number>/…), where declarations of an order go
   const fileId = (path) =>
-    !path ? '' : path.startsWith(base) ? path.slice(base.length) : `${FOLDER}/${path.split('/').pop()}`;
+    !path
+      ? ''
+      : path.startsWith('Orders/')
+        ? path
+        : path.startsWith(base)
+          ? path.slice(base.length)
+          : `${FOLDER}/${path.split('/').pop()}`;
   const year = /^\d{4}$/.test(String(data.year || '')) ? String(data.year) : undefined;
   const list = await months(client.id, year);
   const c = toClient(client, list);
